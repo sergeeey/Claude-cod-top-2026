@@ -309,6 +309,18 @@ function Install-MemoryTemplates {
     Write-Host "  memory/templates -> memory ($Count files)" -ForegroundColor Green
 }
 
+# Every file settings.json runs, then settings.json itself.
+# WHY (found 2026-12-01): hooks/lib was never copied, so the hooks that import it crashed, and
+# redact.py was wired by the standard profile and -Target hooks without being installed. With
+# onFailure: "block" those crashes block each call. The library goes first, the wiring last.
+function Install-HookFiles {
+    Install-Files "hooks\lib" "hooks\lib" "*.py"
+    Install-Files "hooks" "hooks" "*.py"
+    Install-FlatFile "hooks\statusline.py" "statusline.py"
+    Install-Files "scripts" "scripts" "redact.py"
+    Install-TemplatedFile "hooks\settings.json" "settings.json"
+}
+
 # -Target: install only a single component and exit
 if ($Target) {
     switch ($Target) {
@@ -316,9 +328,7 @@ if ($Target) {
         "rules"   { Write-Host "Installing rules..." -ForegroundColor White; Install-Files "rules" "rules" "*.md" }
         "hooks"   {
             Write-Host "Installing hooks..." -ForegroundColor White
-            Install-Files "hooks" "hooks" "*.py"
-            Install-FlatFile "hooks\statusline.py" "statusline.py"
-            Install-TemplatedFile "hooks\settings.json" "settings.json"
+            Install-HookFiles
         }
         "agents"  { Write-Host "Installing agents..." -ForegroundColor White; Install-Files "agents" "agents" "*.md" }
         "scripts" { Write-Host "Installing scripts..." -ForegroundColor White; Install-Files "scripts" "scripts" "*.py" }
@@ -344,9 +354,7 @@ Write-Host "Installing rules..." -ForegroundColor White
 Install-Files "rules" "rules" "*.md"
 
 Write-Host "Installing hooks..." -ForegroundColor White
-Install-Files "hooks" "hooks" "*.py"
-Install-FlatFile "hooks\statusline.py" "statusline.py"
-Install-TemplatedFile "hooks\settings.json" "settings.json"
+Install-HookFiles
 
 # WHY: learning hooks WRITE to memory\. Without the dir + anchor files the
 # writes fail silently and the learning loop never closes. Seed idempotently.

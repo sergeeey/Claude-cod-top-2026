@@ -38,6 +38,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed
 - `install.ps1` runs in Windows PowerShell 5.1 again: without a byte order mark it failed to parse
   before doing anything.
+- `install.ps1` installs `hooks/lib`. Without it the hooks that import the library crashed at start
+  and did not check anything. It also installs `scripts/redact.py` for the standard profile and
+  `-Target hooks`, which wired it: its absence blocked every `mcp__*` call. **A Windows machine set
+  up with the earlier `install.ps1` needs to run the installer again.**
 
 ## [3.10.0] - 2026-07-16
 
