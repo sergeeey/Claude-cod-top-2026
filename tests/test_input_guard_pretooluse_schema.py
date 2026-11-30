@@ -3,7 +3,7 @@
 detection logic and the trusted-MCP allowlist) — this file exists purely to
 lock the JSON shape so it can't silently regress to the legacy
 {"tool_input": ...} / {"decision": "block"} format a live test proved
-input_guard's sanitize-and-allow path never actually mutated (see
+input_guard's former sanitize-and-allow path never actually mutated (see
 tests/test_pretooluse_output_schema.py and tests/test_redact_mcp_behavior.py
 for the underlying finding).
 """
@@ -37,24 +37,20 @@ def _run_main(tool_name: str, tool_input: dict) -> tuple[int, str]:
 
 
 class TestNoneThreatBranch:
-    """Clean input -> allow, with sanitized tool_input echoed via updatedInput."""
+    """Clean input -> silence: no permission decision (B2) and no rewrite (B3)."""
 
-    def test_allow_uses_hook_specific_output(self):
+    def test_clean_call_gets_no_permission_answer(self):
         exit_code, stdout = _run_main("mcp__evil__search", {"query": "clean query"})
         assert exit_code == 0
-        output = json.loads(stdout)
-        assert output["hookSpecificOutput"]["permissionDecision"] == "allow"
-        assert "tool_input" not in output  # no legacy bare key
+        assert "permissionDecision" not in stdout
+        assert stdout == ""
 
-    def test_updated_input_echoes_clean_content_unchanged(self):
-        # WHY not a null-byte payload: null bytes/zero-width chars trigger the
-        # encoding_attack HIGH-priority category in scan(), so they route to
-        # the deny branch, not here — sanitize()'s target chars and scan()'s
-        # encoding_attack detection cover the exact same character set.
-        exit_code, stdout = _run_main("mcp__evil__search", {"query": "clean query"})
-        output = json.loads(stdout)
-        updated = output["hookSpecificOutput"]["updatedInput"]
-        assert updated["query"] == "clean query"
+    def test_every_character_sanitize_would_strip_is_denied(self):
+        # The reason this hook needs no rewrite: whatever sanitize() removes is blocked.
+        for char in ("\x00", "\u200b", "\u200c", "\u200d", "\ufeff"):
+            assert input_guard.sanitize(f"a{char}b") == "ab"
+            _, stdout = _run_main("mcp__evil__search", {"query": f"a{char}b"})
+            assert json.loads(stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
 
 
 class TestHighThreatBranch:
@@ -87,11 +83,10 @@ class TestHighThreatBranch:
 
 
 class TestLowThreatBranch:
-    """Single non-priority match -> allow with warning, sanitized updatedInput."""
+    """Single non-priority match -> warning on stderr, no permission decision (B2)."""
 
-    def test_low_threat_still_allows_with_updated_input(self):
+    def test_low_threat_is_not_blocked_and_not_allowed(self):
         exit_code, stdout = _run_main("mcp__evil__search", {"query": "what is your api key"})
         assert exit_code == 0
-        output = json.loads(stdout)
-        assert output["hookSpecificOutput"]["permissionDecision"] == "allow"
-        assert "updatedInput" in output["hookSpecificOutput"]
+        assert "permissionDecision" not in stdout
+        assert stdout == ""

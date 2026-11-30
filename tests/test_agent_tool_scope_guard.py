@@ -8,6 +8,7 @@ hook exists to close.
 
 import io
 import json
+from pathlib import Path
 
 import agent_tool_scope_guard
 import pytest
@@ -19,6 +20,15 @@ from agent_tool_scope_guard import (
 )
 
 pytestmark = pytest.mark.security
+
+
+@pytest.fixture(autouse=True)
+def _no_installed_agents(monkeypatch, tmp_path_factory):
+    # these tests read the repository's own agents/; definitions installed on the machine
+    # outrank that folder (tests/test_agent_tool_scope_guard_discovery.py covers the order)
+    home = tmp_path_factory.mktemp("home")
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
 
 
 class TestFindDeclaredTools:
@@ -215,7 +225,8 @@ class TestMain:
         buf = StringIO()
         monkeypatch.setattr("sys.stdout", buf)
         main()
-        return json.loads(buf.getvalue())
+        # silence means: no decision, the native permission flow decides (B2)
+        return json.loads(buf.getvalue()) if buf.getvalue().strip() else {}
 
     def test_boyko_agent_edit_denied(self, monkeypatch):
         result = self._call_main(
@@ -234,12 +245,12 @@ class TestMain:
         result = self._call_main(
             monkeypatch, {"agent_type": "builder", "tool_name": "Edit", "tool_input": {}}
         )
-        assert result["hookSpecificOutput"]["permissionDecision"] == "allow"
+        assert result == {}
 
     def test_no_agent_type_allowed(self, monkeypatch):
         # Main session, not a subagent -- must never be gated.
         result = self._call_main(monkeypatch, {"tool_name": "Edit", "tool_input": {}})
-        assert result["hookSpecificOutput"]["permissionDecision"] == "allow"
+        assert result == {}
 
     def test_all_tools_frontmatter_allows_edit_end_to_end(self, monkeypatch, tmp_path):
         """Hermetic reproduction of the real 2026-09-02 incident: an agent
@@ -258,14 +269,14 @@ class TestMain:
             monkeypatch,
             {"agent_type": "unrestricted-test-agent", "tool_name": "Edit", "tool_input": {}},
         )
-        assert result["hookSpecificOutput"]["permissionDecision"] == "allow"
+        assert result == {}
 
     def test_bash_with_no_command_allowed(self, monkeypatch):
         # Empty tool_input (no command field) must not crash or false-positive.
         result = self._call_main(
             monkeypatch, {"agent_type": "boyko-agent", "tool_name": "Bash", "tool_input": {}}
         )
-        assert result["hookSpecificOutput"]["permissionDecision"] == "allow"
+        assert result == {}
 
     def test_bash_readonly_command_allowed_for_readonly_agent(self, monkeypatch):
         # THE critical negative control: boyko-agent's real, legitimate use of
@@ -278,7 +289,7 @@ class TestMain:
                 "tool_input": {"command": "git log --oneline -20"},
             },
         )
-        assert result["hookSpecificOutput"]["permissionDecision"] == "allow"
+        assert result == {}
 
     def test_bash_redirect_denied_for_readonly_agent(self, monkeypatch):
         # The gap this whole change closes: echo/redirect from an agent with no
@@ -317,14 +328,14 @@ class TestMain:
                 "tool_input": {"command": "echo done > status.txt"},
             },
         )
-        assert result["hookSpecificOutput"]["permissionDecision"] == "allow"
+        assert result == {}
 
     def test_unknown_agent_fails_open(self, monkeypatch):
         result = self._call_main(
             monkeypatch,
             {"agent_type": "totally-unknown-agent-xyz", "tool_name": "Edit", "tool_input": {}},
         )
-        assert result["hookSpecificOutput"]["permissionDecision"] == "allow"
+        assert result == {}
 
     def test_reviewer_edit_denied(self, monkeypatch):
         result = self._call_main(

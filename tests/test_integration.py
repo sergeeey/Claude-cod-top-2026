@@ -110,8 +110,8 @@ class TestChain_InjectionBlock:
         out = capsys.readouterr().out
         result = _parse_stdout(out)
         hook_output = result.get("hookSpecificOutput", {})
-        assert hook_output.get("permissionDecision") == "allow"
-        assert "updatedInput" in hook_output
+        assert "permissionDecision" not in hook_output  # the native flow decides
+        assert out.strip() == ""
 
 
 # ── Chain 2: "fast:" prefix → keyword_router → Speed mode ────────────────

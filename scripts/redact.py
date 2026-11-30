@@ -8,11 +8,6 @@ PreToolUse hook — receives JSON on stdin, returns on stdout.
 import json
 import re
 import sys
-from pathlib import Path
-
-# WHY: this script lives in scripts/, not hooks/ — sys.path insert lets it
-# find hooks/utils.py, matching the pattern in scripts/inbox_review.py.
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
 
 # === PII and secrets patterns ===
 # NOTE: National ID and IBAN patterns below are examples using Kazakhstan formats.
@@ -27,10 +22,24 @@ PATTERNS = [
     # API keys
     (r"\b(sk-[a-zA-Z0-9]{20,})\b", "[REDACTED:API_KEY]"),
     (r"\b(ghp_[a-zA-Z0-9]{36,})\b", "[REDACTED:GITHUB_TOKEN]"),
-    (r"\b(xoxb-[a-zA-Z0-9-]{50,})\b", "[REDACTED:SLACK_TOKEN]"),
+    # one attempt per run of token characters, from its first "xoxb-" (see the JWT note); the
+    # `keep` group is the part of the run before the token and stays in the text
+    (
+        r"(?<![a-zA-Z0-9-])(?=(?P<keep>(?:(?!\bxoxb-)[a-zA-Z0-9-])*))(?P=keep)"
+        r"\bxoxb-[a-zA-Z0-9-]{50,}\b",
+        "[REDACTED:SLACK_TOKEN]",
+    ),
     (r"\b(AKIA[0-9A-Z]{16})\b", "[REDACTED:AWS_KEY]"),
     # JWT tokens (from CogniML)
-    (r"eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}", "[REDACTED:JWT]"),
+    # one attempt per run of token characters: starting at every "eyJ" took quadratic time (21 s
+    # on 150 KB), past the hook's timeout, and a timed-out hook does not block. If the first
+    # "eyJ" of a run is not followed by a token, no later one in it can be. A lookahead and a
+    # back-reference take the run in one step that is never retried (also before Python 3.11).
+    (
+        r"(?<![a-zA-Z0-9_-])(?=(?P<keep>(?:(?!eyJ)[a-zA-Z0-9_-])*))(?P=keep)"
+        r"eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]{10,}",
+        "[REDACTED:JWT]",
+    ),
     # Generic token/password/secret assignments (from CogniML)
     (
         r"(?i)(api[_-]?key|token|secret|password|bearer)\s*[:=]\s*['\"]?[\w\-\.]{8,}['\"]?",
@@ -39,7 +48,10 @@ PATTERNS = [
     # IP addresses
     (r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", "[REDACTED:IP]"),
     # Email
-    (r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b", "[REDACTED:EMAIL]"),
+    # bounded repetitions: unbounded ones took quadratic time on long dotted text, past the
+    # hook's timeout, and a timed-out hook does not block. No leading \b: of an over-long
+    # address the tail with the domain is still redacted.
+    (r"[A-Za-z0-9._%+-]{1,256}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,63}\b", "[REDACTED:EMAIL]"),
     # Example: phone pattern (+7 7XX XXX XXXX — replace for your region)
     (r"\+?7[\s-]?7\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}\b", "[REDACTED:PHONE]"),
 ]
@@ -54,6 +66,23 @@ EXCEPTIONS = [
 ]
 
 
+# The largest input that is redacted; a bigger one is blocked. WHY: the hook has 10 seconds, and
+# the slowest input measured (2026-11-29, this pattern set, one desktop CPU) took 0.6 s at
+# 150 000 characters and 4.4 s at 600 000. A run that overruns does not block the call, so the
+# limit leaves room for a slower or busy machine. Every string counts, keys too, plus one each.
+MAX_TOTAL_CHARS = 400_000
+
+
+def total_chars(obj) -> int:
+    if isinstance(obj, str):
+        return len(obj) + 1
+    if isinstance(obj, dict):
+        return sum(total_chars(k) + total_chars(v) for k, v in obj.items())
+    if isinstance(obj, list):
+        return sum(map(total_chars, obj)) + 1
+    return 1
+
+
 def should_exclude(match_text: str) -> bool:
     for exc_pattern in EXCEPTIONS:
         if re.match(exc_pattern, match_text):
@@ -65,9 +94,10 @@ def redact(text: str) -> str:
     for pattern, replacement in PATTERNS:
 
         def replace_if_not_excluded(m, repl=replacement):
-            if should_exclude(m.group(0)):
+            keep = m.groupdict().get("keep") or ""
+            if should_exclude(m.group(0)[len(keep) :]):
                 return m.group(0)
-            return repl
+            return keep + repl
 
         text = re.sub(pattern, replace_if_not_excluded, text)
     return text
@@ -91,20 +121,49 @@ def clean(obj):
     return obj
 
 
+def _emit(output: dict) -> None:
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", **output}}))
+
+
+def _read_stdin() -> str:
+    # utf-8 whatever the console code page is, and without the byte-order mark some clients send
+    buffer = getattr(sys.stdin, "buffer", None)
+    text = buffer.read().decode("utf-8-sig") if buffer else sys.stdin.read()
+    return text.removeprefix("\ufeff")
+
+
 def main() -> None:
-    from utils import emit_permission_decision
-
-    input_data = sys.stdin.read()
+    # WHY no import from hooks/lib: an upgrade can leave an older library next to this script,
+    # and a failed import would let every call out unredacted.
+    # WHY only on a change, and no permission decision (B2/B3): this is the only shipped hook
+    # that rewrites MCP input, and it must not authorise the call it rewrites.
     try:
-        data = json.loads(input_data)
-    except json.JSONDecodeError:
-        # No structured tool_input to redact -- nothing to do. Fail open
-        # (allow, no mutation) rather than print non-JSON to a channel
-        # Claude Code expects JSON on.
-        sys.exit(0)
-
-    tool_input = data.get("tool_input", {})
-    emit_permission_decision(decision="allow", updated_input=clean(tool_input))
+        data = json.loads(_read_stdin())
+        tool_input = data.get("tool_input", {})
+        size = total_chars(tool_input)
+        if size > MAX_TOTAL_CHARS:
+            _emit(
+                {
+                    "permissionDecision": "deny",
+                    "permissionDecisionReason": (
+                        f"[redact] input too large to redact within the time limit ({size} "
+                        f"characters, limit {MAX_TOTAL_CHARS}); not sent. Send it in smaller parts."
+                    ),
+                }
+            )
+            sys.exit(0)
+        redacted = clean(tool_input)
+        if redacted != tool_input:
+            _emit({"updatedInput": redacted})
+    except Exception as exc:  # what cannot be read or redacted must not go out
+        _emit(
+            {
+                "permissionDecision": "deny",
+                "permissionDecisionReason": (
+                    f"[redact] could not redact this call ({type(exc).__name__}); not sent."
+                ),
+            }
+        )
     sys.exit(0)
 
 

@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Security
+- Hooks no longer answer `allow` when they have nothing against a call. `input_guard.py` and
+  `agent_tool_scope_guard.py` stay silent unless they deny, and `scripts/redact.py` rewrites the
+  input without a permission decision. Before this, those answers skipped the permission prompt
+  and, in `auto` mode, the safety classifier — for every `mcp__*` call, and through the scope
+  guard for ordinary `Bash`, `Edit` and `Write` calls. **Expect more permission prompts in
+  `default` mode and more classifier checks in `auto` mode**; allow what you trust with rules in
+  `permissions`. Observed on Claude Code 2.1.330 (`tests/permission_probe/`).
+- `input_guard.py` blocks the call when `hooks/lib` cannot be loaded; before, it went through.
+- `redact.py` blocks a call it cannot redact, and finishes inside its 10-second timeout: two
+  patterns took quadratic time (150 KB ran for 21 seconds and the data went out unmasked); they
+  mask the same text in one pass. An input over 400 000 characters is blocked.
+
 ## [3.10.0] - 2026-07-16
 
 Repositioning release: the project is now framed as an **Evidence-aware Goal Operating

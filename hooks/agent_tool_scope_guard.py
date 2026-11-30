@@ -276,46 +276,39 @@ def main() -> None:
         if not _bash_looks_like_write(command):
             # Plain read-only Bash (git/gh checks, grep, ls, ...) -- never gated,
             # for any agent. See module docstring's Scope section for why.
-            emit_permission_decision(decision="allow")
-            return
+            return  # no decision: the native permission flow decides
         bash_write_command = command
     elif tool_name not in GATED_TOOLS:
-        emit_permission_decision(decision="allow")
-        return
+        return  # no decision: the native permission flow decides
 
     agent_type = data.get("agent_type", "")
     if not agent_type:
         # Not inside a subagent (or the field wasn't set) -- never gate main-session
         # tool calls; this hook only enforces per-agent declared scope.
-        emit_permission_decision(decision="allow")
-        return
+        return  # no decision: the native permission flow decides
 
     declared = _find_declared_tools(agent_type)
     if declared is None:
         # Unknown agent (plugin-scoped name, no matching file, unparsable frontmatter)
         # -- fail open, don't guess.
-        emit_permission_decision(decision="allow")
-        return
+        return  # no decision: the native permission flow decides
 
     if _grants_unrestricted_access(declared):
         # "tools: All tools" (or "All"/"*") declares no restriction at all --
         # see _grants_unrestricted_access's own WHY comment for the real
         # incident this fixes.
-        emit_permission_decision(decision="allow")
-        return
+        return  # no decision: the native permission flow decides
 
     if bash_write_command is not None:
         # The permission being checked is Write/Edit capability (the thing that
         # actually authorizes file mutation), not literal "Bash" -- Bash itself is
         # almost always declared, for legitimate read-only use.
         if "Write" in declared or "Edit" in declared:
-            emit_permission_decision(decision="allow")
-            return
+            return  # no decision: the native permission flow decides
         effective_tool = "Bash (file-write pattern)"
     else:
         if tool_name in declared:
-            emit_permission_decision(decision="allow")
-            return
+            return  # no decision: the native permission flow decides
         effective_tool = tool_name
 
     reason = (
