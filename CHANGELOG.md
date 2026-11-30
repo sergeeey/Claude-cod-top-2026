@@ -21,10 +21,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   `agent_tool_scope_guard.py` now block the call when they time out or crash (`onFailure: "block"`);
   before, the call ran without them. This needs Claude Code 2.1.295 or later (observed on 2.1.330;
   older versions are not verified). An install that keeps its old `settings.json` does not get the
-  setting. **A broken or very slow hook now stops the calls it is wired to**, for example every
-  `Bash`, `Read`, `Grep` and `Glob` call if the Python command in `settings.json` is wrong, or a
-  `Bash` command padded with thousands of lines. The scope guard stays out of the main session: it
-  returns there before looking at the call.
+  setting. **A broken or very slow hook now stops the calls it is wired to.** If the Python command
+  in `settings.json` is wrong, every `Bash`, `Read`, `Grep` and `Glob` call is blocked: fix the
+  path in `settings.json` in an editor of your own (or remove `onFailure` there). Outside a
+  subagent the scope guard returns before looking at the call, so its checks cannot fail there.
 
 ## [3.10.0] - 2026-07-16
 
