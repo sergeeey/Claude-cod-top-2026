@@ -12,9 +12,9 @@ protocol -- a bare `sys.exit(1)` does NOT block). Every other event can only
 inject `additionalContext` after the action already happened — advisory, not
 preventive, regardless of what its own `escalation:` field claims.
 
-**Totals:** 103 registry entries — 89 wired · 8 dormant · 6 library modules
+**Totals:** 103 registry entries — 88 wired · 9 dormant · 6 library modules
 
-**Real capability, wired hooks only:** 55 OBSERVE · 6 PREVENT · 2 PREVENT (on PreToolUse leg only) · 26 WARN
+**Real capability, wired hooks only:** 54 OBSERVE · 6 PREVENT · 2 PREVENT (on PreToolUse leg only) · 26 WARN
 
 | Hook | Wiring | Event | Escalation | Real capability |
 |------|--------|-------|------------|------------------|
@@ -120,4 +120,4 @@ preventive, regardless of what its own `escalation:` field claims.
 | `web_response_guard` | wired | PostToolUse | warn | WARN |
 | `webhook_notify` | wired | Stop | info | OBSERVE |
 | `wiki_reminder` | wired | Stop | info | OBSERVE |
-| `worktree_lifecycle` | wired | WorktreeCreate\|WorktreeRemove | info | OBSERVE |
+| `worktree_lifecycle` | dormant | WorktreeCreate\|WorktreeRemove | info | N/A |

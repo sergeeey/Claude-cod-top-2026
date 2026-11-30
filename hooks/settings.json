@@ -729,30 +729,6 @@
         ]
       }
     ],
-    "WorktreeCreate": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/worktree_lifecycle.py",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "WorktreeRemove": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/worktree_lifecycle.py",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
     "TaskCreated": [
       {
         "matcher": "",

@@ -470,14 +470,18 @@ hooks:
       specific recovery instructions instead of raw error output.
 
   worktree_lifecycle:
-    class: observability
+    # WHY class: dormant (2026-12-01): a WorktreeCreate hook replaces Claude Code's own git
+    # worktree creation and must print the new path. This one only logs, so every agent with
+    # `isolation: worktree` and `--worktree` failed ("returned no worktree path"). Keep it
+    # unwired.
+    class: dormant
     fail_mode: open
     event: "WorktreeCreate|WorktreeRemove"
     matcher: "*"
     escalation: info
     description: >
-      Tracks worktree creation and removal for experiment traceability.
-      Logs lifecycle events to ~/.claude/logs/worktrees.jsonl.
+      Logs worktree creation and removal to ~/.claude/logs/worktrees.jsonl. Not wired: see
+      the note above.
 
   pre_compact:
     class: observability

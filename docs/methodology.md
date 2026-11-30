@@ -200,10 +200,8 @@ Sonnet-first (80% savings):
 
 ### Worktree hooks
 
-| Hook | Event | Action |
-|------|-------|--------|
-| `worktree_lifecycle.py` | WorktreeCreate | Track git worktree creation |
-| `worktree_lifecycle.py` | WorktreeRemove | Cleanup on worktree removal |
+None is wired. A `WorktreeCreate` hook replaces Claude Code's own `git worktree` creation and
+must return the new path, so `worktree_lifecycle.py`, which only logs, is kept dormant.
 
 ### Task lifecycle hooks
 

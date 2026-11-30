@@ -64,6 +64,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   `CLAUDE_CONFIG_DIR`), subfolders included. Before, a file in a project's plain `agents/` folder
   replaced a user's read-only agent of the same name, and `.claude/agents/` was not read. It also
   reads a `tools:` list written as a block or a flow list.
+- Agents with `isolation: worktree` (`builder`, `tester`) and `claude --worktree` start again.
+  The shipped `WorktreeCreate` hook only logged; such a hook replaces Claude Code's own worktree
+  creation and must return the path, so creation failed with "hook succeeded but returned no
+  worktree path". Both worktree events are no longer wired. **An upgrade that keeps your
+  `settings.json` keeps the entries: delete `WorktreeCreate` and `WorktreeRemove` from it.**
 
 ## [3.10.0] - 2026-07-16
 
