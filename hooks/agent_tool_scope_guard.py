@@ -55,6 +55,7 @@ Bash, Edit and Write call it has no objection to.
 
 from __future__ import annotations
 
+import os
 import re
 from datetime import UTC, datetime
 from pathlib import Path
@@ -117,50 +118,104 @@ _BASH_WRITE_PATTERNS: tuple[str, ...] = (
 LOG_PATH = Path.home() / ".claude" / "logs" / "agent_tool_scope_guard.jsonl"
 
 _NAME_RE = re.compile(r"^name:\s*(\S+)", re.MULTILINE)
-_TOOLS_RE = re.compile(r"^tools:\s*(.+)$", re.MULTILINE)
+_TOOLS_RE = re.compile(r"^tools:[ \t]*(.*)$", re.MULTILINE)
+_LIST_ITEM_RE = re.compile(r"^\s*-\s+(.*)$")
+_QUOTES = "\"'"
 
 
-def _agent_dirs() -> list[Path]:
-    """Repo-relative `agents/` (dev/test context) first, then the live install."""
-    dirs = []
-    cwd_agents = Path.cwd() / "agents"
-    if cwd_agents.is_dir():
-        dirs.append(cwd_agents)
-    live_agents = Path.home() / ".claude" / "agents"
-    if live_agents.is_dir() and live_agents not in dirs:
-        dirs.append(live_agents)
-    return dirs
+def _agent_dirs(cwd: str | Path | None = None) -> list[Path]:
+    """The folders that can hold the definition in force, the strongest first.
 
+    Claude Code's order (code.claude.com/docs/en/sub-agents): the project's `.claude/agents/`,
+    walking up from the working directory to the repository root, the closest first; then the
+    user's `agents/` (in `CLAUDE_CONFIG_DIR` or `~/.claude`). The managed, `--agents`,
+    `--add-dir` and plugin definitions are not visible to a hook.
 
-def _find_declared_tools(agent_type: str) -> set[str] | None:
-    """Return the set of tool names literally declared in `<agent>.md`'s frontmatter,
-    matched by the frontmatter `name:` field (not filename). None if no match found
-    or frontmatter couldn't be parsed -- callers must treat None as "unknown", not
-    "empty allowlist", to preserve fail-open behavior.
+    WHY a plain `agents/` of the working directory comes last (acceptance 2026-11-29): Claude
+    Code does not load it, yet it was read first, so any file there replaced the real
+    definition. Behind the real ones it can only add a denial for an agent defined nowhere
+    else, which is what this repository's own checkout relies on.
     """
-    for directory in _agent_dirs():
-        for md_file in directory.glob("*.md"):
-            try:
-                text = md_file.read_text(encoding="utf-8", errors="replace")
-            except OSError:
+    start = Path(cwd) if cwd else Path.cwd()
+    home = Path.home()
+    config = os.environ.get("CLAUDE_CONFIG_DIR")
+    user_agents = Path(config) / "agents" if config else home / ".claude" / "agents"
+    dirs: list[Path] = []
+    for folder in (start, *start.parents):
+        if folder == home:
+            break
+        dirs.append(folder / ".claude" / "agents")
+        if (folder / ".git").exists():
+            break
+    dirs += [user_agents, start / "agents"]
+    return [d for d in dict.fromkeys(dirs) if d.is_dir()]
+
+
+def _declared_in(md_file: Path, agent_type: str) -> tuple[bool, set[str] | None]:
+    """(is this the definition of `agent_type`, the tools it declares or None if no line)."""
+    try:
+        text = md_file.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return False, None
+    if not text.startswith("---"):
+        return False, None
+    frontmatter_end = text.find("\n---", 3)
+    frontmatter = text[:frontmatter_end] if frontmatter_end != -1 else text[:2000]
+    name_match = _NAME_RE.search(frontmatter)
+    if not name_match or name_match.group(1).strip().strip(_QUOTES) != agent_type:
+        return False, None
+    return True, _tools_of(frontmatter)
+
+
+def _tools_of(frontmatter: str) -> set[str] | None:
+    """The tools a definition lists, written on one line, as a [flow] list or as "- item"
+    lines, quoted or not. None if there is no tools line."""
+    tools_match = _TOOLS_RE.search(frontmatter)
+    if not tools_match:
+        return None
+    written = [tools_match.group(1)]
+    if not written[0].split("#", 1)[0].strip():
+        written = []
+        for line in frontmatter[tools_match.end() :].lstrip("\r\n").splitlines():
+            if not line.strip() or line.lstrip().startswith("#"):
                 continue
-            if not text.startswith("---"):
-                continue
-            frontmatter_end = text.find("\n---", 3)
-            frontmatter = text[:frontmatter_end] if frontmatter_end != -1 else text[:2000]
-            name_match = _NAME_RE.search(frontmatter)
-            if not name_match or name_match.group(1).strip() != agent_type:
-                continue
-            tools_match = _TOOLS_RE.search(frontmatter)
-            if not tools_match:
-                return None
-            # Strip Agent(...) sub-lists and any trailing inline comment before splitting --
-            # e.g. "Read, Glob, Agent(builder)" must not count "builder" as a declared tool,
-            # and "effort: medium  # comment" (seen in scope-guard.md/skill-suggester.md's own
-            # style) must not leak a comment fragment into the tools set.
-            raw = re.sub(r"Agent\([^)]*\)", "", tools_match.group(1))
-            raw = raw.split("#", 1)[0]
-            return {t.strip() for t in raw.split(",") if t.strip()}
+            item = _LIST_ITEM_RE.match(line)
+            if not item:
+                break
+            written.append(item.group(1))
+    tools: set[str] = set()
+    for part in written:
+        # Strip Agent(...) sub-lists and any trailing inline comment before splitting --
+        # e.g. "Read, Glob, Agent(builder)" must not count "builder" as a declared tool,
+        # and "effort: medium  # comment" (seen in scope-guard.md/skill-suggester.md's own
+        # style) must not leak a comment fragment into the tools set.
+        raw = re.sub(r"Agent\([^)]*\)", "", part).split("#", 1)[0].strip().strip("[]")
+        tools |= {t.strip().strip(_QUOTES).strip() for t in raw.split(",")} - {""}
+    return tools
+
+
+def _find_declared_tools(agent_type: str, cwd: str | None = None) -> set[str] | None:
+    """Return the set of tool names literally declared in `<agent>.md`'s frontmatter,
+    matched by the frontmatter `name:` field (not filename), from the strongest folder that
+    defines the agent (subfolders included). None if no match found or the definition has no
+    tools line -- callers must treat None as "unknown", not "empty allowlist", to preserve
+    fail-open behavior.
+
+    Two files of one name in one folder: Claude Code loads one of them and does not say which,
+    so what either of them leaves out counts as left out.
+    """
+    plain = Path(cwd) / "agents" if cwd else Path.cwd() / "agents"
+    for directory in _agent_dirs(*([cwd] if cwd else [])):
+        # the plain folder can be a large source tree: its own files only
+        files = directory.glob("*.md") if directory == plain else directory.rglob("*.md")
+        found = [_declared_in(f, agent_type) for f in sorted(files)]
+        matches = [tools for is_match, tools in found if is_match]
+        if not matches:
+            continue
+        limited = [t for t in matches if t is not None and not _grants_unrestricted_access(t)]
+        if limited:
+            return set.intersection(*limited)
+        return matches[0]
     return None
 
 
@@ -292,7 +347,7 @@ def main() -> None:
     elif tool_name not in GATED_TOOLS:
         return  # no decision: the native permission flow decides
 
-    declared = _find_declared_tools(agent_type)
+    declared = _find_declared_tools(agent_type, data.get("cwd"))
     if declared is None:
         # Unknown agent (plugin-scoped name, no matching file, unparsable frontmatter)
         # -- fail open, don't guess.

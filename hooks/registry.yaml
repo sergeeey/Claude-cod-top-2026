@@ -121,7 +121,8 @@ hooks:
       self-implemented despite its own Context Boundary and a declared
       tools: line excluding Edit/Write). Resolves agent_type from PreToolUse's
       common input fields (present inside any subagent call per Claude Code's
-      hooks docs) against the invoking agent's own <name>.md frontmatter.
+      hooks docs) against the definition in force: the project's
+      .claude/agents/ (up to the repository root), then the user's agents/.
       Fails open on unknown agents or unparsable frontmatter -- only denies
       when it can positively confirm the tool is out of the agent's declared
       scope.

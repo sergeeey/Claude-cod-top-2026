@@ -42,6 +42,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   and did not check anything. It also installs `scripts/redact.py` for the standard profile and
   `-Target hooks`, which wired it: its absence blocked every `mcp__*` call. **A Windows machine set
   up with the earlier `install.ps1` needs to run the installer again.**
+- `agent_tool_scope_guard.py` reads the agent definition that is in force: the project's
+  `.claude/agents/` (walking up to the repository root), then the user's `agents/` (also under
+  `CLAUDE_CONFIG_DIR`), subfolders included. Before, a file in a project's plain `agents/` folder
+  replaced a user's read-only agent of the same name, and `.claude/agents/` was not read. It also
+  reads a `tools:` list written as a block or a flow list.
 
 ## [3.10.0] - 2026-07-16
 
