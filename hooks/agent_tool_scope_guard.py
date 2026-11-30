@@ -40,14 +40,17 @@ false DENY here just makes a read-only agent report findings in text instead of
 writing a file, same cheap fallback boyko-agent already used correctly the first
 time this gap was exercised for real, 2026-08-04.)
 
-Fail-open by design (matches every other hook in this repo's PreToolUse family that
-gates on unresolved identity): if `agent_type` is absent (main session, not a
-subagent), if no matching agent file can be found, or if the frontmatter can't be
-parsed, this hook allows the call rather than guessing. It only denies when it can
-positively confirm the invoking agent's own declared scope excludes the tool being
-used -- a false ALLOW here is no worse than the status quo before this hook existed;
-a false DENY would block a main-session tool call for a reason the main session never
-opted into.
+Unresolved identity is left alone (matches every other hook in this repo's PreToolUse
+family that gates on it): if `agent_type` is absent (main session, not a subagent), if no
+matching agent file can be found, or if the frontmatter can't be parsed, this hook stays
+out of the way rather than guessing. It only denies when it can positively confirm the
+invoking agent's own declared scope excludes the tool being used -- a false DENY would
+block a tool call for a reason the session never opted into.
+
+A crash or an overrun inside a subagent call is the other path and blocks the call
+(`fail_closed=True` and `onFailure: "block"`). The hook never answers "allow" (B2,
+2026-11-27): that would skip the permission prompt and the auto-mode classifier for every
+Bash, Edit and Write call it has no objection to.
 """
 
 from __future__ import annotations
@@ -268,6 +271,14 @@ def main() -> None:
     if not data:
         return
 
+    agent_type = data.get("agent_type", "")
+    if not agent_type:
+        # Not inside a subagent (or the field wasn't set) -- never gate main-session
+        # tool calls; this hook only enforces per-agent declared scope. Checked before any
+        # analysis: a slow or failed run blocks the call, so it must not run where it has
+        # nothing to say.
+        return  # no decision: the native permission flow decides
+
     tool_name = data.get("tool_name", data.get("tool", ""))
 
     bash_write_command: str | None = None
@@ -279,12 +290,6 @@ def main() -> None:
             return  # no decision: the native permission flow decides
         bash_write_command = command
     elif tool_name not in GATED_TOOLS:
-        return  # no decision: the native permission flow decides
-
-    agent_type = data.get("agent_type", "")
-    if not agent_type:
-        # Not inside a subagent (or the field wasn't set) -- never gate main-session
-        # tool calls; this hook only enforces per-agent declared scope.
         return  # no decision: the native permission flow decides
 
     declared = _find_declared_tools(agent_type)
@@ -332,9 +337,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    # WHY fail_closed=False: unlike permission_policy.py (which exists specifically to
-    # deny known-dangerous Bash), this hook's job is a narrow, additive scope check on
-    # top of whatever the platform already grants. If IT crashes or times out, falling
-    # back to the platform's existing (pre-this-hook) behavior is strictly safer than
-    # blocking every Edit/Write call in the whole session on this hook's own failure.
-    hook_main(main, fail_closed=False)
+    # WHY fail_closed=True (owner decision 2026-11-30; before, a crash or an overrun let the
+    # call through): a guard that did not finish has not looked at the call. A call outside a
+    # subagent returns before any analysis, and an agent it cannot identify is still left to
+    # the native permission flow.
+    hook_main(main, fail_closed=True)

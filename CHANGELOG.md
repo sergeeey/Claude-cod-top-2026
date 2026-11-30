@@ -17,6 +17,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - `redact.py` blocks a call it cannot redact, and finishes inside its 10-second timeout: two
   patterns took quadratic time (150 KB ran for 21 seconds and the data went out unmasked); they
   mask the same text in one pass. An input over 400 000 characters is blocked.
+- The protective hooks `permission_policy.py`, `input_guard.py`, `redact.py` and
+  `agent_tool_scope_guard.py` now block the call when they time out or crash (`onFailure: "block"`);
+  before, the call ran without them. This needs Claude Code 2.1.295 or later (observed on 2.1.330;
+  older versions are not verified). An install that keeps its old `settings.json` does not get the
+  setting. **A broken or very slow hook now stops the calls it is wired to**, for example every
+  `Bash`, `Read`, `Grep` and `Glob` call if the Python command in `settings.json` is wrong, or a
+  `Bash` command padded with thousands of lines. The scope guard stays out of the main session: it
+  returns there before looking at the call.
 
 ## [3.10.0] - 2026-07-16
 

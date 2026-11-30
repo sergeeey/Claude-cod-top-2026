@@ -103,10 +103,11 @@ hooks:
   agent_tool_scope_guard:
     class: security
     # WHY fail_mode: open, not closed (deliberate, matches input_guard.py's
-    # precedent above): this hook is an additive scope check on top of
-    # whatever the platform already grants -- if IT crashes/times out,
-    # falling back to pre-this-hook behavior is safer than blocking every
-    # Edit/Write call in the session on the guard's own failure.
+    # precedent above): an agent whose definition cannot be found is left to
+    # the platform's own permissions. A crash or an overrun of the hook itself
+    # is the other path and blocks a subagent's call (hook_main(fail_closed=True)
+    # and onFailure: block in settings.json, owner decision 2026-11-30); the
+    # main session returns before any analysis.
     fail_mode: open
     event: PreToolUse
     matcher: "Edit|Write"
