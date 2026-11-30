@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Install Claude Code Configuration on Windows.
 .DESCRIPTION
@@ -17,6 +17,9 @@
     .\install.ps1 -Target skills
     .\install.ps1 -Link
 #>
+# WHY (sweep 2026-11-29): without this, a mistyped or foreign argument (--dry-run, -WhatIf,
+# --profile=minimal) was ignored and a standard install ran.
+[CmdletBinding()]
 param(
     [ValidateSet("minimal", "standard", "full")]
     # WHY: Alias keeps backward compat with test_install.ps1 which uses -Profile "full"
@@ -65,6 +68,38 @@ function Get-PythonCommand {
 }
 
 $PythonCmdForward = Get-PythonCommand
+# WHY (acceptance 2026-11-27): hook commands are not quoted, so a space splits the path and a
+# protective hook that cannot start blocks the call. Prefer PATH resolution over a spaced
+# interpreter path; a spaced install path is refused below, before anything is written.
+if ($PythonCmdForward -match ' ') {
+    $PythonCmdForward = "python"
+}
+# -Target installs its component whatever the profile says.
+$WritesSettings = ($Target -eq "hooks") -or ((-not $Target) -and ($InstallProfile -ne "minimal"))
+if ($WritesSettings -and ($ClaudeDirForward -match ' ')) {
+    Write-Host "ERROR: the install path contains a space: $ClaudeDirForward. Hooks would not start. Use -InstallProfile minimal, or a profile directory without spaces." -ForegroundColor Red
+    exit 1
+}
+
+# WHY (security review 2026-11-28): the hooks need Python 3.11. With an older one, or none that
+# runs, they cannot start, and the protective hooks then block every call they are wired to. The
+# command that is checked is the one written into settings.json. Exit code 3 means "too old".
+if ($WritesSettings) {
+    $PythonExit = $null
+    try {
+        & $PythonCmdForward -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 3)"
+        $PythonExit = $LASTEXITCODE
+    } catch {
+    }
+    if ($PythonExit -eq 3) {
+        Write-Host "ERROR: the hooks need Python 3.11 or later; $PythonCmdForward is older. Put a 3.11 or later 'python' first on PATH. Nothing was changed." -ForegroundColor Red
+        exit 1
+    }
+    if ($PythonExit -ne 0) {
+        Write-Host "ERROR: no working Python was found ($PythonCmdForward does not run). The hooks could not start. Put Python 3.11 or later on PATH, or use -InstallProfile minimal. Nothing was changed." -ForegroundColor Red
+        exit 1
+    }
+}
 
 # Optional interpreter flags for every hook command, e.g. $env:CLAUDE_HOOKS_PYTHON_FLAGS = "-S"
 # (skips site-packages and .pth processing; off by default, see docs/perf/REPORT.md).

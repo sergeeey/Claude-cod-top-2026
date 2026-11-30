@@ -60,8 +60,23 @@ for arg in "$@"; do
         --link) LINK_MODE=true ;;
         --non-interactive|--yes|-y) NON_INTERACTIVE=true ;;
         --dry-run) DRY_RUN=true ;;
-        --profile=*) CLI_PROFILE="${arg#--profile=}" ;;
-        --target=*) CLAUDE_DIR="${arg#--target=}"; CUSTOM_TARGET=true ;;
+        --profile=*)
+            CLI_PROFILE="${arg#--profile=}"
+            # an empty value (an unset variable) must not fall back to a default profile
+            if [ -z "$CLI_PROFILE" ]; then
+                echo "install.sh: --profile= needs a value: minimal, standard or full. Nothing was installed." >&2
+                exit 2
+            fi
+            ;;
+        --target=*)
+            CLAUDE_DIR="${arg#--target=}"
+            CUSTOM_TARGET=true
+            # an empty value (an unset variable) installed into the root of the file system
+            if [ -z "$CLAUDE_DIR" ]; then
+                echo "install.sh: --target= needs a folder. Nothing was installed." >&2
+                exit 2
+            fi
+            ;;
         --sync-global-skills) SYNC_GLOBAL_SKILLS=true ;;
         --allow-external-skills) ALLOW_EXTERNAL_SKILLS=true ;;
         --force-replace) FORCE_REPLACE=true ;;
@@ -129,6 +144,44 @@ for arg in "$@"; do
     esac
 done
 
+# One absolute spelling of the installation path.
+if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "cygwin" ]]; then
+    CLAUDE_DIR="${CLAUDE_DIR//\\//}"
+fi
+case "$CLAUDE_DIR" in
+    /* | [A-Za-z]:/* | [A-Za-z]:) ;;
+    .) CLAUDE_DIR="$PWD" ;;
+    # WHY (sweep 2026-11-29): a relative target was written into the hook commands as it was,
+    # so from another working directory they named other files or none
+    *) CLAUDE_DIR="${PWD%/}/${CLAUDE_DIR#./}" ;;
+esac
+# ".." can lead anywhere, the root included, whatever the spelling looks like
+case "/$CLAUDE_DIR/" in
+    */../*)
+        echo "install.sh: --target must not contain '..': $CLAUDE_DIR. Nothing was installed." >&2
+        exit 2
+        ;;
+esac
+while [[ "$CLAUDE_DIR" != / ]]; do
+    case "$CLAUDE_DIR" in
+        */) CLAUDE_DIR="${CLAUDE_DIR%/}" ;;
+        */.) CLAUDE_DIR="${CLAUDE_DIR%.}" ;;
+        *) break ;;
+    esac
+done
+ROOT_TARGET=false
+case "$CLAUDE_DIR" in
+    / | [A-Za-z]:) ROOT_TARGET=true ;;
+    # Git Bash spells a drive root /c
+    /[A-Za-z] | /cygdrive/[A-Za-z])
+        if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "cygwin" ]]; then ROOT_TARGET=true; fi
+        ;;
+esac
+if [ "$ROOT_TARGET" = true ]; then
+    echo "install.sh: the target is the root of a file system: $CLAUDE_DIR. Nothing was installed." >&2
+    exit 2
+fi
+
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 RED='\033[0;31m'
@@ -163,13 +216,22 @@ _run() {
 ask() {
     local prompt="$1"
     local default="$2"
+    # the answer when the input is closed and nothing was typed; the default unless given
+    local closed="${3:-$2}"
     if [ "$NON_INTERACTIVE" = true ]; then
         echo "$default"
         return
     fi
-    local result
+    local result=""
     echo -ne "${BOLD}$prompt${NC} [$default]: " >&2
-    read -r result
+    # WHY (acceptance 2026-11-29): a closed input is nobody answering, not Enter. `read` fails on
+    # it, and also on a last line without a newline, which is an answer.
+    if ! read -r result && [ -z "$result" ]; then
+        echo "" >&2
+        [ "$closed" = "$default" ] || warn "No answer: the input is closed. Taking '$closed'."
+        echo "$closed"
+        return 0
+    fi
     echo "${result:-$default}"
 }
 
@@ -218,19 +280,30 @@ handle_conflict() {
         echo "  [m] Merge (add our rules to existing)" >&2
         echo "  [s] Skip (keep existing)" >&2
         local choice
-        choice=$(ask "Choice" "$non_interactive_default")
+        choice=$(ask "Choice" "$non_interactive_default" s)
     else
         echo "  [r] Replace (backup existing file)" >&2
         echo "  [s] Skip (keep existing)" >&2
         local choice
-        choice=$(ask "Choice" "$non_interactive_default")
+        choice=$(ask "Choice" "$non_interactive_default" s)
     fi
 
     case "$choice" in
         r|R) echo "replace" ;;
-        m|M) echo "merge" ;;
+        m|M)
+            # WHY (review 2026-11-29): "m" where merging is not offered appended text to
+            # settings.json or a hook, which then no longer loaded
+            if [ "$supports_merge" = "true" ]; then
+                echo "merge"
+            else
+                warn "Merge is not offered for $file: keeping the existing file"
+                echo "skip"
+            fi
+            ;;
         s|S) echo "skip" ;;
-        *)   echo "replace" ;;
+        # WHY (acceptance 2026-11-27): an answer that is not one of the offered letters replaced
+        # the user's file; an unclear answer keeps it.
+        *)   warn "Unknown choice '$choice': keeping the existing file"; echo "skip" ;;
     esac
 }
 
@@ -351,6 +424,8 @@ render_template_file() {
         else
             real_python="$(command -v "$PYTHON_CMD" 2>/dev/null || echo "$PYTHON_CMD")"
         fi
+        # Hook commands are not quoted: resolve a spaced interpreter path through PATH instead.
+        [[ "$real_python" == *" "* ]] && real_python="$PYTHON_CMD"
     fi
 
     # Optional interpreter flags for every hook command, e.g. CLAUDE_HOOKS_PYTHON_FLAGS=-S
@@ -978,28 +1053,27 @@ if [ "$LINK_MODE" = true ]; then
 fi
 echo ""
 
-# Check symlink permissions on Windows (--link mode)
-if [ "$LINK_MODE" = true ] && [ "$DRY_RUN" = false ]; then
-    if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "cygwin" || "$OSTYPE" == "win32" ]]; then
-        mkdir -p "$CLAUDE_DIR"
-        if ! ln -s "$SCRIPT_DIR/install.sh" "$CLAUDE_DIR/.symlink_test" 2>/dev/null; then
-            err "--link mode requires Developer Mode or Administrator rights on Windows.\n       Enable: Settings → For Developers → Developer Mode"
-        fi
-        rm -f "$CLAUDE_DIR/.symlink_test"
-    fi
-fi
-
 # --- Find a working Python interpreter ---
 # WHY: On Windows, `python3` may be a Microsoft Store stub (exit code 49).
 # We must verify the interpreter actually runs, not just exists in PATH.
 PYTHON_CMD=""
+# True only for an interpreter that runs and reports a version below 3.11.
+python_too_old() {
+    local code=0
+    "$1" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 3)' &>/dev/null || code=$?
+    [ "$code" -eq 3 ]
+}
+
 find_python() {
-    # Try common names first
+    # Try common names first; one the hooks can run on is preferred over the first that works
     for cmd in python3 python; do
         if command -v "$cmd" &>/dev/null; then
             if "$cmd" --version &>/dev/null 2>&1; then
-                PYTHON_CMD="$cmd"
-                return 0
+                if ! python_too_old "$cmd"; then
+                    PYTHON_CMD="$cmd"
+                    return 0
+                fi
+                [ -n "$PYTHON_CMD" ] || PYTHON_CMD="$cmd"
             fi
         fi
     done
@@ -1016,13 +1090,13 @@ find_python() {
             fi
         done
     fi
-    return 1
+    [ -n "$PYTHON_CMD" ]
 }
 
 if find_python; then
-    log "Python found: $PYTHON_CMD ($($PYTHON_CMD --version 2>&1))"
+    log "Python found: $PYTHON_CMD ($("$PYTHON_CMD" --version 2>&1))"
 else
-    warn "Python not found. Hooks require Python 3.8+."
+    warn "Python not found. Hooks require Python 3.11+."
     warn "Install Python and re-run, or choose 'minimal' profile."
 fi
 
@@ -1053,12 +1127,43 @@ case "$PROFILE_NUM" in
     1|minimal)  PROFILE="minimal" ;;
     2|standard) PROFILE="standard" ;;
     3|full)     PROFILE="full" ;;
-    *)          PROFILE="standard" ;;
+    # WHY (acceptance 2026-11-29): a mistyped profile installed "standard", with its hooks and
+    # permissions, although something else was asked for
+    *)          err "Unknown profile '$PROFILE_NUM': use minimal, standard or full (1, 2, 3). Nothing was installed." ;;
 esac
 
 echo ""
 info "Selected profile: $PROFILE"
 echo ""
+
+# WHY refuse before writing anything (acceptance 2026-11-27): hook commands in settings.json are
+# not quoted, so a space splits the path; a protective hook that cannot start blocks the call.
+if [ "$PROFILE" != "minimal" ]; then
+    [[ "$CLAUDE_DIR" == *" "* ]] &&
+        err "The install path contains a space: $CLAUDE_DIR. Hooks would not start. Use a path without spaces (--target=...) or --profile=minimal."
+    [ -n "$PYTHON_CMD" ] ||
+        err "No working Python was found. The hooks could not start, and the protective ones would block the calls they are wired to. Nothing was installed. Install Python 3.11 or later, or use --profile=minimal."
+    # an older Python cannot load the hooks, and the protective ones then block every call
+    if python_too_old "$PYTHON_CMD"; then
+        err "The hooks need Python 3.11 or later; $PYTHON_CMD is $("$PYTHON_CMD" --version 2>&1). Nothing was installed."
+    fi
+    [[ "$PYTHON_CMD" == *" "* ]] &&
+        err "The Python path contains a space: $PYTHON_CMD. Put python on PATH without spaces, or use --profile=minimal."
+fi
+
+# Check symlink permissions on Windows (--link mode), only after the run is known to go ahead.
+if [ "$LINK_MODE" = true ] && [ "$DRY_RUN" = false ]; then
+    if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "cygwin" || "$OSTYPE" == "win32" ]]; then
+        mkdir -p "$CLAUDE_DIR"
+        # a name of this run: a leftover link would make ln write inside what it points to
+        probe="$CLAUDE_DIR/.symlink_test.$$"
+        rm -f "$probe"
+        if ! ln -s "$SCRIPT_DIR/install.sh" "$probe" 2>/dev/null; then
+            err "--link mode requires Developer Mode or Administrator rights on Windows.\n       Enable: Settings → For Developers → Developer Mode"
+        fi
+        rm -f "$probe"
+    fi
+fi
 
 # Execute installation
 case "$PROFILE" in

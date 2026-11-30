@@ -25,6 +25,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   in `settings.json` is wrong, every `Bash`, `Read`, `Grep` and `Glob` call is blocked: fix the
   path in `settings.json` in an editor of your own (or remove `onFailure` there). Outside a
   subagent the scope guard returns before looking at the call, so its checks cannot fail there.
+- The installers refuse what was not clearly asked for, before writing anything:
+  - `install.sh`: a closed input keeps the existing file (it replaced it); an unknown answer keeps
+    it too, and so does `m` where merging is not offered (it appended text to `settings.json`).
+  - `install.sh`: a mistyped or empty `--profile` stops the run (it installed `standard`). An empty
+    or root `--target`, or one with `..`, stops it; a relative target is made absolute.
+  - `install.ps1`: an unknown argument stops the run (`--dry-run` or `-WhatIf` installed
+    `standard`).
+  - Both: a space in the install path, a Python older than 3.11 or no Python that runs stop a run
+    that writes hooks, which could not start there.
+
+### Fixed
+- `install.ps1` runs in Windows PowerShell 5.1 again: without a byte order mark it failed to parse
+  before doing anything.
 
 ## [3.10.0] - 2026-07-16
 
