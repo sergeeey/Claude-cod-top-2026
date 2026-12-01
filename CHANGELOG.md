@@ -111,6 +111,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   worktree path". Both worktree events are no longer wired. **An upgrade that keeps your
   `settings.json` keeps the entries: delete `WorktreeCreate` and `WorktreeRemove` from it.**
 
+- Regression tasks C5 and A1 now measure the task: C5 is graded on the permission hook's
+  decisions (a correct fix with other names used to fail), A1 requires the named skill (its gates
+  passed on an untouched tree).
+
 ## [3.10.0] - 2026-07-16
 
 Repositioning release: the project is now framed as an **Evidence-aware Goal Operating
