@@ -22,10 +22,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   the installed file is an unchanged release that answers `allow`; so that the new ones start, the
   unchanged released modules of `hooks/lib` (and an old `utils.py` that would no longer load) are
   replaced with them. A file changed or linked on your machine is kept and reported with a
-  `SECURITY:` line, as is an old `permission_policy.py` that answers `allow`: replacing it without
-  `settings.json` would drop prompts (`--force-replace` replaces both, and every other changed
-  file, with backups). `settings.json` is not changed. `install.ps1` replaces every hook file, as
-  before.
+  `SECURITY:` line, as is a **running** old `permission_policy.py` that answers `allow`: replacing
+  it without `settings.json` would drop prompts (`--non-interactive --force-replace` replaces
+  both, and every other changed file, with backups). Installers before 2026-11-01 left out
+  `hooks/lib`, so some old hooks never ran; an upgrade does not start one that answers `allow`:
+  an unchanged release is replaced (`permission_policy.py` too), and for a changed or linked file
+  the run stops before writing anything. `settings.json` is not changed. `install.ps1` replaces
+  every hook file, as before.
 - The protective hooks `permission_policy.py`, `input_guard.py`, `redact.py` and
   `agent_tool_scope_guard.py` now block the call when they time out or crash (`onFailure: "block"`);
   before, the call ran without them. This needs Claude Code 2.1.295 or later (observed on 2.1.330;

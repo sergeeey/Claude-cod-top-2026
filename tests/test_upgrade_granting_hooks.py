@@ -49,11 +49,17 @@ def _git(*args: str) -> bytes:
 def _seed(claude: Path, rev: str, crlf: bool = False) -> None:
     """The hooks, library and redactor of a release, as its installer left them."""
     names = _git("ls-tree", "-r", "--name-only", rev, "hooks", "scripts").decode().splitlines()
+    # installers before 2026-11-01 did not copy hooks/lib at all
+    copies_library = b'"$SCRIPT_DIR/hooks/lib"' in _git("show", f"{rev}:install.sh")
     wanted = [
         n
         for n in names
         if n.endswith(".py")
-        and (n.startswith("hooks/") and n.count("/") == 1 or n.startswith("hooks/lib/"))
+        and (
+            n.startswith("hooks/")
+            and n.count("/") == 1
+            or (copies_library and n.startswith("hooks/lib/"))
+        )
         or n == "scripts/redact.py"
     ]
     with tarfile.open(fileobj=io.BytesIO(_git("archive", rev, *wanted))) as archive:
@@ -100,6 +106,19 @@ def _snapshot(claude: Path) -> dict[str, bytes]:
     }
 
 
+def _granting_that_load(claude: Path, home: Path) -> set[str]:
+    """The installed protective files that answer "allow" and can actually run."""
+    broken = _broken_hooks(claude, home)
+    found = set()
+    for rel in (*GUARDS, POLICY):
+        path = claude / rel
+        if path.is_file() and upgrade.can_answer_allow(path.read_bytes(), policy=rel == POLICY):
+            # the redactor imports nothing from the library, so it always runs
+            if rel == GUARDS[2] or Path(rel).name not in broken:
+                found.add(rel)
+    return found
+
+
 def _run(claude: Path, dry_run: bool = False) -> list[str]:
     return upgrade.Upgrade(ROOT, claude, dry_run).run()
 
@@ -133,9 +152,17 @@ def test_released_granting_hooks_are_replaced_and_everything_still_loads(tmp_pat
     assert not broken & loaded_before, (broken & loaded_before, lines)
     assert not broken & {Path(r).name for r in GUARDS}, (broken, lines)
     if POLICY in old:
-        assert (claude / POLICY).read_bytes() == old[POLICY]
+        granted = upgrade.can_answer_allow(old[POLICY], policy=True)
         warned = any(f"kept {POLICY}" in line for line in lines)
-        assert warned is upgrade.can_answer_allow(old[POLICY], policy=True), lines
+        if granted and Path(POLICY).name not in loaded_before:
+            # it could not run, and the library arriving would have started it: replaced
+            assert _same_as_release(claude, POLICY), lines
+            assert any(f"replaced {POLICY}" in line for line in lines), lines
+            backups = list((claude / POLICY).parent.glob("permission_policy.py.backup.*"))
+            assert [b.read_bytes() for b in backups] == [old[POLICY]]
+        else:
+            assert (claude / POLICY).read_bytes() == old[POLICY]
+            assert warned is granted, lines
 
 
 def test_a_second_run_changes_nothing(tmp_path):
@@ -345,3 +372,34 @@ def test_the_shell_installer_replaces_them_even_though_it_keeps_other_files(tmp_
     assert own.read_bytes() == old["hooks/session_start.py"]
     if dry_run:
         assert _snapshot(claude) == old
+
+
+@pytest.mark.parametrize("rev", RELEASES)
+def test_the_upgrade_starts_no_granting_hook_that_was_not_running(tmp_path, rev):
+    # found 2026-12-01 on real old installs: the library arriving with an upgrade brought an old
+    # permission policy to life, and it began to answer "allow"
+    claude = tmp_path / ".claude"
+    _seed(claude, rev)
+    running_before = _granting_that_load(claude, tmp_path)
+
+    lines = _run(claude)
+    _copy_new_files(claude)
+
+    running_after = _granting_that_load(claude, tmp_path)
+    assert running_after <= running_before, (running_before, running_after, lines)
+    assert running_after <= {POLICY}, lines
+
+
+@pytest.mark.parametrize("rel", [GUARDS[0], POLICY])
+def test_a_changed_granting_file_that_would_come_to_life_stops_the_upgrade(tmp_path, rel):
+    claude = tmp_path / ".claude"
+    _seed(claude, "a55cc18")
+    changed = claude / rel
+    changed.write_bytes(changed.read_bytes() + b"# mine\n")
+    old = _snapshot(claude)
+
+    with pytest.raises(upgrade.Stop) as stopped:
+        _run(claude)
+
+    assert _snapshot(claude) == old
+    assert any(rel in line for line in stopped.value.lines), stopped.value.lines

@@ -2,6 +2,7 @@
 """Replace installed hooks of an earlier release that answer "allow" on their own.
 
     python scripts/upgrade_granting_hooks.py <release tree> <claude dir> [--dry-run]
+                                             [--replaces-changed]
 
 Run by install.sh before it copies hooks: an upgrade keeps files that differ, so hooks of an
 earlier release that skip the permission prompt stayed installed (found 2026-12-01).
@@ -13,10 +14,16 @@ What it changes, with a backup of each file (owner decision 2026-12-01):
 - for the two that import hooks/lib: every released, unchanged library module, and utils.py when
   the installed one would no longer load beside the new library.
 
-Everything else stays: a file changed on this machine, a linked file, permission_policy.py (its
-replacement without settings.json drops prompts) and settings.json. Each kept file that can answer
-"allow" is reported with a line starting "SECURITY:". A hook whose replacement could not start is
-not replaced.
+Everything else stays: a file changed on this machine, a linked file, a running
+permission_policy.py (its replacement without settings.json drops prompts) and settings.json. Each
+kept file that can answer "allow" is reported with a line starting "SECURITY:". A hook whose
+replacement could not start is not replaced.
+
+An upgrade never starts a hook that answers "allow" and could not run before (earlier installers
+left out hooks/lib, which an upgrade brings). Such a file is replaced if it is an unchanged
+release, permission_policy.py included: it protected nothing, so nothing is lost. If it was
+changed or linked, or cannot be replaced, the run stops before writing anything (exit code 3),
+unless --replaces-changed says the installer is about to replace every differing file.
 """
 
 from __future__ import annotations
@@ -28,6 +35,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -143,9 +151,35 @@ def unmet(content: bytes, library: dict[str, bytes]) -> set[str]:
     return missing
 
 
+class Stop(Exception):
+    """The upgrade must not go on; `lines` say why."""
+
+    def __init__(self, lines: list[str]) -> None:
+        super().__init__("; ".join(lines))
+        self.lines = lines
+
+
+def _starts(root: Path, rel: str) -> bool:
+    """True if the file under `root` can be imported with the library beside it."""
+    path = root / rel
+    with tempfile.TemporaryDirectory() as home:
+        done = subprocess.run(
+            [sys.executable, "-B", "-c", _IMPORT_CHECK, str(path), str(path.parent)],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            env={**os.environ, "HOME": home, "USERPROFILE": home},
+            cwd=home,
+            timeout=120,
+        )
+    return done.returncode == 0
+
+
 class Upgrade:
-    def __init__(self, source: Path, claude: Path, dry_run: bool) -> None:
+    def __init__(
+        self, source: Path, claude: Path, dry_run: bool, replaces_changed: bool = False
+    ) -> None:
         self.source, self.claude, self.dry_run = source, claude, dry_run
+        self.replaces_changed = replaces_changed
         data = json.loads((source / RELEASED).read_text(encoding="utf-8"))
         self.released = {path: set(hashes) for path, hashes in data["released"].items()}
         self.lines: list[str] = []
@@ -255,40 +289,85 @@ class Upgrade:
                 shutil.copy2(backup, target)
 
     def starts(self, rel: str) -> bool:
-        path = self.claude / rel
-        done = subprocess.run(
-            [sys.executable, "-B", "-c", _IMPORT_CHECK, str(path), str(path.parent)],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            timeout=120,
-        )
-        return done.returncode == 0
+        return _starts(self.claude, rel)
+
+    def would_start(self, rel: str, writes: list[str]) -> bool:
+        """Whether `rel` runs once this step has written `writes` and the installer has added
+        the files that are missing; differing files stay as they are."""
+        patterns = ("hooks/*.py", "hooks/lib/*.py", "scripts/redact.py")
+        with tempfile.TemporaryDirectory() as folder:
+            staged = Path(folder)
+            # installed first, then what is missing, then what this step writes
+            for root, only_missing in ((self.claude, False), (self.source, True)):
+                for pattern in patterns:
+                    for path in root.glob(pattern):
+                        target = staged / path.relative_to(root)
+                        if path.is_file() and not (only_missing and target.exists()):
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            shutil.copyfile(path, target)
+            for written in writes:
+                target = staged / written
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(self.source / written, target)
+            return _starts(staged, rel)
 
     # --- the run ---
 
     def keep(self, rel: str, why: str) -> None:
         self.lines.append(f'SECURITY: kept {rel}, which can answer "allow" on its own: {why}')
 
+    def plan(self, hooks: list[str]) -> tuple[list[str], list[str], list[str]]:
+        """(hooks that can be replaced, library files to write with them, blocking reasons)."""
+        with_library = [rel for rel in hooks if self.library_closure(rel)]
+        library, blockers = self.plan_library(with_library)
+        if blockers:
+            return [rel for rel in hooks if rel not in with_library], [], blockers
+        return hooks, library, []
+
     def run(self) -> list[str]:
-        candidates = []
-        for rel in REPLACEABLE:
+        granting = {}  # installed protective files that differ and can answer "allow"
+        for rel in (*REPLACEABLE, POLICY):
             state = self.state(rel)
             content = self.installed(rel)
             if state in ("absent", "current") or content is None:
                 continue
-            if not can_answer_allow(content):
-                continue
-            if state == "released":
-                candidates.append(rel)
-            else:
-                self.keep(rel, f"it was {state} on this machine")
-        with_library = [rel for rel in candidates if self.library_closure(rel)]
-        library, blockers = self.plan_library(with_library)
-        if blockers:
-            for rel in with_library:
-                self.keep(rel, "the new one could not be installed: " + "; ".join(blockers))
-            candidates = [rel for rel in candidates if rel not in with_library]
-            library = []
+            if can_answer_allow(content, policy=rel == POLICY):
+                granting[rel] = state
+        dead = {rel for rel in granting if not self.starts(rel)}
+
+        wanted = [rel for rel in REPLACEABLE if granting.get(rel) == "released"]
+        candidates, library, blockers = self.plan(wanted)
+        # a running policy is kept; one that this upgrade would bring to life is replaced
+        revived = (
+            POLICY in dead
+            and granting[POLICY] == "released"
+            and self.would_start(POLICY, library + candidates)
+        )
+        if revived:
+            candidates, library, blockers = self.plan([*wanted, POLICY])
+
+        alive = [
+            rel
+            for rel in sorted(dead - set(candidates))
+            if self.would_start(rel, library + candidates)
+        ]
+        if alive and not self.replaces_changed:
+            why = "; ".join(blockers) or "it was changed or linked on this machine"
+            raise Stop(
+                [
+                    f"SECURITY: {rel} could not run here, and this upgrade would start it "
+                    f'answering "allow" ({why}). Nothing was changed. Move the file away, or '
+                    "replace every differing file with --non-interactive --force-replace."
+                    for rel in alive
+                ]
+            )
+
+        for rel in REPLACEABLE:
+            if rel in granting and rel not in candidates:
+                why = f"it was {granting[rel]} on this machine"
+                if granting[rel] == "released":
+                    why = "the new one could not be installed: " + "; ".join(blockers)
+                self.keep(rel, why)
 
         verb = "would replace" if self.dry_run else "replaced"
         if not self.dry_run:
@@ -301,8 +380,14 @@ class Upgrade:
                     self.keep(rel, f"{', '.join(failed)} did not start; every file was restored")
                 return self.lines
         for rel in candidates:
+            why = 'the installed release answered "allow" on its own'
+            if rel == POLICY:
+                why = (
+                    "the installed release could not run here, and this upgrade would have "
+                    'started it answering "allow"'
+                )
             self.lines.append(
-                f'SECURITY: {verb} {rel}: the installed release answered "allow" on its own'
+                f"SECURITY: {verb} {rel}: {why}"
                 + ("" if self.dry_run else f" (backup: {Path(rel).name}.backup.{self.stamp})")
             )
         if library:
@@ -310,12 +395,7 @@ class Upgrade:
                 f"SECURITY: {verb} with them, so that they start: {', '.join(library)}"
             )
 
-        policy = self.installed(POLICY)
-        if (
-            policy is not None
-            and self.state(POLICY) != "current"
-            and can_answer_allow(policy, policy=True)
-        ):
+        if POLICY in granting and POLICY not in candidates:
             self.keep(
                 POLICY,
                 "replacing it without settings.json would drop prompts. --force-replace replaces "
@@ -325,14 +405,24 @@ class Upgrade:
 
 
 def main(argv: list[str]) -> int:
-    args = [a for a in argv if a != "--dry-run"]
+    flags = {"--dry-run", "--replaces-changed"}
+    args = [a for a in argv if a not in flags]
     if len(args) != 2:
         print(__doc__, file=sys.stderr)
         return 2
-    upgrade = Upgrade(Path(args[0]), Path(args[1]), dry_run="--dry-run" in argv)
-    for line in upgrade.run():
+    upgrade = Upgrade(
+        Path(args[0]),
+        Path(args[1]),
+        dry_run="--dry-run" in argv,
+        replaces_changed="--replaces-changed" in argv,
+    )
+    try:
+        lines, code = upgrade.run(), 0
+    except Stop as stop:
+        lines, code = stop.lines, 3
+    for line in lines:
         print(line)
-    return 0
+    return code
 
 
 if __name__ == "__main__":

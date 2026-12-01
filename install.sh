@@ -1047,11 +1047,14 @@ install_memory() {
 GRANT_REPORT=""
 upgrade_granting_hooks() {
     [ "$LINK_MODE" = true ] && return 0
-    local dry=()
-    [ "$DRY_RUN" = true ] && dry=(--dry-run)
+    local flags=()
+    [ "$DRY_RUN" = true ] && flags+=(--dry-run)
+    [ "$NON_INTERACTIVE" = true ] && [ "$FORCE_REPLACE" = true ] && flags+=(--replaces-changed)
     local script="$SCRIPT_DIR/scripts/upgrade_granting_hooks.py"
-    GRANT_REPORT="$("$PYTHON_CMD" "$script" "$SCRIPT_DIR" "$CLAUDE_DIR" ${dry[@]+"${dry[@]}"})" ||
-        err "Could not check the installed hooks for ones that answer \"allow\"; see the message above. No hooks were installed."
+    GRANT_REPORT="$("$PYTHON_CMD" "$script" "$SCRIPT_DIR" "$CLAUDE_DIR" ${flags[@]+"${flags[@]}"})" || {
+        [ -z "$GRANT_REPORT" ] || echo "$GRANT_REPORT" >&2
+        err "The check of installed hooks that answer \"allow\" stopped the run (see above). No hooks were installed."
+    }
     [ -z "$GRANT_REPORT" ] || echo "$GRANT_REPORT" >&2
 }
 
