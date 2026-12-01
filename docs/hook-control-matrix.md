@@ -47,7 +47,7 @@ preventive, regardless of what its own `escalation:` field claims.
 | `gitnexus_reindex` | wired | PostToolUse | info | OBSERVE |
 | `goal_budget_guard` | wired | UserPromptSubmit | info | OBSERVE |
 | `goal_stub_detector` | wired | PostToolUse | warn | WARN |
-| `hook_observability` | dormant | ConfigChange\|CwdChanged\|Elicitation\|ElicitationResult\|FileChanged\|InstructionsLoaded\|Notification\|PostCompact\|PostModelSwitch\|PostToolUse\|PostToolUseFailure\|PreCompact\|PreToolUse\|SessionEnd\|SessionStart\|Stop\|StopFailure\|SubagentStart\|SubagentStop\|TaskCompleted\|TaskCreated\|TeammateIdle\|UserPromptSubmit\|WorktreeCreate\|WorktreeRemove | info | N/A |
+| `hook_observability` | dormant | ConfigChange\|CwdChanged\|Elicitation\|ElicitationResult\|FileChanged\|InstructionsLoaded\|Notification\|PostCompact\|PostModelSwitch\|PostToolUse\|PostToolUseFailure\|PreCompact\|PreToolUse\|SessionEnd\|SessionStart\|Stop\|StopFailure\|SubagentStart\|SubagentStop\|TaskCompleted\|TaskCreated\|TeammateIdle\|UserPromptSubmit | info | N/A |
 | `hypothesis_router` | wired | PostToolUse | info | OBSERVE |
 | `independence_scorer` | wired | PostToolUse | warn | WARN |
 | `input_guard` | wired | PreToolUse | block | PREVENT |
