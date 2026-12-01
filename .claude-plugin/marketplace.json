@@ -8,9 +8,12 @@
     "version": "3.10.0",
     "repository": "https://github.com/sergeeey/Claude-cod-top-2026"
   },
+  "renames": {
+    "claude-cod-top-2026": "cod-top-2026"
+  },
   "plugins": [
     {
-      "name": "claude-cod-top-2026",
+      "name": "cod-top-2026",
       "source": "./",
       "description": "Core configuration: CLAUDE.md, rules, hooks, and universal skills (routing, brainstorming, TDD, worktrees, mentoring).",
       "version": "3.10.0",

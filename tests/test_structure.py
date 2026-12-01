@@ -139,7 +139,7 @@ class TestPluginManifests:
         plugin = ROOT / ".claude-plugin" / "plugin.json"
         assert plugin.exists()
         data = json.loads(plugin.read_text(encoding="utf-8"))
-        assert data["name"] == "claude-cod-top-2026"
+        assert data["name"] == "cod-top-2026"
         assert "version" in data
         assert "description" in data
 

@@ -5,6 +5,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+- The plugin is now `cod-top-2026` (was `claude-cod-top-2026`, a name Claude Code
+  reserves, so `claude plugin validate` failed). The marketplace maps the old name to the new
+  one; Claude Code rewrites `enabledPlugins` and `pluginConfigs`. **Run
+  `claude plugin install cod-top-2026@claude-cod-top-2026` once after updating the marketplace**:
+  without it one or more sessions can start without the plugin, hooks included. A disabled plugin
+  stays disabled under the old name until you enable that old name. The repository and the
+  marketplace keep their names.
+
 ### Security
 - Hooks no longer answer `allow` when they have nothing against a call. `input_guard.py` and
   `agent_tool_scope_guard.py` stay silent unless they deny, and `scripts/redact.py` rewrites the

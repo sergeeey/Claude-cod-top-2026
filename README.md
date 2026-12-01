@@ -128,8 +128,26 @@ git clone https://github.com/sergeeey/Claude-cod-top-2026.git && cd Claude-cod-t
 /plugin marketplace add sergeeey/Claude-cod-top-2026
 
 # Install the plugin
-/plugin install claude-cod-top-2026
+/plugin install cod-top-2026@claude-cod-top-2026
 ```
+
+> **Renamed:** the plugin was `claude-cod-top-2026`, a name Claude Code reserves; it is now
+> `cod-top-2026`. The repository and the marketplace keep their names. To move an existing
+> install, run these two commands in a terminal before you open a new session:
+>
+> ```bash
+> claude plugin marketplace update claude-cod-top-2026
+> claude plugin install cod-top-2026@claude-cod-top-2026
+> ```
+>
+> Your `enabledPlugins` and `pluginConfigs` entries move to the new name. Without the second
+> command Claude Code moves them by itself (it also rewrites a project's `.claude/settings.json`
+> that enables the plugin), but one or more sessions can start without the plugin, **its hooks
+> included**. If you had disabled the plugin, it stays disabled; to turn it back on, enable the
+> **old** name, so that its settings move with it:
+> `claude plugin enable claude-cod-top-2026@claude-cod-top-2026`.
+> Rehearsed on Claude Code 2.1.330; release notes date automatic renames to 2.1.193, older
+> versions are not tested.
 
 > **Windows note:** Claude Code doesn't pre-register third-party marketplaces on Windows.
 > Add to your `~/.claude/settings.json` manually if `/plugin marketplace add` fails:
