@@ -403,3 +403,48 @@ def test_a_changed_granting_file_that_would_come_to_life_stops_the_upgrade(tmp_p
 
     assert _snapshot(claude) == old
     assert any(rel in line for line in stopped.value.lines), stopped.value.lines
+
+
+def test_it_says_when_replacing_other_files_would_start_a_kept_one(tmp_path):
+    # independent review 2026-12-01: an interactive run lets the owner replace a library file,
+    # which can start a granting file that the check saw as not running
+    claude = tmp_path / ".claude"
+    _seed(claude, "a55cc18")
+    policy = claude / POLICY
+    policy.write_bytes(policy.read_bytes() + b"# mine\n")
+    runtime = claude / "hooks" / "lib" / "runtime.py"
+    runtime.parent.mkdir(parents=True, exist_ok=True)
+    runtime.write_text("# mine, and without the names the old policy needs\n", encoding="utf-8")
+
+    lines = _run(claude)
+
+    kept = [line for line in lines if f"kept {POLICY}" in line]
+    assert kept and "would start" in kept[0], lines
+
+
+def test_a_failure_while_writing_restores_every_file(tmp_path, monkeypatch):
+    # independent review 2026-12-01: a failed write left some files replaced while the installer
+    # said that no hooks were installed
+    claude = tmp_path / ".claude"
+    _seed(claude, "34272be")
+
+    def installed() -> dict[str, bytes]:
+        return {n: c for n, c in _snapshot(claude).items() if ".backup." not in n}
+
+    old = installed()
+    real = upgrade.os.replace
+    calls = []
+
+    def failing(source, target):
+        calls.append(target)
+        if len(calls) == 3:
+            raise OSError(28, "no space left on device")
+        real(source, target)
+
+    monkeypatch.setattr(upgrade.os, "replace", failing)
+
+    with pytest.raises(OSError, match="no space left"):
+        _run(claude)
+
+    assert len(calls) >= 3
+    assert installed() == old

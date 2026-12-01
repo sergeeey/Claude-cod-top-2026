@@ -183,6 +183,7 @@ class Upgrade:
         data = json.loads((source / RELEASED).read_text(encoding="utf-8"))
         self.released = {path: set(hashes) for path, hashes in data["released"].items()}
         self.lines: list[str] = []
+        self.latent: set[str] = set()  # kept files that replacing the library would start
         self.backups: list[tuple[Path, Path | None]] = []
         self.stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S_%f")
 
@@ -276,10 +277,13 @@ class Upgrade:
         temp = target.with_name(f".{target.name}.{self.stamp}.new")
         temp.write_bytes(self.new(rel))
         try:
-            os.replace(temp, target)
-        except PermissionError:
-            target.chmod(0o644)  # a read-only destination on Windows; the backup keeps it
-            os.replace(temp, target)
+            try:
+                os.replace(temp, target)
+            except PermissionError:
+                target.chmod(0o644)  # a read-only destination on Windows; the backup keeps it
+                os.replace(temp, target)
+        finally:
+            temp.unlink(missing_ok=True)
 
     def restore(self) -> None:
         for target, backup in reversed(self.backups):
@@ -291,9 +295,13 @@ class Upgrade:
     def starts(self, rel: str) -> bool:
         return _starts(self.claude, rel)
 
-    def would_start(self, rel: str, writes: list[str]) -> bool:
+    def would_start(self, rel: str, writes: list[str], every_library: bool = False) -> bool:
         """Whether `rel` runs once this step has written `writes` and the installer has added
-        the files that are missing; differing files stay as they are."""
+        the files that are missing; differing files stay as they are, unless `every_library`
+        says every library file and utils.py were replaced too."""
+        if every_library:
+            library = [f"hooks/lib/{p.name}" for p in (self.source / "hooks" / "lib").glob("*.py")]
+            writes = [*writes, *library, UTILS]
         patterns = ("hooks/*.py", "hooks/lib/*.py", "scripts/redact.py")
         with tempfile.TemporaryDirectory() as folder:
             staged = Path(folder)
@@ -314,6 +322,11 @@ class Upgrade:
     # --- the run ---
 
     def keep(self, rel: str, why: str) -> None:
+        if rel in self.latent:
+            why += (
+                ". It does not run now, but would start if you let the installer replace the "
+                "library files it uses"
+            )
         self.lines.append(f'SECURITY: kept {rel}, which can answer "allow" on its own: {why}')
 
     def plan(self, hooks: list[str]) -> tuple[list[str], list[str], list[str]]:
@@ -362,6 +375,13 @@ class Upgrade:
                 ]
             )
 
+        # an interactive run asks about each differing file, so say what such answers could do
+        self.latent = {
+            rel
+            for rel in dead - set(candidates) - set(alive)
+            if self.would_start(rel, library + candidates, every_library=True)
+        }
+
         for rel in REPLACEABLE:
             if rel in granting and rel not in candidates:
                 why = f"it was {granting[rel]} on this machine"
@@ -371,9 +391,13 @@ class Upgrade:
 
         verb = "would replace" if self.dry_run else "replaced"
         if not self.dry_run:
-            for rel in library + candidates:
-                self.write(rel)
-            failed = [rel for rel in candidates if not self.starts(rel)]
+            try:
+                for rel in library + candidates:
+                    self.write(rel)
+                failed = [rel for rel in candidates if not self.starts(rel)]
+            except BaseException:
+                self.restore()  # the installer will say that no hooks were installed
+                raise
             if failed:
                 self.restore()
                 for rel in candidates:
