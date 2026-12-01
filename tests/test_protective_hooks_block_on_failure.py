@@ -32,15 +32,31 @@ def _entries(manifest: str, script: str) -> list[tuple[str, dict]]:
     ]
 
 
-@pytest.mark.parametrize("manifest", ["settings.json", "hooks.json"])
 @pytest.mark.parametrize("script", PROTECTIVE)
-def test_every_wiring_of_a_protective_hook_blocks_on_failure(manifest, script):
-    entries = _entries(manifest, script)
+def test_every_installed_wiring_of_a_protective_hook_blocks_on_failure(script):
+    entries = _entries("settings.json", script)
 
-    assert entries, f"{script} is not wired in {manifest}"
+    assert entries, f"{script} is not wired in settings.json"
     for event, hook in entries:
         assert event == "PreToolUse", f"{script} wired on {event}: check what block does there"
-        assert hook.get("onFailure") == "block", (manifest, script, hook)
+        assert hook.get("onFailure") == "block", (script, hook)
+
+
+def test_the_plugin_form_blocks_nothing_because_a_hook_could_not_start():
+    # Found 2026-12-01 against the mock API: the plugin calls a bare `python3`, which many Windows
+    # machines do not have. With onFailure: "block" every Bash and Write call was then refused.
+    # A plugin install has no step that checks the interpreter, so it must not block on failure.
+    manifest = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+    hooks = [
+        hook
+        for groups in manifest["hooks"].values()
+        for group in groups
+        for hook in group.get("hooks", [])
+    ]
+
+    protective = [h for h in hooks if any(script in h["command"] for script in PROTECTIVE)]
+    assert protective and all(h["command"].startswith("python3 ") for h in protective)
+    assert [h["command"] for h in hooks if "onFailure" in h] == []
 
 
 def _scope_guard(payload: dict, home: Path) -> subprocess.CompletedProcess:

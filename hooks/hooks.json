@@ -91,8 +91,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/permission_policy.py",
-            "timeout": 5,
-            "onFailure": "block"
+            "timeout": 5
           }
         ]
       },
@@ -117,8 +116,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/agent_tool_scope_guard.py",
-            "timeout": 5,
-            "onFailure": "block"
+            "timeout": 5
           },
           {
             "type": "command",
@@ -133,8 +131,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/agent_tool_scope_guard.py",
-            "timeout": 5,
-            "onFailure": "block"
+            "timeout": 5
           },
           {
             "type": "command",
@@ -179,8 +176,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/input_guard.py",
-            "timeout": 5,
-            "onFailure": "block"
+            "timeout": 5
           },
           {
             "type": "command",
@@ -195,8 +191,7 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/scripts/redact.py",
-            "timeout": 10,
-            "onFailure": "block"
+            "timeout": 10
           }
         ]
       },

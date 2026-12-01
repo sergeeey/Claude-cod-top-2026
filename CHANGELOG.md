@@ -37,6 +37,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   in `settings.json` is wrong, every `Bash`, `Read`, `Grep` and `Glob` call is blocked: fix the
   path in `settings.json` in an editor of your own (or remove `onFailure` there). Outside a
   subagent the scope guard returns before looking at the call, so its checks cannot fail there.
+  **The plugin form (`hooks/hooks.json`) does not have this setting**: it calls a bare `python3`,
+  and where that does not exist the setting would refuse every call.
 - The installers refuse what was not clearly asked for, before writing anything:
   - `install.sh`: a closed input keeps the existing file (it replaced it); an unknown answer keeps
     it too, and so does `m` where merging is not offered (it appended text to `settings.json`).

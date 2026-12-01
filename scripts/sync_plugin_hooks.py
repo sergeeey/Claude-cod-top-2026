@@ -27,6 +27,10 @@ Placeholder substitution:
   __CLAUDE_HOME__ -> "${CLAUDE_PLUGIN_ROOT}" (Claude Code's native plugin-root
                       substitution, resolved at hook-invocation time)
 
+"onFailure" is dropped (found 2026-12-01): a plugin install cannot check the interpreter,
+and where `python3` does not exist a hook with onFailure "block" refuses every call it is wired
+to. The plugin form therefore does not block on a failed or timed-out hook.
+
 Usage:
     python scripts/sync_plugin_hooks.py            # regenerate hooks/hooks.json
     python scripts/sync_plugin_hooks.py --check     # report drift, write nothing (exit 1 if drift)
@@ -46,7 +50,7 @@ OUT = REPO / "hooks" / "hooks.json"
 
 def _substitute(obj: Any) -> Any:
     if isinstance(obj, dict):
-        return {k: _substitute(v) for k, v in obj.items()}
+        return {k: _substitute(v) for k, v in obj.items() if k != "onFailure"}
     if isinstance(obj, list):
         return [_substitute(v) for v in obj]
     if isinstance(obj, str):
