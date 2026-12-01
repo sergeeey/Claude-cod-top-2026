@@ -143,6 +143,30 @@ if (Test-Path $ClaudeDir) {
 
 Ensure-Directory $ClaudeDir
 
+# WHY (acceptance of 1646c55): a replacement dropped a stricter permission policy without a
+# word. This installer replaces every file; for the protective ones it says so.
+$ProtectiveNames = @(
+    "permission_policy.py", "input_guard.py", "agent_tool_scope_guard.py", "redact.py",
+    "settings.json"
+)
+
+function Write-ReplacedProtection {
+    param([string]$Path)
+    $Name = Split-Path -Leaf $Path
+    if ($ProtectiveNames -contains $Name) {
+        $Where = if ($BackupDir) { "the previous file is in $BackupDir" } else { "no backup" }
+        Write-Host "  SECURITY: replaced $Name, which differed from this release ($Where). It may have blocked or asked where the new one does not." -ForegroundColor Yellow
+    }
+}
+
+function Test-FileDiffers {
+    param([string]$From, [string]$To)
+    if (-not (Test-Path -LiteralPath $To -PathType Leaf)) {
+        return $false
+    }
+    return (Get-FileHash -LiteralPath $From).Hash -ne (Get-FileHash -LiteralPath $To).Hash
+}
+
 function Install-Files {
     param(
         [string]$Source,
@@ -162,6 +186,9 @@ function Install-Files {
 
     foreach ($File in $Files) {
         $Target = Join-Path $DestPath $File.Name
+        if (Test-FileDiffers $File.FullName $Target) {
+            Write-ReplacedProtection $Target
+        }
         if ($Link) {
             if (Test-Path $Target) {
                 Remove-Item $Target -Force
@@ -184,6 +211,9 @@ function Install-FlatFile {
     $SourcePath = Join-Path $ScriptDir $Source
     $DestPath = Join-Path $ClaudeDir $Dest
     Ensure-Directory (Split-Path -Parent $DestPath)
+    if (Test-FileDiffers $SourcePath $DestPath) {
+        Write-ReplacedProtection $DestPath
+    }
 
     if ($Link) {
         if (Test-Path $DestPath) {
@@ -211,6 +241,10 @@ function Install-TemplatedFile {
     $Content = $Content.Replace("__USER_HOME__", $UserHomeForward)
     $Content = $Content.Replace("__CLAUDE_HOME__", $ClaudeDirForward)
     $Content = $Content.Replace("__PYTHON_CMD__", $PythonCmdForward)
+    if ((Test-Path -LiteralPath $DestPath -PathType Leaf) -and
+        ((Get-Content -LiteralPath $DestPath -Raw) -cne $Content)) {
+        Write-ReplacedProtection $DestPath
+    }
     Set-Content -Path $DestPath -Value $Content -NoNewline
 
     Write-Host "  $Source -> $Dest (templated)" -ForegroundColor Green

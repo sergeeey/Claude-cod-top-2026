@@ -235,12 +235,42 @@ ask() {
     echo "${result:-$default}"
 }
 
+# True when no file, folder or link (dangling ones included) is at the path.
+nothing_at() {
+    [ ! -e "$1" ] && [ ! -L "$1" ]
+}
+
+# --- Say so when a protective file is replaced ---
+# WHY (acceptance of 1646c55): an explicit replacement dropped a stricter permission policy
+# without a word. Repeated in the summary, where it does not scroll away.
+REPLACED_PROTECTION=()
+note_replaced_protection() {
+    local name
+    name="$(basename "$1")"
+    case "$name" in
+        permission_policy.py | input_guard.py | agent_tool_scope_guard.py | redact.py | settings.json) ;;
+        *) return 0 ;;
+    esac
+    [ -f "$1" ] || return 0
+    local note="SECURITY: replaced $name, which differed from this release (a backup copy is beside it). It may have blocked or asked where the new one does not."
+    warn "$note"
+    REPLACED_PROTECTION+=("$note")
+}
+
 # --- Handle file conflict ---
 # Returns: "replace", "skip", or "merge" (merge only for specific files)
 handle_conflict() {
     local file="$1"
     local supports_merge="$2"
     local candidate="${3:-}"
+
+    # WHY (acceptance of 1646c55): a link whose target is missing counted as "no file" and was
+    # replaced. It is the owner's own arrangement and has no content to back up.
+    if [ -L "$file" ] && [ ! -e "$file" ]; then
+        warn "$file is a link to a missing file: it is kept, also under --force-replace. To install this file, remove the link (the link, not its target) and run again."
+        echo "skip"
+        return
+    fi
 
     if [ ! -f "$file" ]; then
         echo "replace"
@@ -342,6 +372,7 @@ safe_link() {
     elif [ -d "$dst" ]; then
         err "Cannot link file: $dst is a directory. Remove it manually."
     elif [ -f "$dst" ]; then
+        cmp -s "$abs_src" "$dst" 2>/dev/null || note_replaced_protection "$dst"
         backup_file "$dst"
         rm "$dst"
     fi
@@ -369,6 +400,7 @@ safe_copy() {
 
     case "$action" in
         replace)
+            note_replaced_protection "$dst"
             backup_file "$dst"
             cp "$src" "$dst"
             INSTALLED_FILES=$((INSTALLED_FILES + 1))
@@ -477,6 +509,7 @@ safe_copy_template() {
 
     case "$action" in
         replace)
+            note_replaced_protection "$dst"
             backup_file "$dst"
             [ -L "$dst" ] && rm "$dst"
             cp "$tmp" "$dst"
@@ -563,7 +596,7 @@ seed_learning_memory() {
     local memory_dir="$CLAUDE_DIR/memory"
     [ "$DRY_RUN" = true ] && { info "[dry-run] would seed: $memory_dir/{patterns,learning_log}.md"; return 0; }
     mkdir -p "$memory_dir"
-    if [ ! -f "$memory_dir/patterns.md" ]; then
+    if nothing_at "$memory_dir/patterns.md"; then
         cat > "$memory_dir/patterns.md" <<'PATTERNS_EOF'
 # Patterns — accumulated lessons
 
@@ -577,7 +610,7 @@ seed_learning_memory() {
 PATTERNS_EOF
         log "Seeded memory/patterns.md"
     fi
-    if [ ! -f "$memory_dir/learning_log.md" ]; then
+    if nothing_at "$memory_dir/learning_log.md"; then
         cat > "$memory_dir/learning_log.md" <<'LOG_EOF'
 # Learning Log
 
@@ -982,7 +1015,7 @@ sync_global_skills() {
         local fname
         fname=$(basename "$f")
         local dst_f="$global_skills_dir/$fname"
-        if [ ! -f "$dst_f" ]; then
+        if nothing_at "$dst_f"; then
             cp "$f" "$dst_f"
             synced=$((synced + 1))
         fi
@@ -1027,7 +1060,7 @@ install_memory() {
         local target_name
         target_name=$(basename "$tmpl" .template.md)
         local target="$CLAUDE_DIR/memory/${target_name}.md"
-        if [ -f "$target" ]; then
+        if ! nothing_at "$target"; then
             info "Memory exists, skipping: ${target_name}.md"
             SKIPPED_FILES=$((SKIPPED_FILES + 1))
         else
@@ -1243,6 +1276,10 @@ fi
 echo ""
 if [ -n "$GRANT_REPORT" ]; then
     echo "$GRANT_REPORT"
+    echo ""
+fi
+if [ "${#REPLACED_PROTECTION[@]}" -gt 0 ]; then
+    printf '%s\n' "${REPLACED_PROTECTION[@]}"
     echo ""
 fi
 echo "  Profile:  $PROFILE"

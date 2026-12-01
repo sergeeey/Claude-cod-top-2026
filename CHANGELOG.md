@@ -46,6 +46,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
     `standard`).
   - Both: a space in the install path, a Python older than 3.11 or no Python that runs stop a run
     that writes hooks, which could not start there.
+- `install.sh` keeps a link to a missing file, also under `--force-replace`; it used to put a
+  file in its place, `settings.json` included, with no backup.
+- Both installers print a `SECURITY:` line for each protective file they replace
+  (`permission_policy.py`, `input_guard.py`, `agent_tool_scope_guard.py`, `redact.py`,
+  `settings.json`): the new one may not block or ask where yours did.
 
 ### Fixed
 - `install.ps1` runs in Windows PowerShell 5.1 again: without a byte order mark it failed to parse
