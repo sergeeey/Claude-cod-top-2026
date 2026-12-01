@@ -46,11 +46,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   in `settings.json` is wrong, every `Bash`, `Read`, `Grep` and `Glob` call is blocked: fix the
   path in `settings.json` in an editor of your own (or remove `onFailure` there). Outside a
   subagent the scope guard returns before looking at the call, so its checks cannot fail there.
-- The plugin's hooks run on whatever Python 3.11 or later the machine has: each command goes
-  through `scripts/plugin_launch.sh`, which tries `python3`, `python`, `py` and the versioned
+- The plugin's hooks run on a Python 3.11 or later found on Claude Code's `PATH`: each command
+  goes through `scripts/plugin_launch.sh`, which tries `python3`, `python`, `py` and the versioned
   names. Before, it called a bare `python3`, which Windows usually lacks, so no plugin hook ran
-  there. Without a usable Python nothing is blocked and a message says that the hook did not run;
-  with one, the protective hooks block on a crash or a timeout. On Windows this needs Git Bash:
+  there. Without a usable Python nothing is blocked; the visible sign is one message at session
+  start (each call's note goes to stderr). With one, the protective hooks block on a crash or a
+  timeout (Claude Code 2.1.295 or later). On Windows this needs Git Bash:
   without it (PowerShell) the plugin's hooks do not run and nothing is blocked. Each hook takes
   about 0.1 s longer in Git Bash.
 - The installers refuse what was not clearly asked for, before writing anything:

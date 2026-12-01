@@ -131,6 +131,11 @@ git clone https://github.com/sergeeey/Claude-cod-top-2026.git && cd Claude-cod-t
 /plugin install cod-top-2026@claude-cod-top-2026
 ```
 
+> **The plugin's hooks need** Python 3.11 or later on the `PATH` Claude Code starts with, and on
+> Windows also Git Bash. Without either, **no plugin hook runs, the protective ones included**,
+> and nothing is blocked. Blocking a call when a protective hook crashes or times out needs
+> Claude Code 2.1.295 or later; older versions let the call through.
+
 > **Renamed:** the plugin was `claude-cod-top-2026`, a name Claude Code reserves; it is now
 > `cod-top-2026`. The repository and the marketplace keep their names. To move an existing
 > install, run these two commands in a terminal before you open a new session:

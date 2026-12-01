@@ -18,6 +18,9 @@ for candidate in python3 python py python3.14 python3.13 python3.12 python3.11; 
     case $code in
         0 | 2) exit "$code" ;;
         90) continue ;; # older than 3.11: it read nothing, try the next
+        # killed or crashed hard (abort, kill, segfault, terminate): it had started and may have
+        # read stdin, so no other interpreter may rerun it, whatever the check below would say
+        134 | 135 | 136 | 137 | 139 | 143) exit "$code" ;;
     esac
     # An interpreter that cannot even start (a Store alias, an empty version-manager shim) is
     # passed over; otherwise the failure is the hook's own and its exit code stands.

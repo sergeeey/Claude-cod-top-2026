@@ -130,6 +130,18 @@ def test_a_python_that_is_too_old_is_passed_over(tmp_path):
     assert done.stdout.strip() == "ran  0"
 
 
+@pytest.mark.parametrize("code", [134, 137, 139])
+def test_a_killed_hook_is_not_rerun_even_if_the_interpreter_then_fails(tmp_path, code):
+    # out of memory kills the hook and the probe that follows: another interpreter would get an
+    # empty stdin and pass the call
+    _stub(tmp_path / "dying", "python3", f'case "$1" in -c) exit 1 ;; esac\nexit {code}\n')
+
+    done = _launch(_plugin(tmp_path), [tmp_path / "dying", _real(tmp_path / "bin", "python")])
+
+    assert done.returncode == code, done.stderr
+    assert done.stdout == ""
+
+
 @pytest.mark.parametrize("body", [None, "exit 49\n", 'case "$1" in -c) exit 0 ;; esac\nexit 90\n'])
 def test_without_a_usable_python_nothing_is_blocked_and_it_says_so(tmp_path, body):
     folder = tmp_path / "bin"
