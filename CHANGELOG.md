@@ -37,8 +37,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   in `settings.json` is wrong, every `Bash`, `Read`, `Grep` and `Glob` call is blocked: fix the
   path in `settings.json` in an editor of your own (or remove `onFailure` there). Outside a
   subagent the scope guard returns before looking at the call, so its checks cannot fail there.
-  **The plugin form (`hooks/hooks.json`) does not have this setting**: it calls a bare `python3`,
-  and where that does not exist the setting would refuse every call.
+- The plugin's hooks run on whatever Python 3.11 or later the machine has: each command goes
+  through `scripts/plugin_launch.sh`, which tries `python3`, `python`, `py` and the versioned
+  names. Before, it called a bare `python3`, which Windows usually lacks, so no plugin hook ran
+  there. Without a usable Python nothing is blocked and a message says that the hook did not run;
+  with one, the protective hooks block on a crash or a timeout. On Windows this needs Git Bash:
+  without it (PowerShell) the plugin's hooks do not run and nothing is blocked. Each hook takes
+  about 0.1 s longer in Git Bash.
 - The installers refuse what was not clearly asked for, before writing anything:
   - `install.sh`: a closed input keeps the existing file (it replaced it); an unknown answer keeps
     it too, and so does `m` where merging is not offered (it appended text to `settings.json`).

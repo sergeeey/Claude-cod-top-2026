@@ -1,0 +1,207 @@
+"""The plugin's hooks run on whatever Python the machine has, and block nothing without one.
+
+Found 2026-12-01: hooks.json called a bare `python3`. Windows usually has none, so no plugin hook
+ever ran there, and with onFailure "block" every Bash and Write call was refused. Now each
+command goes through scripts/plugin_launch.sh, which picks a Python 3.11 or later.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+_GIT_BASH = Path(r"C:\Program Files\Git\usr\bin\bash.exe")
+SH = str(_GIT_BASH) if _GIT_BASH.exists() else shutil.which("sh")
+SHELLS = [n for n in ("powershell", "pwsh") if sys.platform == "win32" and shutil.which(n)]
+pytestmark = pytest.mark.skipif(SH is None, reason="needs a POSIX shell")
+PROTECTIVE = ("permission_policy.py", "input_guard.py", "redact.py", "agent_tool_scope_guard.py")
+ECHO_HOOK = (
+    "import sys\n"
+    "data = sys.stdin.read()\n"
+    "print('ran ' + ' '.join(sys.argv[1:]) + ' ' + data)\n"
+    "sys.exit(int(data or 0))\n"
+)
+
+
+def _plugin(tmp_path: Path) -> Path:
+    plugin = tmp_path / "plug in"
+    (plugin / "scripts").mkdir(parents=True)
+    (plugin / "hooks").mkdir()
+    for name in ("plugin_launch.sh", "plugin_launch.py"):
+        shutil.copyfile(ROOT / "scripts" / name, plugin / "scripts" / name)
+    for name in ("echo.py", "session_start.py"):
+        (plugin / "hooks" / name).write_text(ECHO_HOOK, encoding="utf-8", newline="\n")
+    return plugin
+
+
+def _stub(folder: Path, name: str, body: str) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    script = folder / name
+    script.write_text("#!/bin/sh\n" + body, encoding="utf-8", newline="\n")
+    script.chmod(0o755)
+
+
+def _posix(path: str | Path) -> str:
+    text = Path(path).as_posix()
+    if sys.platform == "win32" and text[1:3] == ":/":
+        return f"/{text[0].lower()}{text[2:]}"
+    return text
+
+
+def _launch(
+    plugin: Path, pythons: list[Path], stdin: str = "0", script: str = "hooks/echo.py", *args: str
+) -> subprocess.CompletedProcess:
+    """Run the launcher with only `pythons` (stub folders) and the shell's own tools on PATH."""
+    path = ":".join([*(_posix(p) for p in pythons), "/usr/bin", "/bin"])
+    if sys.platform != "win32":
+        # keep the interpreters of the test machine out of reach, but keep dirname
+        tools = plugin.parent / "tools"
+        tools.mkdir(exist_ok=True)
+        if not (tools / "dirname").exists():
+            os.symlink(shutil.which("dirname"), tools / "dirname")
+        path = ":".join([*(_posix(p) for p in pythons), _posix(tools)])
+    command = [
+        SH,
+        "-c",
+        'PATH="$1"; export PATH; shift; . "$0"',
+        (plugin / "scripts" / "plugin_launch.sh").as_posix(),
+        path,
+        script,
+        *args,
+    ]
+    return subprocess.run(
+        command, input=stdin, capture_output=True, text=True, encoding="utf-8", timeout=60
+    )
+
+
+def _real(folder: Path, name: str) -> Path:
+    _stub(folder, name, f'exec "{_posix(sys.executable)}" "$@"\n')
+    return folder
+
+
+@pytest.mark.parametrize("name", ["python3", "python", "py", "python3.12"])
+def test_any_of_the_usual_names_runs_the_hook_with_its_input(tmp_path, name):
+    done = _launch(_plugin(tmp_path), [_real(tmp_path / "bin", name)], "0", "hooks/echo.py", "--a")
+
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == "ran --a 0"
+
+
+@pytest.mark.parametrize("code", [1, 2, 7])
+def test_the_hooks_own_exit_code_comes_through(tmp_path, code):
+    done = _launch(_plugin(tmp_path), [_real(tmp_path / "bin", "python")], str(code))
+
+    assert done.returncode == code, done.stderr
+    assert done.stdout.count("ran") == 1, "the hook ran more than once"
+
+
+def test_the_interpreter_placeholder_becomes_the_interpreter(tmp_path):
+    done = _launch(
+        _plugin(tmp_path), [_real(tmp_path / "bin", "python")], "0", "hooks/echo.py", "__python__"
+    )
+
+    assert Path(done.stdout.split()[1]).stem.lower().startswith("python"), done.stdout
+
+
+def test_a_python_that_cannot_run_is_passed_over(tmp_path):
+    # the Microsoft Store alias, a version-manager shim with nothing behind it
+    _stub(tmp_path / "WindowsApps", "python3", "exit 49\n")
+    real = _real(tmp_path / "bin", "python")
+
+    done = _launch(_plugin(tmp_path), [tmp_path / "WindowsApps", real])
+
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == "ran  0"
+
+
+def test_a_python_that_is_too_old_is_passed_over(tmp_path):
+    _stub(tmp_path / "old", "python3", 'case "$1" in -c) exit 0 ;; esac\nexit 90\n')
+
+    done = _launch(_plugin(tmp_path), [tmp_path / "old", _real(tmp_path / "bin", "python")])
+
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == "ran  0"
+
+
+@pytest.mark.parametrize("body", [None, "exit 49\n", 'case "$1" in -c) exit 0 ;; esac\nexit 90\n'])
+def test_without_a_usable_python_nothing_is_blocked_and_it_says_so(tmp_path, body):
+    folder = tmp_path / "bin"
+    folder.mkdir()
+    if body:
+        _stub(folder, "python3", body)
+
+    done = _launch(_plugin(tmp_path), [folder])
+
+    assert done.returncode == 0, done.stderr
+    assert done.stdout == ""
+    assert "did not run" in done.stderr
+
+
+def test_the_session_is_told_when_no_hook_can_run(tmp_path):
+    (tmp_path / "bin").mkdir()
+
+    done = _launch(_plugin(tmp_path), [tmp_path / "bin"], script="hooks/session_start.py")
+
+    assert done.returncode == 0, done.stderr
+    assert "do not run" in json.loads(done.stdout)["systemMessage"]
+
+
+def test_an_old_interpreter_can_read_the_python_half():
+    source = (ROOT / "scripts" / "plugin_launch.py").read_text(encoding="utf-8")
+
+    assert "from __future__" not in source and 'f"' not in source and ":=" not in source
+
+
+def _commands() -> list[dict]:
+    manifest = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+    return [h for groups in manifest["hooks"].values() for g in groups for h in g.get("hooks", [])]
+
+
+def test_no_plugin_command_names_an_interpreter():
+    commands = [h["command"] for h in _commands()]
+    python_hooks = [c for c in commands if ".py" in c]
+
+    assert python_hooks
+    for command in python_hooks:
+        assert command.startswith('sh "${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh" '), command
+        assert command.endswith("; exit $LASTEXITCODE"), command
+        assert "python3" not in command, command
+
+
+def test_every_script_a_plugin_command_names_exists():
+    for hook in _commands():
+        for word in hook["command"].replace('"', " ").replace(";", " ").split():
+            if word.endswith((".py", ".sh")):
+                path = word.replace("${CLAUDE_PLUGIN_ROOT}/", "")
+                assert (ROOT / path).is_file(), hook["command"]
+
+
+@pytest.mark.skipif(not SHELLS, reason="needs Windows PowerShell")
+@pytest.mark.parametrize("shell", SHELLS)
+def test_powershell_without_a_posix_shell_blocks_nothing(tmp_path, shell):
+    # Claude Code uses PowerShell on Windows without Git Bash; there a failing command may block
+    command = next(h["command"] for h in _commands() if "permission_policy.py" in h["command"])
+    command = command.replace("${CLAUDE_PLUGIN_ROOT}", ROOT.as_posix())
+    path = os.pathsep.join(
+        p for p in os.environ["PATH"].split(os.pathsep) if not (Path(p) / "sh.exe").exists()
+    )
+
+    done = subprocess.run(
+        [shell, "-NoProfile", "-Command", command],
+        env={**os.environ, "PATH": path},
+        input="{}",
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=120,
+    )
+
+    assert done.returncode == 0, done.stderr[-800:]
