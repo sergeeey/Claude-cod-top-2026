@@ -1,7 +1,8 @@
 """Local stand-in for the Messages API: makes the CLI call one chosen tool, logs every request.
 
 Usage: python mock_api.py <scenario.json> <requests.jsonl> <port file>
-scenario.json: {"tool": name, "input": {...}}. Listens on 127.0.0.1 only.
+scenario.json: {"tool": name or "", "input": {...}, "final_reply": text}. With an empty tool the
+model calls nothing and only answers. Listens on 127.0.0.1 only.
 """
 
 import json
@@ -87,7 +88,12 @@ class Handler(BaseHTTPRequestHandler):
             delta = {"type": "input_json_delta", "partial_json": json.dumps(SCENARIO["input"])}
             stop = "tool_use"
         else:
-            reply = "done" if record["has_target"] else SCENARIO.get("side_reply", "ok")
+            # the conversation itself answers `final_reply`; with no target tool at all, every
+            # request that offers tools belongs to it. Anything else is a side request.
+            main = record["has_target"] or (not SCENARIO["tool"] and bool(names))
+            reply = (
+                SCENARIO.get("final_reply", "done") if main else SCENARIO.get("side_reply", "ok")
+            )
             block = {"type": "text", "text": ""}
             delta = {"type": "text_delta", "text": reply}
             stop = "end_turn"

@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+- Eval cases for `claude plugin eval` in `tests/plugin_eval/`, and a free dry run that replaces
+  the model with a local mock (`tests/permission_probe/run_eval_dry.py`). It rejects any run that
+  ended with an error: a refused run can still pass a "this did not happen" grader.
+
 ### Changed
 - The plugin is now `cod-top-2026` (was `claude-cod-top-2026`, a name Claude Code
   reserves, so `claude plugin validate` failed). The marketplace maps the old name to the new
