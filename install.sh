@@ -1038,6 +1038,23 @@ install_memory() {
     done
 }
 
+# --- Old hooks that answer "allow" ---
+# WHY (found 2026-12-01, owner decision the same day): an upgrade keeps files that differ, so the
+# guard, redactor and scope guard of earlier releases went on skipping the permission prompt. The
+# script replaces only unchanged released versions, with the library they need, and reports every
+# file it leaves that can answer "allow". It runs before the copy, in every mode but --link,
+# which replaces all of them anyway.
+GRANT_REPORT=""
+upgrade_granting_hooks() {
+    [ "$LINK_MODE" = true ] && return 0
+    local dry=()
+    [ "$DRY_RUN" = true ] && dry=(--dry-run)
+    local script="$SCRIPT_DIR/scripts/upgrade_granting_hooks.py"
+    GRANT_REPORT="$("$PYTHON_CMD" "$script" "$SCRIPT_DIR" "$CLAUDE_DIR" ${dry[@]+"${dry[@]}"})" ||
+        err "Could not check the installed hooks for ones that answer \"allow\"; see the message above. No hooks were installed."
+    [ -z "$GRANT_REPORT" ] || echo "$GRANT_REPORT" >&2
+}
+
 # ============================================================
 # MAIN
 # ============================================================
@@ -1165,6 +1182,10 @@ if [ "$LINK_MODE" = true ] && [ "$DRY_RUN" = false ]; then
     fi
 fi
 
+if [ "$PROFILE" != "minimal" ]; then
+    upgrade_granting_hooks
+fi
+
 # Execute installation
 case "$PROFILE" in
     minimal)
@@ -1217,6 +1238,10 @@ else
     echo -e "${GREEN}Installation complete!${NC}"
 fi
 echo ""
+if [ -n "$GRANT_REPORT" ]; then
+    echo "$GRANT_REPORT"
+    echo ""
+fi
 echo "  Profile:  $PROFILE"
 if [ "$LINK_MODE" = true ]; then
     echo "  Mode:     symlink (auto-update)"

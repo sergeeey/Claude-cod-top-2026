@@ -17,6 +17,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - `redact.py` blocks a call it cannot redact, and finishes inside its 10-second timeout: two
   patterns took quadratic time (150 KB ran for 21 seconds and the data went out unmasked); they
   mask the same text in one pass. An input over 400 000 characters is blocked.
+- **An upgrade with `install.sh` replaces earlier releases of these hooks**, which it used to keep.
+  `input_guard.py`, `redact.py` and `agent_tool_scope_guard.py` are replaced, with a backup, when
+  the installed file is an unchanged release that answers `allow`; so that the new ones start, the
+  unchanged released modules of `hooks/lib` (and an old `utils.py` that would no longer load) are
+  replaced with them. A file changed or linked on your machine is kept and reported with a
+  `SECURITY:` line, as is an old `permission_policy.py` that answers `allow`: replacing it without
+  `settings.json` would drop prompts (`--force-replace` replaces both, and every other changed
+  file, with backups). `settings.json` is not changed. `install.ps1` replaces every hook file, as
+  before.
 - The protective hooks `permission_policy.py`, `input_guard.py`, `redact.py` and
   `agent_tool_scope_guard.py` now block the call when they time out or crash (`onFailure: "block"`);
   before, the call ran without them. This needs Claude Code 2.1.295 or later (observed on 2.1.330;
