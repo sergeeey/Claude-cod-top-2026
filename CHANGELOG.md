@@ -46,6 +46,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
     `standard`).
   - Both: a space in the install path, a Python older than 3.11 or no Python that runs stop a run
     that writes hooks, which could not start there.
+- `install.sh` no longer overwrites your edits in installed skills. Core skills, and the files
+  beside `SKILL.md` in extension skills, were copied over yours with no prompt and no backup; each
+  file now follows the same keep-or-ask rule as the rest, so **an ordinary re-run no longer
+  updates a skill file that differs** (use `--force-replace`, or answer `r`).
 - `install.sh` keeps a link to a missing file, also under `--force-replace`; it used to put a
   file in its place, `settings.json` included, with no backup.
 - Both installers print a `SECURITY:` line for each protective file they replace

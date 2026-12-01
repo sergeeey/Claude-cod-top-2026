@@ -71,7 +71,15 @@ def test_a_link_to_a_missing_file_is_kept(tmp_path, copier, force):
     (tmp_path / "new.json").write_text("{}\n", encoding="utf-8")
     functions = "".join(
         _function(n)
-        for n in ("ask", "handle_conflict", "backup_file", "note_replaced_protection", copier)
+        for n in (
+            "ask",
+            "handle_conflict",
+            "backup_file",
+            "is_protective",
+            "note_replaced_protection",
+            "note_missing_protection",
+            copier,
+        )
     )
     script = (
         _STUBS + f"FORCE_REPLACE={force}\n" + functions + f"{copier} new.json home/settings.json\n"
@@ -185,3 +193,118 @@ def test_powershell_names_each_protective_file_it_replaces(tmp_path, shell):
     again = _run(tmp_path, command)
 
     assert "SECURITY: replaced" not in again, again[-4000:]
+
+
+def _skill_run(home: Path, stdin: str, *flags: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [BASH, "install.sh", "--profile=standard", *flags],
+        cwd=ROOT,
+        env=_env(home),
+        input=stdin,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=900,
+    )
+
+
+@needs_bash
+def test_an_ordinary_upgrade_keeps_the_owners_edits_in_skills(tmp_path):
+    # found by review 2026-12-01 (already in the release before): core skills were copied over
+    # the owner's files with no prompt and no backup
+    skills = tmp_path / ".claude" / "skills"
+    core = next(p for p in sorted((ROOT / "skills" / "core").iterdir()) if p.is_dir())
+    extension = next(
+        p
+        for p in sorted((ROOT / "skills" / "extensions").iterdir())
+        if p.is_dir() and any(f.name != "SKILL.md" for f in p.rglob("*") if f.is_file())
+    )
+    other = next(f for f in sorted(extension.rglob("*")) if f.is_file() and f.name != "SKILL.md")
+    owned = [
+        skills / core.name / "SKILL.md",
+        skills / extension.name / other.relative_to(extension),
+    ]
+    for path in owned:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("the owner's own text\n", encoding="utf-8")
+
+    # interactive with the input closed after the extensions question
+    done = _skill_run(tmp_path, "a\n")
+    again = _skill_run(tmp_path, "", "--non-interactive")
+
+    assert done.returncode == 0, done.stderr[-3000:]
+    assert again.returncode == 0, again.stderr[-3000:]
+    for path in owned:
+        assert path.read_text(encoding="utf-8") == "the owner's own text\n", path
+
+
+@needs_bash
+def test_the_file_list_does_not_answer_the_prompts(tmp_path):
+    (tmp_path / "src" / "references").mkdir(parents=True)
+    for name in ("a.md", "b.md", "references/c.md"):
+        (tmp_path / "src" / name).write_text("x", encoding="utf-8")
+    script = (
+        "set -e\nDRY_RUN=false\n"
+        'safe_copy() { local answer; read -r answer; echo "${2##*/}=$answer" >> seen.txt; }\n'
+        + _function("safe_copy_tree")
+        + "printf 's\\nr\\nm\\n' > answers\nsafe_copy_tree src dst < answers\n"
+    )
+
+    done = _bash(tmp_path, script)
+
+    assert done.returncode == 0, done.stderr
+    seen = (tmp_path / "seen.txt").read_text(encoding="utf-8").split()
+    assert seen == ["a.md=s", "b.md=r", "c.md=m"]
+
+
+@needs_bash
+@pytest.mark.parametrize("copier", ["safe_copy", "safe_copy_template"])
+def test_a_kept_dangling_guard_is_named_in_the_summary(tmp_path, copier):
+    _dangling(tmp_path / "home" / "input_guard.py")
+    (tmp_path / "new.py").write_text("pass\n", encoding="utf-8")
+    functions = "".join(
+        _function(n)
+        for n in (
+            "ask",
+            "handle_conflict",
+            "backup_file",
+            "is_protective",
+            "note_replaced_protection",
+            "note_missing_protection",
+            copier,
+        )
+    )
+    script = (
+        _STUBS
+        + "FORCE_REPLACE=true\nREPLACED_PROTECTION=()\n"
+        + functions
+        + f"{copier} new.py home/input_guard.py\n"
+        + 'printf "SUMMARY %s\\n" "${REPLACED_PROTECTION[@]}"\n'
+    )
+
+    done = _bash(tmp_path, script)
+
+    assert done.returncode == 0, done.stderr
+    assert "SUMMARY SECURITY: input_guard.py" in done.stdout, done.stdout + done.stderr
+
+
+@needs_bash
+def test_link_mode_names_a_protective_link_it_replaces(tmp_path):
+    _dangling(tmp_path / "home" / "permission_policy.py")
+    (tmp_path / "new.py").write_text("pass\n", encoding="utf-8")
+    script = (
+        _STUBS
+        + "REPLACED_PROTECTION=()\n"
+        + "".join(
+            _function(n)
+            for n in ("backup_file", "is_protective", "note_replaced_protection", "safe_link")
+        )
+        + "safe_link new.py home/permission_policy.py\n"
+    )
+
+    done = _bash(tmp_path, script)
+
+    assert done.returncode == 0, done.stderr
+    assert "SECURITY: replaced permission_policy.py" in done.stderr, done.stderr
+    assert "backup" not in done.stderr, done.stderr

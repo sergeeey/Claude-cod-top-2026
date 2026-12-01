@@ -244,15 +244,32 @@ nothing_at() {
 # WHY (acceptance of 1646c55): an explicit replacement dropped a stricter permission policy
 # without a word. Repeated in the summary, where it does not scroll away.
 REPLACED_PROTECTION=()
-note_replaced_protection() {
-    local name
-    name="$(basename "$1")"
-    case "$name" in
+is_protective() {
+    case "$(basename "$1")" in
         permission_policy.py | input_guard.py | agent_tool_scope_guard.py | redact.py | settings.json) ;;
-        *) return 0 ;;
+        *) return 1 ;;
     esac
-    [ -f "$1" ] || return 0
-    local note="SECURITY: replaced $name, which differed from this release (a backup copy is beside it). It may have blocked or asked where the new one does not."
+}
+
+note_replaced_protection() {
+    is_protective "$1" || return 0
+    local kept="a backup copy is beside it"
+    if [ -L "$1" ]; then
+        kept="it was a link; the link is gone, its target is untouched"
+    elif [ ! -f "$1" ]; then
+        return 0
+    fi
+    local note
+    note="SECURITY: replaced $(basename "$1"), which differed from this release ($kept). It may have blocked or asked where the new one does not."
+    warn "$note"
+    REPLACED_PROTECTION+=("$note")
+}
+
+# A kept link to a missing file leaves settings.json calling a hook that cannot run.
+note_missing_protection() {
+    is_protective "$1" && [ -L "$1" ] && [ ! -e "$1" ] || return 0
+    local note
+    note="SECURITY: $(basename "$1") is a link to a missing file and was kept. If settings.json calls it, those calls are blocked until the link is fixed."
     warn "$note"
     REPLACED_PROTECTION+=("$note")
 }
@@ -368,6 +385,7 @@ safe_link() {
             SKIPPED_FILES=$((SKIPPED_FILES + 1))
             return
         fi
+        cmp -s "$abs_src" "$dst" 2>/dev/null || note_replaced_protection "$dst"
         rm "$dst"
     elif [ -d "$dst" ]; then
         err "Cannot link file: $dst is a directory. Remove it manually."
@@ -415,10 +433,26 @@ safe_copy() {
             log "Merged: $(basename "$dst")"
             ;;
         skip)
+            note_missing_protection "$dst"
             SKIPPED_FILES=$((SKIPPED_FILES + 1))
             info "Skipped: $(basename "$dst")"
             ;;
     esac
+}
+
+# --- Safe copy of a whole folder: every file through safe_copy ---
+# WHY (found 2026-12-01): `cp -r` overwrote the owner's skill files with no prompt and no backup.
+safe_copy_tree() {
+    local src_dir="$1"
+    local dst_dir="$2"
+    local src_file rel
+    # WHY fd 3 (acceptance 2026-11-27): a file list on stdin is read by the conflict prompt, so
+    # "skip" is ignored and the next file is never installed.
+    while IFS= read -r -u 3 src_file; do
+        rel="${src_file#"$src_dir"/}"
+        [ "$DRY_RUN" = true ] || mkdir -p "$(dirname "$dst_dir/$rel")"
+        safe_copy "$src_file" "$dst_dir/$rel"
+    done 3< <(find "$src_dir" -type f ! -path '*/__pycache__/*' | sort)
 }
 
 # --- Safe copy directory: new files only or with conflict resolution ---
@@ -525,6 +559,7 @@ safe_copy_template() {
             log "Merged: $(basename "$dst")"
             ;;
         skip)
+            note_missing_protection "$dst"
             SKIPPED_FILES=$((SKIPPED_FILES + 1))
             info "Skipped: $(basename "$dst")"
             ;;
@@ -720,9 +755,7 @@ install_core_skills() {
         if [ "$DRY_RUN" = true ]; then
             info "[dry-run] would install core skill: $skill_name"
         else
-            mkdir -p "$CLAUDE_DIR/skills/$skill_name"
-            cp -r "$skill_dir"* "$CLAUDE_DIR/skills/$skill_name/" 2>/dev/null || true
-            INSTALLED_FILES=$((INSTALLED_FILES + 1))
+            safe_copy_tree "${skill_dir%/}" "$CLAUDE_DIR/skills/$skill_name"
         fi
     done
     for f in "$SCRIPT_DIR/skills/core/"*.md; do
@@ -849,43 +882,9 @@ install_extension_skills() {
             elif [ "$DRY_RUN" = true ]; then
                 info "[dry-run] would install extension skill: $sel_name"
             else
-                mkdir -p "$CLAUDE_DIR/skills/$sel_name"
-                # WHY SKILL.md goes through safe_copy and the rest of the
-                # directory does not (found 2026-09-11, live_drift_guard's
-                # skills/ coverage): a live SKILL.md can carry a `triggers:`
-                # frontmatter field this repo's own copy never has by design
-                # (scripts/build_skill_trigger_index.py's WHY explains --
-                # it's a personal, non-committed enrichment feeding
-                # keyword_router.py's index). The blind `cp -r` below used
-                # to overwrite that file unconditionally on every re-run,
-                # silently deleting the field with no error and no
-                # indication -- exactly the release-scout (#425) shape,
-                # just for a field instead of a whole file. safe_copy routes
-                # through handle_conflict, which this repo already hardened
-                # for the identical CLAUDE.md/settings.json case (2026-09-02
-                # audit): byte-identical is skipped silently either way; a
-                # REAL conflict defaults to skip in non-interactive mode
-                # unless --force-replace is passed, so an enriched live copy
-                # survives an ordinary re-run and only updates on explicit
-                # request. Everything else in the skill directory
-                # (references/, scripts/, data/) has no known live-only
-                # enrichment story and keeps the prior unconditional-copy
-                # behavior -- narrowing the fix to the one file with a
-                # demonstrated reason, not a blanket policy change.
-                if [ -f "$src_dir/SKILL.md" ]; then
-                    safe_copy "$src_dir/SKILL.md" "$CLAUDE_DIR/skills/$sel_name/SKILL.md"
-                    for extra_file in "$src_dir"/*; do
-                        [ -f "$extra_file" ] || continue
-                        [ "$(basename "$extra_file")" = "SKILL.md" ] && continue
-                        cp "$extra_file" "$CLAUDE_DIR/skills/$sel_name/" 2>/dev/null || true
-                    done
-                    for extra_dir in "$src_dir"/*/; do
-                        [ -d "$extra_dir" ] || continue
-                        cp -r "$extra_dir" "$CLAUDE_DIR/skills/$sel_name/" 2>/dev/null || true
-                    done
-                else
-                    cp -r "$src_dir"/* "$CLAUDE_DIR/skills/$sel_name/" 2>/dev/null || true
-                fi
+                # every file through safe_copy: a differing one (a SKILL.md with a local
+                # `triggers:` field, an edited reference) is kept unless replacement is asked
+                safe_copy_tree "$src_dir" "$CLAUDE_DIR/skills/$sel_name"
                 INSTALLED_FILES=$((INSTALLED_FILES + 1))
             fi
             [ "$DRY_RUN" = true ] || log "Extension installed: $sel_name"
@@ -1001,7 +1000,8 @@ sync_global_skills() {
         skill_name=$(basename "$skill_dir")
         local dst="$global_skills_dir/$skill_name"
 
-        if [ -d "$dst" ]; then
+        # anything already there, a file or a link included, is the owner's
+        if ! nothing_at "$dst"; then
             skipped=$((skipped + 1))
         else
             cp -r "$skill_dir" "$dst"

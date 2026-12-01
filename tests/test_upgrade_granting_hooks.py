@@ -448,3 +448,70 @@ def test_a_failure_while_writing_restores_every_file(tmp_path, monkeypatch):
 
     assert len(calls) >= 3
     assert installed() == old
+
+
+def test_under_force_replace_nothing_is_reported_as_kept(tmp_path):
+    claude = tmp_path / ".claude"
+    _seed(claude, "v3.10.0")
+
+    lines = upgrade.Upgrade(ROOT, claude, False, replaces_changed=True).run()
+
+    assert not [line for line in lines if "SECURITY: kept" in line], lines
+    assert any(POLICY in line and "this run replaces it" in line for line in lines), lines
+
+
+def test_a_library_module_of_the_owners_own_blocks_nothing(tmp_path):
+    claude = tmp_path / ".claude"
+    _seed(claude, "34272be")
+    (claude / "hooks" / "lib" / "mine.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (claude / "hooks" / "my_hook.py").write_text("from lib.mine import VALUE\n", encoding="utf-8")
+
+    lines = _run(claude)
+
+    for rel in GUARDS:
+        assert _same_as_release(claude, rel), (rel, lines)
+
+
+def test_a_dangling_link_in_the_library_does_not_crash_the_upgrade(tmp_path):
+    claude = tmp_path / ".claude"
+    _seed(claude, "34272be")
+    runtime = claude / "hooks" / "lib" / "runtime.py"
+    runtime.unlink()
+    os.symlink(tmp_path / "nowhere" / "runtime.py", runtime)
+
+    lines = _run(claude)
+
+    assert runtime.is_symlink() and not runtime.exists()
+    assert any(f"kept {GUARDS[0]}" in line for line in lines), lines
+
+
+def test_an_old_utils_beside_the_new_library_is_replaced(tmp_path):
+    # a run that was cut off after the library was written
+    claude = tmp_path / ".claude"
+    _seed(claude, "1ee33b7")
+    for module in (ROOT / "hooks" / "lib").glob("*.py"):
+        target = claude / "hooks" / "lib" / module.name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(module, target)
+
+    _run(claude)
+
+    assert _same_as_release(claude, "hooks/utils.py")
+
+
+def test_a_replacement_that_does_not_start_stops_the_run_with_nothing_changed(
+    tmp_path, monkeypatch
+):
+    claude = tmp_path / ".claude"
+    _seed(claude, "34272be")
+    old = _snapshot(claude)
+    monkeypatch.setattr(upgrade.Upgrade, "starts", lambda self, rel: False)
+    monkeypatch.setattr(upgrade.Upgrade, "would_start", lambda self, *args, **kwargs: False)
+
+    with pytest.raises(
+        upgrade.Stop,
+    ):
+        _run(claude)
+
+    new = {n: c for n, c in _snapshot(claude).items() if ".backup." not in n}
+    assert new == old

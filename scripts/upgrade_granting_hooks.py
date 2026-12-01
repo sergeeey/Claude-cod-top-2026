@@ -236,7 +236,10 @@ class Upgrade:
         if not needed:
             return [], []
         writes, blockers = [], []
-        after: dict[str, bytes] = {}
+        installed = self.claude / "hooks" / "lib"
+        # modules of the owner's own stay where they are, before and after
+        before = {p.stem: p.read_bytes() for p in installed.glob("*.py") if p.is_file()}
+        after = dict(before)
         for path in sorted((self.source / "hooks" / "lib").glob("*.py")):
             rel = f"hooks/lib/{path.name}"
             state = self.state(rel)
@@ -249,18 +252,18 @@ class Upgrade:
                 after[path.stem] = self.installed(rel) or b""
                 if path.stem in needed:
                     blockers.append(f"{rel} was changed or linked on this machine")
-        before = {p.stem: p.read_bytes() for p in (self.claude / "hooks" / "lib").glob("*.py")}
         for path in sorted(self.claude.glob("hooks/*.py")):
             rel = f"hooks/{path.name}"
             if rel in hooks or not path.is_file():
                 continue
             content = path.read_bytes()
-            broken = unmet(content, after) - unmet(content, before)
-            if not broken:
-                continue
-            if rel == UTILS and self.state(rel) == "released":
+            # a released utils.py that the new library cannot serve is replaced whether or not
+            # it loads today (a run cut off earlier leaves it already broken)
+            if rel == UTILS and unmet(content, after) and self.state(rel) == "released":
                 writes.append(rel)
-            else:
+                continue
+            broken = unmet(content, after) - unmet(content, before)
+            if broken:
                 blockers.append(f"{rel} would stop loading ({', '.join(sorted(broken))})")
         return writes, blockers
 
@@ -302,6 +305,13 @@ class Upgrade:
         if every_library:
             library = [f"hooks/lib/{p.name}" for p in (self.source / "hooks" / "lib").glob("*.py")]
             writes = [*writes, *library, UTILS]
+
+        def dangling(relative: str) -> bool:
+            # the installer keeps a link to a missing file, so nothing arrives there
+            path = self.claude / relative
+            return os.path.islink(path) and not path.exists()
+
+        writes = [w for w in writes if not dangling(w)]
         patterns = ("hooks/*.py", "hooks/lib/*.py", "scripts/redact.py")
         with tempfile.TemporaryDirectory() as folder:
             staged = Path(folder)
@@ -309,8 +319,11 @@ class Upgrade:
             for root, only_missing in ((self.claude, False), (self.source, True)):
                 for pattern in patterns:
                     for path in root.glob(pattern):
-                        target = staged / path.relative_to(root)
-                        if path.is_file() and not (only_missing and target.exists()):
+                        relative = path.relative_to(root).as_posix()
+                        target = staged / relative
+                        if only_missing and (target.exists() or dangling(relative)):
+                            continue
+                        if path.is_file():
                             target.parent.mkdir(parents=True, exist_ok=True)
                             shutil.copyfile(path, target)
             for written in writes:
@@ -327,6 +340,12 @@ class Upgrade:
                 ". It does not run now, but would start if you let the installer replace the "
                 "library files it uses"
             )
+        if self.replaces_changed:
+            self.lines.append(
+                f'SECURITY: {rel} can answer "allow" on its own; --force-replace: this run '
+                "replaces it with every other differing file, with backups"
+            )
+            return
         self.lines.append(f'SECURITY: kept {rel}, which can answer "allow" on its own: {why}')
 
     def plan(self, hooks: list[str]) -> tuple[list[str], list[str], list[str]]:
@@ -400,9 +419,13 @@ class Upgrade:
                 raise
             if failed:
                 self.restore()
-                for rel in candidates:
-                    self.keep(rel, f"{', '.join(failed)} did not start; every file was restored")
-                return self.lines
+                # going on would let the installer add files that could start a kept hook
+                raise Stop(
+                    [
+                        f"SECURITY: the new {', '.join(failed)} did not start here; every file "
+                        "was restored and nothing else was changed."
+                    ]
+                )
         for rel in candidates:
             why = 'the installed release answered "allow" on its own'
             if rel == POLICY:
