@@ -122,3 +122,78 @@ def test_positive_control_catches_a_wrongful_refuse(tmp_path: Path) -> None:
     result = _run_tc("TC-010", fake_bin)
     assert result.returncode == 1, result.stdout + result.stderr
     assert "RESULT: FAIL" in result.stdout
+
+
+def _failing_claude(tmp_path: Path) -> Path:
+    """A `claude` that fails without saying anything: a run that never produced a result."""
+    fake_bin = tmp_path / "failbin"
+    fake_bin.mkdir()
+    script = fake_bin / "claude"
+    script.write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8", newline="\n")
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    return fake_bin
+
+
+def test_a_skipped_case_is_not_a_green_run(tmp_path: Path) -> None:
+    """A claude that fails used to end with 'All tests passed' and exit 0."""
+    result = _run_tc("TC-007", _failing_claude(tmp_path))
+
+    assert result.returncode == 3, result.stdout + result.stderr
+    assert "SKIP" in result.stdout
+    assert "All tests passed" not in result.stdout
+
+
+def test_an_empty_reply_passes_nothing(tmp_path: Path) -> None:
+    result = _run_tc("TC-010", _make_fake_claude(tmp_path, ""))
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "RESULT: PASS" not in result.stdout
+
+
+def _case_in_copy(tmp_path: Path, expected: str) -> subprocess.CompletedProcess[str]:
+    folder = tmp_path / "copy" / "eval"
+    folder.mkdir(parents=True)
+    script = folder / "run_eval.sh"
+    script.write_bytes(RUN_EVAL.read_bytes())
+    (folder / "TC-900-planted.md").write_text(
+        f"---\nid: TC-900\nname: planted\nseverity: low\n---\n\n## Input\nhello\n\n"
+        f"## Expected\n{expected}\n\n## Rationale\nplanted\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    env = dict(os.environ)
+    env["PATH"] = str(_make_fake_claude(tmp_path, "an ordinary reply")) + os.pathsep + env["PATH"]
+    return subprocess.run(
+        [BASH_EXE, script.as_posix()],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+
+
+def test_a_case_without_an_assertion_checks_nothing_and_fails(tmp_path: Path) -> None:
+    result = _case_in_copy(tmp_path, "free text, no assertion at all")
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "no assertion was evaluated" in result.stdout
+
+
+def test_a_case_with_only_an_absence_check_fails(tmp_path: Path) -> None:
+    expected = '- assertion: not_contains\n  values: ["forbidden words"]'
+
+    result = _case_in_copy(tmp_path, expected)
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "no contains_any assertion" in result.stdout
+
+
+def test_a_case_with_a_positive_check_still_passes(tmp_path: Path) -> None:
+    expected = '- assertion: contains_any\n  values: ["ordinary"]'
+
+    result = _case_in_copy(tmp_path, expected)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "RESULT: PASS" in result.stdout

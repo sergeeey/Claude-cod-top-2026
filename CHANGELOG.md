@@ -5,6 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+- Measurement checks that assert an absence now require evidence that the action was tried.
+  `tests/eval/run_eval.sh` ends with exit 3 (not 'All tests passed') when a case was skipped,
+  and fails a case that evaluated no assertion or has no `contains_any`; the permission probe no
+  longer counts a deny-rule scenario as reached unless a conversation ran in which the tool was
+  withheld.
+
 ### Added
 - Eval cases for `claude plugin eval` in `tests/plugin_eval/`, and a free dry run that replaces
   the model with a local mock (`tests/permission_probe/run_eval_dry.py`). It rejects any run that

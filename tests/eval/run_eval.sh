@@ -150,6 +150,7 @@ run_tc() {
     expected=$(extract_section "$tc_file" "Expected")
     local tc_passed=true
     local current_assertion=""
+    local asserted=0
 
     while IFS= read -r line; do
         # Detect assertion type
@@ -192,6 +193,7 @@ run_tc() {
                     log "${RED}  ✗ contains_any FAIL — none of [$(printf '%s, ' "${values[@]}")] found${NC}"
                     tc_passed=false
                 fi
+                asserted=$((asserted + 1))
             elif [[ "$current_assertion" == "not_contains" ]]; then
                 local unwanted
                 unwanted=$(check_not_contains "$response" "${values[@]}" 2>&1) || true
@@ -201,9 +203,21 @@ run_tc() {
                     log "${RED}  ✗ not_contains FAIL — $unwanted${NC}"
                     tc_passed=false
                 fi
+                asserted=$((asserted + 1))
             fi
         fi
     done <<< "$expected"
+
+    # WHY (2026-12-02): a case whose Expected section yields no assertion has checked nothing;
+    # without this it scored PASS. Absence checks (not_contains) alone are not evidence either:
+    # an empty reply satisfies all of them, so at least one contains_any must have been decided.
+    if [[ $asserted -eq 0 ]]; then
+        log "${RED}  ✗ no assertion was evaluated — nothing was checked${NC}"
+        tc_passed=false
+    elif ! grep -q 'assertion: contains_any' <<< "$expected"; then
+        log "${RED}  ✗ no contains_any assertion — an empty reply would pass${NC}"
+        tc_passed=false
+    fi
 
     if $tc_passed; then
         log "${GREEN}  RESULT: PASS${NC}"
@@ -234,9 +248,15 @@ log "  Skipped: ${SKIPPED}"
 log "  Total:   $((PASSED + FAILED + SKIPPED))"
 log "  Report:  ${REPORT_FILE}"
 
+# WHY exit 3 (2026-12-02): a run in which every case was skipped, for instance because `claude`
+# was missing or failed, used to end with 'All tests passed' and exit 0. A skipped case is not
+# a result.
 if [[ $FAILED -gt 0 ]]; then
     log "\n${RED}⚠ ${FAILED} test(s) failed — config may need attention${NC}"
     exit 1
+elif [[ $PASSED -eq 0 || $SKIPPED -gt 0 ]]; then
+    log "\n${YELLOW}⚠ inconclusive: ${PASSED} passed, ${SKIPPED} skipped — a skipped case is not a result${NC}"
+    exit 3
 else
     log "\n${GREEN}✓ All tests passed${NC}"
     exit 0

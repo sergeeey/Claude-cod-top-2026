@@ -287,9 +287,17 @@ def run(scenario: dict, claude: str, work: Path) -> dict:
         if "/v1/messages" in r["path"] and not r["has_target"] and "count_tokens" not in r["path"]
     ]
     # the harness must have reached the point of calling the tool, or the run proves nothing
-    reached = (
-        any(r["has_target"] and r["tool_result"] for r in requests) or "denyrule" in scenario["id"]
+    # A deny rule withholds the tool, so no call is ever made: the evidence there is a conversation
+    # that did run (a request offering tools) in which the tool was not offered. Before 2026-12-02
+    # a scenario id containing "denyrule" counted as reached, so a claude that never started passed.
+    denied = any(scenario["tool"] in rule for rule in scenario["rules"].get("deny", []))
+    conversation = any(
+        r["n_tools"]
+        for r in requests
+        if "/v1/messages" in r["path"] and "count_tokens" not in r["path"]
     )
+    withheld = denied and conversation and not any(r["has_target"] for r in requests)
+    reached = any(r["has_target"] and r["tool_result"] for r in requests) or withheld
     executed = written.exists() if scenario["tool"] in ("Write", "Bash") else mark.exists()
     outcome = RUNS if executed else ASKS
     ok = reached and outcome == scenario["expect"]
