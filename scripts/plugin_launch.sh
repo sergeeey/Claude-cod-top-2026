@@ -34,16 +34,26 @@ ask() {
 }
 case $name in
     */session_start.py)
-        printf '%s\n' '{"systemMessage": "No usable Python 3.11 or later was found, so the hooks of this plugin, the protective ones included, do not run. Bash calls, MCP calls and writes by subagents will ask you to confirm; your Claude Code permission rules still apply. Install Python 3.11 or later, or disable the plugin."}'
+        printf '%s\n' '{"systemMessage": "No usable Python 3.11 or later was found, so the hooks of this plugin, the protective ones included, do not run. Bash calls, MCP calls, writes by subagents and reads of paths that look like secrets will ask you to confirm; your Claude Code permission rules still apply. Install Python 3.11 or later, or disable the plugin."}'
         ;;
     */input_guard.py | */redact.py) ask ;; # every MCP call: unchecked data could leave
     */permission_policy.py)
-        # reading and searching pass; a Bash call, or one that cannot be read, is asked about
-        grep -Eq '"tool_name"[[:space:]]*:[[:space:]]*"(Read|Grep|Glob)"' || ask
+        # Reading and searching pass, unless the path looks like a secret. Every tool_name in
+        # the call must be one of them: a call that names another tool, names none, or cannot
+        # be read is asked about.
+        payload=$(cat)
+        names=$(printf '%s' "$payload" | grep -Eo '"tool_name"[[:space:]]*:[[:space:]]*"[^"]*"')
+        if [ -z "$names" ] || printf '%s\n' "$names" | grep -Eqv '"(Read|Grep|Glob)"$'; then
+            ask
+        elif printf '%s' "$payload" | grep -Eiq '\.env|\.ssh|id_rsa|id_ed25519|\.aws|\.npmrc|credentials|\.pem|secret'; then
+            ask
+        fi
         ;;
     */agent_tool_scope_guard.py)
-        # it limits subagents only; the main session was never gated by it
-        if grep -q '"agent_type"'; then ask; fi
+        # it limits subagents only; the main session was never gated by it. Asked about unless
+        # grep ran and found no agent_type (exit 1): a grep that is missing must not mean "no".
+        printf '%s' "$(cat)" | grep -q '"agent_type"'
+        [ $? -eq 1 ] || ask
         ;;
 esac
 exit 0

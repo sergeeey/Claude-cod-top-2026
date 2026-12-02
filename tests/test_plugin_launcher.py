@@ -56,17 +56,27 @@ def _posix(path: str | Path) -> str:
 
 
 def _launch(
-    plugin: Path, pythons: list[Path], stdin: str = "0", script: str = "hooks/echo.py", *args: str
+    plugin: Path,
+    pythons: list[Path],
+    stdin: str = "0",
+    script: str = "hooks/echo.py",
+    *args: str,
+    tools: tuple[str, ...] = ("grep", "cat"),
 ) -> subprocess.CompletedProcess:
-    """Run the launcher with only `pythons` (stub folders) and the shell's own tools on PATH."""
-    path = ":".join([*(_posix(p) for p in pythons), "/usr/bin", "/bin"])
+    """Run the launcher with only `pythons` (stub folders) and the shell's own tools on PATH.
+
+    `tools` are the utilities left reachable on a non-Windows machine; on Windows the shell's own
+    folders stay, unless `tools` is empty.
+    """
+    path = ":".join([*(_posix(p) for p in pythons), *(["/usr/bin", "/bin"] if tools else [])])
     if sys.platform != "win32":
-        # keep the interpreters of the test machine out of reach, but keep grep
-        tools = plugin.parent / "tools"
-        tools.mkdir(exist_ok=True)
-        if not (tools / "grep").exists():
-            os.symlink(shutil.which("grep"), tools / "grep")
-        path = ":".join([*(_posix(p) for p in pythons), _posix(tools)])
+        # keep the interpreters of the test machine out of reach, but keep the utilities named
+        folder = plugin.parent / "tools"
+        folder.mkdir(exist_ok=True)
+        for tool in tools:
+            if not (folder / tool).exists():
+                os.symlink(shutil.which(tool), folder / tool)
+        path = ":".join([*(_posix(p) for p in pythons), _posix(folder)])
     command = [
         SH,
         "-c",
@@ -175,6 +185,15 @@ DEGRADED = [
     ("hooks/permission_policy.py", _call("Read"), False),
     ("hooks/permission_policy.py", _call("Grep"), False),
     ("hooks/permission_policy.py", _call("Glob"), False),
+    ("hooks/permission_policy.py", _call("Read", file_path="/home/u/.env"), True),
+    ("hooks/permission_policy.py", _call("Grep", path="/home/u/.ssh"), True),
+    ("hooks/permission_policy.py", _call("Read", file_path="/repo/src/app.py"), False),
+    # a second tool_name inside the call must not make a Bash call look like a read
+    (
+        "hooks/permission_policy.py",
+        '{"tool_name":"Bash","tool_input":{"command":"x","tool_name":"Read"}}',
+        True,
+    ),
     ("hooks/permission_policy.py", "", True),  # a call it cannot read
     (
         "hooks/permission_policy.py",
@@ -210,6 +229,20 @@ def test_without_python_a_protective_hook_asks_and_never_allows(tmp_path, script
     output = json.loads(done.stdout)["hookSpecificOutput"]
     assert (output["hookEventName"], output["permissionDecision"]) == ("PreToolUse", "ask")
     assert "did not check this call" in output["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize(
+    "script", ["hooks/permission_policy.py", "hooks/agent_tool_scope_guard.py"]
+)
+def test_without_python_and_without_grep_the_hook_asks_instead_of_passing(tmp_path, script):
+    (tmp_path / "bin").mkdir()
+
+    done = _launch(
+        _plugin(tmp_path), [tmp_path / "bin"], _call("Write", agent_type="x"), script, tools=()
+    )
+
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout)["hookSpecificOutput"]["permissionDecision"] == "ask"
 
 
 def test_an_old_interpreter_can_read_the_python_half():
