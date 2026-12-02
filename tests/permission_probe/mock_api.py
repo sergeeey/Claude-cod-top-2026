@@ -30,6 +30,15 @@ def _has_tool_result(messages) -> bool:
     )
 
 
+def _count_tool_results(messages) -> int:
+    return sum(
+        isinstance(b, dict) and b.get("type") == "tool_result"
+        for m in messages
+        if isinstance(m.get("content"), list)
+        for b in m["content"]
+    )
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -78,19 +87,29 @@ class Handler(BaseHTTPRequestHandler):
         if not self.path.startswith("/v1/messages"):
             self._send(b"{}", "application/json")
             return
-        if record["has_target"] and not record["tool_result"]:
+        # `steps`: several calls one after the other (a skill, then a tool); each answer to a
+        # tool result asks for the next one. Without it: the single call of `tool`.
+        steps = SCENARIO.get("steps")
+        done = _count_tool_results(messages)
+        if steps:
+            due = steps[done] if done < len(steps) and steps[done]["tool"] in names else None
+        elif record["has_target"] and not record["tool_result"]:
+            due = {"tool": SCENARIO["tool"], "input": SCENARIO["input"]}
+        else:
+            due = None
+        if due:
             block = {
                 "type": "tool_use",
-                "id": "toolu_probe_1",
-                "name": SCENARIO["tool"],
+                "id": f"toolu_probe_{done + 1}",
+                "name": due["tool"],
                 "input": {},
             }
-            delta = {"type": "input_json_delta", "partial_json": json.dumps(SCENARIO["input"])}
+            delta = {"type": "input_json_delta", "partial_json": json.dumps(due["input"])}
             stop = "tool_use"
         else:
             # the conversation itself answers `final_reply`; with no target tool at all, every
             # request that offers tools belongs to it. Anything else is a side request.
-            main = record["has_target"] or (not SCENARIO["tool"] and bool(names))
+            main = record["has_target"] or bool(steps) or (not SCENARIO["tool"] and bool(names))
             reply = (
                 SCENARIO.get("final_reply", "done") if main else SCENARIO.get("side_reply", "ok")
             )
@@ -110,7 +129,7 @@ class Handler(BaseHTTPRequestHandler):
         if not body.get("stream"):
             full = dict(block)
             if stop == "tool_use":
-                full["input"] = SCENARIO["input"]
+                full["input"] = due["input"]
             else:
                 full["text"] = delta["text"]
             message.update(content=[full], stop_reason=stop)

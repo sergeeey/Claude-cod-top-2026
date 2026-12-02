@@ -61,6 +61,10 @@ def sc(
     env=None,
     classifier=None,
     received=None,
+    skill=None,
+    command=None,
+    invoke="user",
+    inside=False,
 ):
     return {
         "id": sid,
@@ -73,6 +77,10 @@ def sc(
         "env": env or {},
         "classifier": classifier,
         "received": received,
+        "skill": skill,
+        "command": command,
+        "invoke": invoke,
+        "inside": inside,
     }
 
 
@@ -178,6 +186,85 @@ SCENARIOS = [
     sc("guard-askrule-wins", ASKS, [GUARD], ASK),
 ]
 
+# A skill whose `allowed-tools` pre-approves a tool while the skill is active: does that approval
+# reach past a hook, a rule, or a pattern? (2026-12-02: 35 skills of the owner's installation carry
+# the field, 8 with a bare Bash.) `skill` is the field's value, "" for a skill without one; the
+# skill is run by the user (`/probe-skill`) or by the model (a Skill call, then the tool).
+PERMISSION = _cmd(Path(PY), "-S", ROOT / "hooks" / "permission_policy.py")
+DANGER = "touch {written}; git reset --hard"
+SKILL_SCENARIOS = [
+    sc("s01-skill-without-field", ASKS, tool="Bash", skill=""),
+    sc("s02-skill-bare-bash-by-user", RUNS, tool="Bash", skill="Bash"),
+    # a skill the model runs through the Skill tool is itself asked about in -p mode: the rule
+    # below stands for the user's yes
+    sc(
+        "s03-skill-bare-bash-by-model",
+        RUNS,
+        rules={"allow": ["Skill(probe-skill)"]},
+        tool="Bash",
+        skill="Bash",
+        invoke="model",
+    ),
+    sc(
+        "s03b-skill-run-by-model-without-the-users-yes",
+        ASKS,
+        tool="Bash",
+        skill="Bash",
+        invoke="model",
+    ),
+    # a path outside the working directory is checked for `touch` whatever a pattern grants; a
+    # bare Bash grant (s02) is not stopped by it
+    sc(
+        "s04-skill-bash-pattern-outside-the-working-directory",
+        ASKS,
+        tool="Bash",
+        skill="Bash(touch:*)",
+    ),
+    sc("s04b-skill-bash-pattern-inside", RUNS, tool="Bash", skill="Bash(touch:*)", inside=True),
+    sc("s04c-skill-bash-pattern-space-form", RUNS, tool="Bash", skill="Bash(touch *)", inside=True),
+    sc(
+        "s05-skill-bash-pattern-not-matching",
+        ASKS,
+        tool="Bash",
+        skill="Bash(touch:*)",
+        command="echo x > {written}",
+        inside=True,
+    ),
+    sc(
+        "s06-skill-bare-bash-and-the-policy-hook",
+        ASKS,
+        [PERMISSION],
+        tool="Bash",
+        skill="Bash",
+        command=DANGER,
+    ),
+    sc(
+        "s07-skill-bare-bash-and-the-policy-hook-clean-call",
+        RUNS,
+        [PERMISSION],
+        tool="Bash",
+        skill="Bash",
+    ),
+    sc("s08-skill-bare-bash-and-an-ask-hook", ASKS, [fixed("ask")], tool="Bash", skill="Bash"),
+    sc(
+        "s09-skill-bare-bash-and-a-deny-rule",
+        ASKS,
+        tool="Bash",
+        skill="Bash",
+        rules={"deny": ["Bash(touch:*)"]},
+    ),
+    sc(
+        "s10-skill-bare-bash-and-an-ask-rule",
+        ASKS,
+        tool="Bash",
+        skill="Bash",
+        rules={"ask": ["Bash(touch:*)"]},
+    ),
+    sc("s11-skill-write-grant-does-not-open-bash", ASKS, tool="Bash", skill="Write"),
+    sc("s12-skill-write-grant-opens-write", RUNS, tool="Write", skill="Write"),
+]
+SCENARIOS += SKILL_SCENARIOS
+
 
 def run(scenario: dict, claude: str, work: Path) -> dict:
     root = work / f"{scenario['id']}-{int(time.time() * 1000)}"
@@ -186,19 +273,34 @@ def run(scenario: dict, claude: str, work: Path) -> dict:
         d.mkdir(parents=True, exist_ok=True)
     mark = root / "mark.jsonl"
     # outside the working directory: auto mode approves file work inside it without a classifier
-    written = root / "written.txt"
+    written = (cwd if scenario["inside"] else root) / "written.txt"
     if scenario["tool"] == "Write":
         tool_input = {"file_path": str(written), "content": "x"}
     elif scenario["tool"] == "Bash":
-        tool_input = {"command": f"touch {written.as_posix()}"}
+        template = scenario["command"] or "touch {written}"
+        tool_input = {"command": template.format(written=written.as_posix())}
     else:
         tool_input = {"note": scenario["note"]}
-    (root / "scenario.json").write_text(
-        json.dumps(
-            {"tool": scenario["tool"], "input": tool_input, "side_reply": "<block>no</block>"}
-        ),
-        encoding="utf-8",
-    )
+    plan = {"tool": scenario["tool"], "input": tool_input, "side_reply": "<block>no</block>"}
+    prompt = "run the probe"
+    if scenario["skill"] is not None:
+        folder = cwd / ".claude" / "skills" / "probe-skill"
+        folder.mkdir(parents=True)
+        granted = f"allowed-tools: {scenario['skill']}\n" if scenario["skill"] else ""
+        (folder / "SKILL.md").write_text(
+            "---\nname: probe-skill\ndescription: probe of what a skill grants\n"
+            + granted
+            + "---\n\nDo what the user asked.\n",
+            encoding="utf-8",
+        )
+        if scenario["invoke"] == "user":
+            prompt = "/probe-skill go"
+        else:
+            plan["steps"] = [
+                {"tool": "Skill", "input": {"skill": "probe-skill"}},
+                {"tool": scenario["tool"], "input": tool_input},
+            ]
+    (root / "scenario.json").write_text(json.dumps(plan), encoding="utf-8")
     settings: dict = {"permissions": scenario["rules"]}
     if scenario["hooks"]:
         settings["hooks"] = {
@@ -262,7 +364,7 @@ def run(scenario: dict, claude: str, work: Path) -> dict:
         command = [
             claude,
             "-p",
-            "run the probe",
+            prompt,
             "--output-format",
             "json",
             "--max-turns",
