@@ -1,10 +1,3 @@
-<!-- BSV — Brief Skill View | поиск: BSV
-Скил   : obsidian-markdown
-TL;DR  : Форматирование заметок под стандарт Obsidian
-Вызов  : 'obsidian заметка', 'markdown obsidian'
-НЕ для : Обычный markdown
--->
-
 ---
 name: obsidian-markdown
 description: >
@@ -13,9 +6,15 @@ description: >
   Mermaid diagrams, properties/frontmatter, block references, Templater.
   Triggers: obsidian, wikilink, callout, dataview, templater, canvas,
   embed, backlink, vault, note, properties, frontmatter.
-effort: minimal
 tokens: ~250
 ---
+
+<!-- BSV — Brief Skill View | поиск: BSV
+Скил   : obsidian-markdown
+TL;DR  : Форматирование заметок под стандарт Obsidian
+Вызов  : 'obsidian заметка', 'markdown obsidian'
+НЕ для : Обычный markdown
+-->
 
 # Obsidian Markdown — Syntax Reference
 

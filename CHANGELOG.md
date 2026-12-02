@@ -123,6 +123,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   such file does not receive their text. First request of a `standard` install: 253,123 to 220,965
   characters (Claude Code 2.1.330, mock API, empty settings).
 
+- 32 skills were invisible or described only by a comment: their frontmatter sat behind an HTML
+  comment, and Claude Code reads it only when `---` is the first line. In the plugin they were
+  missing from the skill list (`routing-policy`, `tdd-workflow`, `security-audit` among them);
+  installed with `install.sh` they appeared by name or by the comment's first line. The comment
+  now follows the closing `---`, and a test requires the frontmatter first (from PR #551).
+- Reading that frontmatter would have started three fields that had never acted: `allowed-tools`
+  (three skills would have pre-approved `Bash`), `effort` (15 skills) and `paths` (three skills
+  made conditional). They are removed from those 32 files. `tests/skill_acting_fields.json`
+  lists every skill that carries one of the fields and `tests/test_skill_acting_fields.py` fails
+  when the list changes without review.
+
 ## [3.10.0] - 2026-07-16
 
 Repositioning release: the project is now framed as an **Evidence-aware Goal Operating
