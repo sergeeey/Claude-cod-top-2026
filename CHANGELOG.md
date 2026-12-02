@@ -115,6 +115,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   decisions (a correct fix with other names used to fail), A1 requires the named skill (its gates
   passed on an untouched tree).
 
+### Changed
+- `rationalizations`, `perelman-audit` and `pearl_registry/INDEX` are now `paths:`-scoped like the
+  other research rules (owner decision 2026-11-17, until now applied only to the owner's installed
+  copy). They load when a research file such as `experiments/**` or `claim.md` is read; the short
+  directive still comes from `routing_floor_classifier.py`. A chat-only discussion that opens no
+  such file does not receive their text. First request of a `standard` install: 253,123 to 220,965
+  characters (Claude Code 2.1.330, mock API, empty settings).
+
 ## [3.10.0] - 2026-07-16
 
 Repositioning release: the project is now framed as an **Evidence-aware Goal Operating

@@ -13,7 +13,7 @@ Layer 5: Hooks (103)       0 tok         Deterministic Python hooks (25 hook eve
 Layer 6: MCP Profiles (3)  ~3000 tok     Switchable server sets (core/science/deploy)
 ```
 
-**Design principle**: Layer 1 and every rule without `paths:` scoping load every message; skills, agents and the five `paths:`-scoped rules load on demand. (The earlier "40-50% saving" figure was never re-measured and is dropped.)
+**Design principle**: Layer 1 and every rule without `paths:` scoping load every message; skills, agents and the eight `paths:`-scoped rules load on demand. (The earlier "40-50% saving" figure was never re-measured and is dropped.)
 
 ---
 
