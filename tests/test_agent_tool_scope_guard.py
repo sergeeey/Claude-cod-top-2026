@@ -39,16 +39,16 @@ def _no_installed_agents(monkeypatch, tmp_path_factory):
 HARMLESS = [
     "ls 2>/dev/null",
     "ls 2> /dev/null",
-    "cmd >/dev/null",
-    "cmd >>/dev/null",
-    "cmd 1>/dev/null 2>&1",
-    "cmd &>/dev/null; echo ok",
+    "mytool >/dev/null",
+    "mytool >>/dev/null",
+    "mytool 1>/dev/null 2>&1",
+    "mytool &>/dev/null; echo ok",
     "ruff check . 2>&1 | tail -5",
     "echo problem >&2",
     "find . -name a 2>/dev/null && ls",
     "(ls 2>/dev/null)",
     "cd repo && python -m pytest -q 2>&1",
-    "cmd >/dev/null|head",
+    "mytool >/dev/null|head",
 ]
 
 # everything that merely looks like one of those must stay a write
@@ -89,6 +89,14 @@ STILL_A_WRITE = [
     "dd of=out 2>/dev/null",
     "curl -o out url 2>/dev/null",
     "cat <<EOF >out 2>&1\nbody\nEOF",
+    # removing the redirect must not turn the text before it into a heredoc that hides
+    # the lines after it (found by the independent review, 2026-12-02)
+    'echo "<<- >/dev/null EOF"\necho x > f',
+    'echo "<< 2>&1 X"\ncp a b',
+    # in cmd and PowerShell /dev/null is an ordinary path
+    'cmd //c "echo x >/dev/null "',
+    'powershell -c "echo x > /dev/null;"',
+    'pwsh -Command "echo x >/dev/null"',
 ]
 
 
@@ -168,7 +176,7 @@ class TestBashLooksLikeWrite:
     def test_redirect_variants(self):
         assert _bash_looks_like_write("echo hi > file.txt")
         assert _bash_looks_like_write("echo hi >> file.txt")
-        assert _bash_looks_like_write("cmd 1> out.log")
+        assert _bash_looks_like_write("mytool 1> out.log")
         assert _bash_looks_like_write("cmd 2> err.log")
 
     def test_tee_cp_mv_sed(self):

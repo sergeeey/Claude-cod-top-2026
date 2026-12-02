@@ -116,7 +116,7 @@ _BASH_WRITE_PATTERNS: tuple[str, ...] = (
     "perl -i",
 )
 
-# WHY (2026-12-01, replay of the live log): 806 of 1,055 real denials of Bash calls held no ">" but
+# WHY (2026-12-01, replay of the live log): 805 of 1,055 real denials of Bash calls held no ">" but
 # these two forms, which cannot write a file: a redirect to the literal /dev/null, and one numbered
 # descriptor copied onto another (2>&1). They are removed before the scan. Narrow on purpose:
 # the target must end right there, so /dev/nullx, /dev/null/.., /dev/null$X, /dev/tcp/..., >&name,
@@ -124,6 +124,8 @@ _BASH_WRITE_PATTERNS: tuple[str, ...] = (
 # of these forms is just as harmless; every other quoted ">" still counts, since quoted text may
 # be run by another shell.
 _END = r"(?=$|[ \t\n;|&()<>])"
+# cmd and PowerShell read /dev/null as an ordinary path: no exemption inside commands that name them
+_OTHER_SHELL_RE = re.compile(r"\b(?:cmd|powershell|pwsh)(?:\.exe)?\b", re.IGNORECASE)
 _HARMLESS_REDIRECT_RE = re.compile(
     r"(?<![<>\\])(?:&|[0-9])?>>?[ \t]*/dev/null" + _END + r"|(?<![<>&\\])[0-9]?>&[0-9]" + _END
 )
@@ -288,6 +290,18 @@ def _dd_writes_file(command: str) -> bool:
     return False
 
 
+def _without_harmless_redirects(command: str) -> str:
+    """`command` with the redirects that cannot write a file replaced by `;`.
+
+    WHY `;` and not a space (independent review, 2026-12-02): `<<- >/dev/null EOF` became
+    `<<-   EOF`, which the heredoc search reads as a heredoc, so every later line was dropped
+    as its body. After `<<` a `;` cannot start a delimiter, and a `;` adds no write pattern.
+    """
+    if _OTHER_SHELL_RE.search(command):
+        return command
+    return _HARMLESS_REDIRECT_RE.sub(";", command)
+
+
 def _bash_looks_like_write(command: str) -> bool:
     """True if `command` contains an unambiguous file-write pattern. Conservative
     by design -- see _BASH_WRITE_PATTERNS' own WHY comment for the accepted
@@ -317,7 +331,7 @@ def _bash_looks_like_write(command: str) -> bool:
     variant (`shell_command_tokens`, not the narrower `shell_statement_tokens`)
     is safe to use here without permission_policy.py's `curl | bash`-shaped
     caveat."""
-    scan = " ".join(shell_command_tokens(_HARMLESS_REDIRECT_RE.sub(" ", command)))
+    scan = " ".join(shell_command_tokens(_without_harmless_redirects(command)))
     if any(pattern in scan for pattern in _BASH_WRITE_PATTERNS):
         return True
     return _dd_writes_file(command)
