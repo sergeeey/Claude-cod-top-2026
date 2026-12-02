@@ -5,33 +5,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-### Fixed
-- Measurement checks that assert an absence now require evidence that the action was tried.
-  `tests/eval/run_eval.sh` ends with exit 3 (not 'All tests passed') when a case was skipped,
-  and fails a case that evaluated no assertion or has no `contains_any`; the permission probe no
-  longer counts a deny-rule scenario as reached unless a conversation ran in which the tool was
-  withheld.
-
-### Added
-- Eval cases for `claude plugin eval` in `tests/plugin_eval/`, and a free dry run that replaces
-  the model with a local mock (`tests/permission_probe/run_eval_dry.py`). It rejects any run that
-  ended with an error: a refused run can still pass a "this did not happen" grader.
-
-### Changed
-- The plugin is now `cod-top-2026` (was `claude-cod-top-2026`, a name Claude Code
-  reserves, so `claude plugin validate` failed). The marketplace maps the old name to the new
-  one; Claude Code rewrites `enabledPlugins` and `pluginConfigs`. **Run
-  `claude plugin install cod-top-2026@claude-cod-top-2026` once after updating the marketplace**:
-  without it one or more sessions can start without the plugin, hooks included. A disabled plugin
-  stays disabled under the old name until you enable that old name. The repository and the
-  marketplace keep their names.
-
-### Fixed
-- The agent scope guard no longer reads `2>/dev/null` or `2>&1` as a file write: for subagents
-  without `Write`/`Edit` those were most of the denied Bash calls. Only a redirect to the literal
-  `/dev/null` and a copy between numbered descriptors are exempt; every other `>` still counts,
-  quoted ones included.
-
 ### Security
 - Hooks no longer answer `allow` when they have nothing against a call. `input_guard.py` and
   `agent_tool_scope_guard.py` stay silent unless they deny, and `scripts/redact.py` rewrites the
@@ -93,7 +66,56 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   (`permission_policy.py`, `input_guard.py`, `agent_tool_scope_guard.py`, `redact.py`,
   `settings.json`): the new one may not block or ask where yours did.
 
+### Changed
+- The plugin is now `cod-top-2026` (was `claude-cod-top-2026`, a name Claude Code
+  reserves, so `claude plugin validate` failed). The marketplace maps the old name to the new
+  one; Claude Code rewrites `enabledPlugins` and `pluginConfigs`. **Run
+  `claude plugin install cod-top-2026@claude-cod-top-2026` once after updating the marketplace**:
+  without it one or more sessions can start without the plugin, hooks included. A disabled plugin
+  stays disabled under the old name until you enable that old name. The repository and the
+  marketplace keep their names.
+- `rationalizations`, `perelman-audit` and `pearl_registry/INDEX` are now `paths:`-scoped like the
+  other research rules (owner decision 2026-11-17, until now applied only to the owner's installed
+  copy). They load when a research file such as `experiments/**` or `claim.md` is read; the short
+  directive still comes from `routing_floor_classifier.py`. A chat-only discussion that opens no
+  such file does not receive their text. First request of a `standard` install: 253,123 to 220,965
+  characters (Claude Code 2.1.330, mock API, empty settings).
+
+- 32 skills were invisible or described only by a comment: their frontmatter sat behind an HTML
+  comment, and Claude Code reads it only when `---` is the first line. In the plugin they were
+  missing from the skill list (`routing-policy`, `tdd-workflow`, `security-audit` among them);
+  installed with `install.sh` they appeared by name or by the comment's first line. The comment
+  now follows the closing `---`, and a test requires the frontmatter first (from PR #551).
+- Reading that frontmatter would have started three fields that had never acted: `allowed-tools`
+  (three skills would have pre-approved `Bash`), `effort` (15 skills) and `paths` (three skills
+  made conditional). They are removed from those 32 files. `tests/skill_acting_fields.json`
+  lists every skill that carries one of the fields and `tests/test_skill_acting_fields.py` fails
+  when the list changes without review.
+
+### Added
+- Eval cases for `claude plugin eval` in `tests/plugin_eval/`, and a free dry run that replaces
+  the model with a local mock (`tests/permission_probe/run_eval_dry.py`). It rejects any run that
+  ended with an error: a refused run can still pass a "this did not happen" grader.
+- `scripts/goal_state.py`: a long mission keeps its goal, definition of done and constraints in a
+  contract (`.claude/mission/CONTRACT.md`) that the script protects by hash, and its decisions
+  (DONE, CONTINUE, REPLAN, BLOCKED, STOPPED) in an append-only log. A decision needs evidence;
+  DONE needs evidence for every criterion. `session_start.py` restores the unfinished mission after
+  a restart or a compaction: goal drift, last decision and next action, and prints nothing for a
+  project without a mission. Extracted from the closed release candidate (commits 7530ace to 647d525).
+- `--mission <label>` on `decide`: in a program of several missions `check` and the session start
+  keep listing every mission whose latest decision is BLOCKED, whatever was decided about the others
+  since. Decisions without a label behave as before.
+
 ### Fixed
+- Measurement checks that assert an absence now require evidence that the action was tried.
+  `tests/eval/run_eval.sh` ends with exit 3 (not 'All tests passed') when a case was skipped,
+  and fails a case that evaluated no assertion or has no `contains_any`; the permission probe no
+  longer counts a deny-rule scenario as reached unless a conversation ran in which the tool was
+  withheld.
+- The agent scope guard no longer reads `2>/dev/null` or `2>&1` as a file write: for subagents
+  without `Write`/`Edit` those were most of the denied Bash calls. Only a redirect to the literal
+  `/dev/null` and a copy between numbered descriptors are exempt; every other `>` still counts,
+  quoted ones included.
 - `install.ps1` runs in Windows PowerShell 5.1 again: without a byte order mark it failed to parse
   before doing anything.
 - `install.ps1` installs `hooks/lib`. Without it the hooks that import the library crashed at start
@@ -114,36 +136,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Regression tasks C5 and A1 now measure the task: C5 is graded on the permission hook's
   decisions (a correct fix with other names used to fail), A1 requires the named skill (its gates
   passed on an untouched tree).
-
-### Changed
-- `rationalizations`, `perelman-audit` and `pearl_registry/INDEX` are now `paths:`-scoped like the
-  other research rules (owner decision 2026-11-17, until now applied only to the owner's installed
-  copy). They load when a research file such as `experiments/**` or `claim.md` is read; the short
-  directive still comes from `routing_floor_classifier.py`. A chat-only discussion that opens no
-  such file does not receive their text. First request of a `standard` install: 253,123 to 220,965
-  characters (Claude Code 2.1.330, mock API, empty settings).
-
-- 32 skills were invisible or described only by a comment: their frontmatter sat behind an HTML
-  comment, and Claude Code reads it only when `---` is the first line. In the plugin they were
-  missing from the skill list (`routing-policy`, `tdd-workflow`, `security-audit` among them);
-  installed with `install.sh` they appeared by name or by the comment's first line. The comment
-  now follows the closing `---`, and a test requires the frontmatter first (from PR #551).
-- Reading that frontmatter would have started three fields that had never acted: `allowed-tools`
-  (three skills would have pre-approved `Bash`), `effort` (15 skills) and `paths` (three skills
-  made conditional). They are removed from those 32 files. `tests/skill_acting_fields.json`
-  lists every skill that carries one of the fields and `tests/test_skill_acting_fields.py` fails
-  when the list changes without review.
-
-### Added
-- `scripts/goal_state.py`: a long mission keeps its goal, definition of done and constraints in a
-  contract (`.claude/mission/CONTRACT.md`) that the script protects by hash, and its decisions
-  (DONE, CONTINUE, REPLAN, BLOCKED, STOPPED) in an append-only log. A decision needs evidence;
-  DONE needs evidence for every criterion. `session_start.py` restores the unfinished mission after
-  a restart or a compaction: goal drift, last decision and next action, and prints nothing for a
-  project without a mission. Extracted from the closed release candidate (commits 7530ace to 647d525).
-- `--mission <label>` on `decide`: in a program of several missions `check` and the session start
-  keep listing every mission whose latest decision is BLOCKED, whatever was decided about the others
-  since. Decisions without a label behave as before.
 
 ## [3.10.0] - 2026-07-16
 
