@@ -337,7 +337,11 @@ def redact_secrets(text: str) -> str:
 # construction rather than by pattern-matching around it. This extracts
 # that proven approach into one shared utility so the NEXT hook that needs
 # to reason about Bash command text doesn't reinvent (or re-miss) the fix.
-_HEREDOC_START_RE = re.compile(r"<<-?\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?")
+# The word after `<<`, as bash reads it: name pieces and quoted pieces joined (`"A"B` is AB).
+_HEREDOC_WORD_RE = re.compile(
+    r"<<-?[ \t]*((?:[A-Za-z_][A-Za-z0-9_]*|'[A-Za-z0-9_]*'|\"[A-Za-z0-9_]*\")+)"
+)
+_ARITHMETIC_RE = re.compile(r"\(\(.*?\)\)")
 
 
 def _normalize_unquoted_ifs(text: str) -> str:
@@ -630,6 +634,98 @@ def _quote_aware_chain_split(line: str) -> list[str]:
     return parts
 
 
+def _scan_line(line: str, stack: list[list]) -> tuple[str, list[list]]:
+    """`line` with every character that bash does not read as shell syntax blanked out, and the
+    quoting contexts still open after it.
+
+    Blanked: text inside '...' and "..." (but not inside a `$(...)` or backticks nested in the
+    double quotes: that is code again), a backslash and the character after it, a comment, and the
+    inside of `((...))`. Positions are kept, so a match in the view can be read from the line.
+    The stack is carried from line to line, so a quote that stays open over a newline still hides
+    the `<<` on the next one.
+
+    WHY (2026-12-02, independent review; the same bypass was in main): the search for a heredoc
+    opener read any `<<`, so `echo '<<A'`, a `<<<` here-string, `$((1<<A))` or `# <<A` opened a
+    heredoc that bash never opens, and every later line was dropped as its body: a write on one
+    of them went unseen.
+    """
+    stack = [list(context) for context in stack] or [["top", 0]]
+    out = list(line)
+    n = len(line)
+    i = 0
+    while i < n:
+        c = line[i]
+        kind = stack[-1][0]
+        if kind == "sq":
+            if c == "'":
+                stack.pop()
+            else:
+                out[i] = " "
+        elif kind == "dq":
+            if c == "\\":
+                out[i] = " "
+                if i + 1 < n:
+                    out[i + 1] = " "
+                i += 2
+                continue
+            if c == '"':
+                stack.pop()
+            elif c == "$" and line[i + 1 : i + 2] == "(":
+                stack.append(["sub", 1])
+                i += 2
+                continue
+            elif c == "`":
+                stack.append(["bt", 0])
+            else:
+                out[i] = " "
+        else:  # code: the top level, a $(...) or backticks
+            if c == "\\":
+                out[i] = " "
+                if i + 1 < n:
+                    out[i + 1] = " "
+                i += 2
+                continue
+            if c == "'":
+                stack.append(["sq", 0])
+            elif c == '"':
+                stack.append(["dq", 0])
+            elif c == "`":
+                if kind == "bt":
+                    stack.pop()
+                else:
+                    stack.append(["bt", 0])
+            elif c == "$" and line[i + 1 : i + 2] == "(":
+                stack.append(["sub", 1])
+                i += 2
+                continue
+            elif kind == "sub" and c == "(":
+                stack[-1][1] += 1
+            elif kind == "sub" and c == ")":
+                stack[-1][1] -= 1
+                if stack[-1][1] == 0:
+                    stack.pop()
+            elif c == "#" and (i == 0 or line[i - 1] in " \t;|&("):
+                out[i:] = " " * (n - i)
+                break
+        i += 1
+    view = "".join(out)
+    return _ARITHMETIC_RE.sub(lambda m: " " * len(m.group()), view), stack
+
+
+def _heredoc_delimiter(line: str, view: str) -> str | None:
+    """The delimiter of a heredoc this line really opens, quotes removed, or None."""
+    start = view.find("<<")
+    while start != -1:
+        if (start == 0 or view[start - 1] != "<") and view[start + 2 : start + 3] != "<":
+            match = _HEREDOC_WORD_RE.match(line, start)
+            if match:
+                delimiter = match.group(1).replace("'", "").replace('"', "")
+                if delimiter[:1].isalpha() or delimiter[:1] == "_":
+                    return delimiter
+        start = view.find("<<", start + 1)
+    return None
+
+
 def split_shell_statements(command: str) -> list[str]:
     """Split a shell command into independent statements at &&, ||, ;, |,
     and newline. A heredoc BODY is discarded entirely, never returned as a
@@ -643,6 +739,7 @@ def split_shell_statements(command: str) -> list[str]:
     """
     statements: list[str] = []
     heredoc_terminator: str | None = None
+    open_quotes: list[list] = []
     for line in command.split("\n"):
         if heredoc_terminator is not None:
             # WHY .strip(), not exact match: `<<-` allows the terminator
@@ -650,9 +747,8 @@ def split_shell_statements(command: str) -> list[str]:
             if line.strip() == heredoc_terminator:
                 heredoc_terminator = None
             continue  # heredoc body/terminator lines are never scanned
-        heredoc_match = _HEREDOC_START_RE.search(line)
-        if heredoc_match:
-            heredoc_terminator = heredoc_match.group(1)
+        view, open_quotes = _scan_line(line, open_quotes)
+        heredoc_terminator = _heredoc_delimiter(line, view)
         statements.extend(s for s in _quote_aware_chain_split(line) if s.strip())
     return statements
 
