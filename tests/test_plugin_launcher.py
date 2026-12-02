@@ -191,6 +191,18 @@ DEGRADED = [
     ("hooks/permission_policy.py", _call("Read", file_path="/home/u/.netrc"), True),
     ("hooks/permission_policy.py", _call("Read", file_path="/home/u/.kube/config"), True),
     ("hooks/permission_policy.py", _call("Read", file_path="/home/u/.ssh/id_ecdsa"), True),
+    # Windows paths: the JSON text holds a doubled backslash
+    ("hooks/permission_policy.py", _call("Read", file_path="C:\\Users\\u\\.kube\\config"), True),
+    (
+        "hooks/permission_policy.py",
+        _call("Read", file_path="C:\\Users\\u\\.docker\\config.json"),
+        True,
+    ),
+    (
+        "hooks/permission_policy.py",
+        _call("Read", file_path="C:\\Users\\u\\.config\\gh\\hosts.yml"),
+        True,
+    ),
     # a second tool_name inside the call must not make a Bash call look like a read
     (
         "hooks/permission_policy.py",
@@ -242,7 +254,10 @@ def test_the_secret_names_without_python_cover_the_policys_own_list():
     launcher = (ROOT / "scripts" / "plugin_launch.sh").read_text(encoding="utf-8")
     line = next(ln for ln in launcher.splitlines() if "grep -Eiq" in ln and "\\.env" in ln)
     for name in SENSITIVE_PATH_PATTERNS:
-        assert name.replace(".", "\\.") in line, f"{name!r} is missing from the launcher's list"
+        # a name with a slash is written with `[/\\]+` so a Windows path (a doubled backslash in
+        # the JSON text) matches too
+        expected = name.replace(".", "\\.").replace("/", "[/\\\\]+")
+        assert expected in line, f"{name!r} is missing from the launcher's list"
 
 
 @pytest.mark.parametrize(

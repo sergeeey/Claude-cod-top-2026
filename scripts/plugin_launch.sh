@@ -46,7 +46,7 @@ case $name in
         if [ -z "$names" ] || printf '%s\n' "$names" | grep -Eqv '"(Read|Grep|Glob)"$'; then
             ask
         # the names of SENSITIVE_PATH_PATTERNS in hooks/permission_policy.py (a test compares them)
-        elif printf '%s' "$payload" | grep -Eiq '\.env|\.ssh|id_rsa|id_ed25519|id_ecdsa|credentials|\.pem|\.key|\.npmrc|\.netrc|\.aws|\.git-credentials|known_hosts|secret|token|password|gh/hosts|\.docker/config|\.kube/config|\.pgpass|shadow|\.claude\.json|claude_desktop_config\.json|\.mcp\.json|mcp\.json'; then
+        elif printf '%s' "$payload" | grep -Eiq '\.env|\.ssh|id_rsa|id_ed25519|id_ecdsa|credentials|\.pem|\.key|\.npmrc|\.netrc|\.aws|\.git-credentials|known_hosts|secret|token|password|gh[/\\]+hosts|\.docker[/\\]+config|\.kube[/\\]+config|\.pgpass|shadow|\.claude\.json|claude_desktop_config\.json|\.mcp\.json|mcp\.json'; then
             ask
         fi
         ;;

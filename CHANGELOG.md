@@ -100,7 +100,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - `scripts/goal_state.py`: a long mission keeps its goal, definition of done and constraints in a
   contract (`.claude/mission/CONTRACT.md`) that the script protects by hash, and its decisions
   (DONE, CONTINUE, REPLAN, BLOCKED, STOPPED) in a log that `decide` only appends to (the state
-  file is one JSON file rewritten whole; an edit made by hand to it is not detected). A decision
+  file is one JSON file rewritten whole; an edit made by hand to it is not detected; a heading
+  that only a renderer reads as `## Goal` (indented, setext, look-alike letters) in an unprotected
+  section is not seen either). A decision
   needs evidence; DONE needs evidence for every criterion of the contract. `session_start.py` restores the unfinished mission after
   a restart or a compaction: goal drift, last decision and next action, and prints nothing for a
   project without a mission. Extracted from the closed release candidate (commits 7530ace to 647d525).
@@ -120,6 +122,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   without `Write`/`Edit` those were most of the denied Bash calls. Only a redirect to the literal
   `/dev/null` and a copy between numbered descriptors are exempt; every other `>` still counts,
   quoted ones included.
+- The shell parser behind the scope guard, the commit guard and the permission policy
+  (`split_shell_statements`) no longer drops the lines after text that only looks like a heredoc
+  (`echo '<<A'`, `$((1<<A))`, `# <<A`, `<<<`, `${x:-<<A}`, a quote left open over a newline) or
+  after a heredoc whose delimiter has punctuation (`<<END-X`); a word that does not end at an
+  unquoted metacharacter opens no heredoc, so its lines are scanned (more blocking, never a lost
+  line). **Known gaps, as before:** a continuation line after the opener, `$[ 1<<A ]` and
+  `${x:-<<A }` with a space, nested parentheses in `((`, `$'..\'..'`, a second heredoc on one
+  line, and the body of `bash <<EOF`, which is shell but is not scanned.
 - `install.ps1` runs in Windows PowerShell 5.1 again: without a byte order mark it failed to parse
   before doing anything.
 - `install.ps1` installs `hooks/lib`. Without it the hooks that import the library crashed at start

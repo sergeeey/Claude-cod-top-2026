@@ -749,7 +749,14 @@ def split_shell_statements(command: str) -> list[str]:
         if heredoc_terminator is not None:
             # WHY .strip(), not exact match: `<<-` allows the terminator
             # line to be indented with tabs.
-            if line.strip() == heredoc_terminator:
+            # WHY the two exact forms (acceptance 2026-12-02): a quoted delimiter may end in
+            # whitespace (`<<'A '`), and its terminator line `A ` can never equal its own
+            # .strip(); the heredoc then never closed and every later line was dropped.
+            if (
+                line.strip() == heredoc_terminator
+                or line.rstrip("\r") == heredoc_terminator
+                or line.lstrip("\t").rstrip("\r") == heredoc_terminator
+            ):
                 heredoc_terminator = None
             continue  # heredoc body/terminator lines are never scanned
         view, open_quotes = _scan_line(line, open_quotes)

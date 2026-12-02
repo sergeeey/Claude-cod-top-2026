@@ -12,7 +12,11 @@ The contract stays a Markdown file the owner can read. This script protects the 
 not change during a mission (goal, definition of done, constraints) by hash, and keeps a
 decision log in a JSON state file next to it. `decide` only appends to the log; the file is
 rewritten whole, so an edit made by hand to it (a removed decision, a changed hash) is not
-detected. It never edits the contract.
+detected. It never edits the contract. Limit: the hash covers the text of the three protected
+sections as this script reads Markdown; a heading that only a renderer shows as `## Goal` (one to
+three spaces of indent, a setext underline, look-alike letters) in an unprotected section is not
+seen, and trailing spaces or a four-space indent on a first line change how a page looks, not the
+hash.
 
 Usage:
     python scripts/goal_state.py init   --contract .claude/mission/CONTRACT.md
@@ -274,6 +278,11 @@ def _odd_fence(text: str) -> str:
     open_mark, opened_at = "", 0
     for line in _split_lines(text):
         stripped = line.strip()
+        # WHY (acceptance 2026-12-02): a fence opened four or more columns in is indented code or
+        # a fence inside a list item, which a reader ends at the first line that is not indented;
+        # this script kept it open and read a column-0 heading below it as text. Refused.
+        if open_mark and opened_at >= 4 and line.startswith("#"):
+            return "a heading follows a code fence that is indented too far to be read as one"
         if not stripped.startswith(("```", "~~~")):
             continue
         mark, rest = stripped[:3], stripped[3:]
@@ -296,6 +305,10 @@ def criteria(text: str) -> tuple[int, str]:
     # for a part of the criteria. A contract that can be read in two ways is refused.
     if any(ch in text for ch in _ODD_BREAKS):
         return 0, "the contract has a line separator that a reader does not see; use plain newlines"
+    # WHY (acceptance 2026-12-02): a code fence written inside an HTML comment or a <pre> block is
+    # text to a reader and a fence to this script, so a heading could hide behind it.
+    if "<!--" in text or re.search(r"<pre[\s>]", text, re.I):
+        return 0, "the contract has an HTML comment or <pre> block; write it as plain Markdown"
     if problem := _odd_fence(text):
         return 0, problem
     blocks = [

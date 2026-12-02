@@ -87,6 +87,16 @@ def test_a_delimiter_with_punctuation_is_the_whole_word(word):
         assert not any(HIDDEN_WRITE in s for s in split_shell_statements(early))
 
 
+@pytest.mark.parametrize("space", [" ", "\t", " ", "\x0b"], ids=["space", "tab", "nbsp", "vt"])
+@pytest.mark.parametrize("quote", ["'", '"'])
+def test_a_quoted_delimiter_with_trailing_whitespace_still_closes(space, quote):
+    # bash closes the heredoc at the line `A<space>`; a parser that never closed it dropped the rest
+    command = f"cat <<{quote}A{space}{quote}\nbody\nA{space}\n{HIDDEN_WRITE}"
+
+    assert HIDDEN_WRITE in split_shell_statements(command)
+    assert _bash_looks_like_write(command)
+
+
 def test_the_delimiter_is_the_whole_word_with_quotes_removed():
     # bash ends this heredoc at the line AB: the write after it is a command again
     command = 'cat <<"A"B\nbody\nA\nAB\n' + HIDDEN_WRITE

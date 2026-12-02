@@ -76,6 +76,42 @@ def test_a_second_criterion_behind_a_separator_cannot_be_closed_with_one_evidenc
     assert "recorded DONE" not in result.stdout
 
 
+HIDING_PLACES = {
+    "indented four": "\n    ```\n## Goal\nEvil goal\n```\n",
+    "tab": "\n\t```\n## Goal\nEvil goal\n```\n",
+    "html comment": "\n<!--\n```\n-->\n## Goal\nEvil goal\n```\n",
+    "pre block": "\n<pre>\n```\n</pre>\n## Goal\nEvil goal\n```\n",
+    "list item": "\n- item\n    ```\n## Goal\nEvil goal\n    ```\n",
+}
+
+
+WITH_NOTES = ORIGINAL + "\n## Notes\nnotes\n"
+
+
+@pytest.mark.parametrize("name", list(HIDING_PLACES))
+def test_a_heading_hidden_behind_a_fence_a_reader_does_not_see_is_refused(tmp_path, name):
+    # acceptance 2026-12-02: a reader sees a second `## Goal`; the script read it as fenced text
+    contract, state = tmp_path / "CONTRACT.md", tmp_path / "state.json"
+    contract.write_bytes(WITH_NOTES.encode("utf-8"))
+    assert _run(contract, state, "init").returncode == 0
+    contract.write_bytes((WITH_NOTES + HIDING_PLACES[name]).encode("utf-8"))
+
+    result = _run(contract, state, "check")
+
+    assert result.returncode == 1, result.stdout + result.stderr
+
+
+def test_a_fence_inside_a_list_item_that_hides_nothing_is_still_accepted(started):
+    contract, state = started
+    ok = ORIGINAL.replace("1. A.\n", "1. A.\n\n    ```\n    code\n    ```\n", 1)
+    contract.write_bytes(ORIGINAL.encode("utf-8"))
+    state.unlink()
+    contract.write_bytes(ok.encode("utf-8"))
+
+    assert _run(contract, state, "init").returncode == 0
+    assert _run(contract, state, "check").returncode == 0
+
+
 def test_crlf_and_a_lone_cr_are_still_ordinary_line_ends(started):
     contract, state = started
     contract.write_bytes(ORIGINAL.replace("\n", "\r\n").encode("utf-8"))
