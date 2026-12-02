@@ -661,6 +661,10 @@ hooks:
       content divergences, one in each direction. No-op outside this
       repo's own checkout, no-op for a --link install (symlinked, can't
       drift), and no-op when there is no personal install at all -- the
+      (4) instruction TEXT against wiring (M7, 2026-12-02) -- live rules, agents,
+      commands and SKILL.md lines that still name a hook declared off in
+      ~/.claude/disabled_hooks.txt without saying it is off; warning only,
+      same-line status word, code fences and optional mentions skipped.
       ordinary case on a clean CI runner, not a failure.
 
   prompt_wiki_inject:

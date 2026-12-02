@@ -157,3 +157,139 @@ class TestMainWarnsAboutStaleInstructions:
         monkeypatch.setenv("CLAUDE_HOME", str(home))
         ldg.main()
         assert "without saying it is off" not in capsys.readouterr().out
+
+    def test_a_failure_in_the_new_check_does_not_hide_the_other_checks(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        # independent review 2026-12-02: the call sits mid-try in main(); an exception there
+        # used to skip the rules and artifact checks that come after it
+        repo, home = self._repo_and_home(
+            tmp_path, "post_commit_memory\n", "`post_commit_memory.py` logs every commit\n"
+        )
+        (repo / "rules").mkdir()
+        (repo / "rules" / "x.md").write_text("repo version", encoding="utf-8")
+        (home / "rules" / "x.md").write_text("live version", encoding="utf-8")
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("scan failed")
+
+        monkeypatch.setattr(ldg, "find_unwired_hook_mentions", boom)
+        monkeypatch.chdir(repo)
+        monkeypatch.setenv("CLAUDE_HOME", str(home))
+        ldg.main()
+        out = capsys.readouterr().out
+        assert "differ in content" in out  # the rules check after the new one still ran
+
+
+class TestReviewFindings:
+    """Cases from the independent review of 054c09e (2026-12-02), each reproduced there."""
+
+    def test_see_below_does_not_excuse_a_promise(self, tmp_path):
+        home = _home(
+            tmp_path,
+            {
+                "rules/r.md": "`post_commit_memory.py` updates decisions.md automatically (see below)\n"
+            },
+        )
+        (found,) = ldg.find_unwired_hook_mentions(home, OFF, set())
+        assert "[required]" in found
+
+    def test_history_as_a_path_or_removed_as_a_word_is_not_a_status(self, tmp_path):
+        home = _home(
+            tmp_path,
+            {
+                "rules/a.md": "`post_commit_memory.py` archives to history/commits.md on commit\n",
+                "rules/b.md": "`post_commit_memory.py` writes the log; removed duplicates\n",
+            },
+        )
+        assert len(ldg.find_unwired_hook_mentions(home, OFF, set())) == 2
+
+    def test_an_explicit_status_word_still_counts_as_a_whole_word_only(self, tmp_path):
+        home = _home(
+            tmp_path,
+            {
+                "rules/a.md": "`post_commit_memory.py` (not wired here) logs commits\n",
+                "rules/b.md": "`ace_reflector.py` выключен, плейбук ведётся вручную\n",
+            },
+        )
+        assert ldg.find_unwired_hook_mentions(home, OFF, set()) == []
+
+    def test_tilde_fence_hides_an_example(self, tmp_path):
+        home = _home(tmp_path, {"rules/r.md": "~~~\npython hooks/post_commit_memory.py\n~~~\n"})
+        assert ldg.find_unwired_hook_mentions(home, OFF, set()) == []
+
+    def test_an_inline_triple_backtick_does_not_flip_the_fence_state(self, tmp_path):
+        home = _home(
+            tmp_path,
+            {"rules/r.md": "```x``` is inline code\n`post_commit_memory.py` writes the log\n"},
+        )
+        assert len(ldg.find_unwired_hook_mentions(home, OFF, set())) == 1
+
+    def test_a_longer_fence_is_not_closed_by_a_shorter_run(self, tmp_path):
+        home = _home(
+            tmp_path,
+            {
+                "rules/r.md": "````\n```\n`post_commit_memory.py` inside\n```\n````\n"
+                "`post_commit_memory.py` after\n"
+            },
+        )
+        found = ldg.find_unwired_hook_mentions(home, OFF, set())
+        assert [f.split(" ")[0] for f in found] == ["rules/r.md:6"]
+
+    def test_a_byte_order_mark_on_a_fence_line_is_ignored(self, tmp_path):
+        path = tmp_path / "rules" / "r.md"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"\xef\xbb\xbf```\npython hooks/post_commit_memory.py\n```\n")
+        assert ldg.find_unwired_hook_mentions(tmp_path, OFF, set()) == []
+
+    def test_crlf_files_are_read_the_same(self, tmp_path):
+        path = tmp_path / "rules" / "r.md"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"`post_commit_memory.py` logs commits\r\n")
+        assert len(ldg.find_unwired_hook_mentions(tmp_path, OFF, set())) == 1
+
+    def test_a_huge_file_is_skipped_not_read(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(ldg, "_MAX_INSTRUCTION_BYTES", 100)
+        _home(tmp_path, {"rules/big.md": "`post_commit_memory.py` logs commits\n" + "x" * 500})
+        notes: list[str] = []
+        assert ldg.find_unwired_hook_mentions(tmp_path, OFF, set(), notes) == []
+        assert any("big.md" in n for n in notes)
+
+    def test_heavy_directories_are_pruned_not_walked(self, tmp_path):
+        base = tmp_path / "skills" / "s" / "node_modules"
+        base.mkdir(parents=True)
+        (base / "SKILL.md").write_text("`post_commit_memory.py` logs commits\n", encoding="utf-8")
+        assert ldg.find_unwired_hook_mentions(tmp_path, OFF, set()) == []
+
+    def test_reaching_the_file_cap_is_reported_not_silent(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(ldg, "_MAX_FILES", 3)
+        _home(tmp_path, {f"rules/r{i}.md": "plain text\n" for i in range(6)})
+        notes: list[str] = []
+        ldg.find_unwired_hook_mentions(tmp_path, OFF, set(), notes)
+        assert any("stopped" in n for n in notes)
+
+    def test_only_skill_md_is_scanned_not_reference_files(self, tmp_path):
+        home = _home(
+            tmp_path, {"skills/s/references/x.md": "`post_commit_memory.py` logs commits\n"}
+        )
+        assert ldg.find_unwired_hook_mentions(home, OFF, set()) == []
+
+    def test_the_mention_label_is_used_when_no_promise_word_is_present(self, tmp_path):
+        home = _home(tmp_path, {"rules/r.md": "`post_commit_memory.py` is the writer here\n"})
+        (found,) = ldg.find_unwired_hook_mentions(home, OFF, set())
+        assert "[mention]" in found
+
+    def test_required_lines_are_listed_before_mentions(self, tmp_path):
+        home = _home(
+            tmp_path,
+            {
+                "rules/a.md": "`post_commit_memory.py` is the writer here\n",
+                "rules/b.md": "`post_commit_memory.py` runs automatically\n",
+            },
+        )
+        found = ldg.find_unwired_hook_mentions(home, OFF, set())
+        assert "[required]" in found[0] and "[mention]" in found[1]
+
+    def test_a_bare_name_without_py_is_matched(self, tmp_path):
+        home = _home(tmp_path, {"rules/r.md": "the post_commit_memory hook writes the log\n"})
+        assert len(ldg.find_unwired_hook_mentions(home, OFF, set())) == 1
