@@ -488,7 +488,7 @@ CircuitBreaker auto-fallback: `context7` → WebSearch · `playwright` → WebFe
 Claude-cod-top-2026/
 ├── CLAUDE.md                      Core config (deployed from claude-md/CLAUDE.md, ~120 lines)
 │
-├── rules/                         22 modular rules (5 `paths:`-scoped, the rest always-on)
+├── rules/                         22 modular rules (7 `paths:`-scoped, plus the nested `pearl_registry/INDEX.md`; the rest always-on)
 │   ├── coding-style.md
 │   ├── security.md
 │   ├── testing.md

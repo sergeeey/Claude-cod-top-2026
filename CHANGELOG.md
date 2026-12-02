@@ -75,10 +75,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   stays disabled under the old name until you enable that old name. The repository and the
   marketplace keep their names.
 - `rationalizations`, `perelman-audit` and `pearl_registry/INDEX` are now `paths:`-scoped like the
-  other research rules (owner decision 2026-11-17, until now applied only to the owner's installed
-  copy). They load when a research file such as `experiments/**` or `claim.md` is read; the short
-  directive still comes from `routing_floor_classifier.py`. A chat-only discussion that opens no
-  such file does not receive their text. First request of a `standard` install: 253,123 to 220,965
+  research rules (owner decision 2026-11-17, until now applied only to the owner's installed
+  copy). They load when a research file such as `experiments/**` or `claim.md` is read. Note that
+  `rationalizations` holds general excuses about verification, testing and security: an ordinary
+  coding chat that opens no such file no longer receives its text. `routing_floor_classifier.py`
+  still adds its short research directive (the L0 gate), which is not the text of these rules. First request of a `standard` install: 253,123 to 220,965
   characters (Claude Code 2.1.330, mock API, empty settings).
 
 - 32 skills were invisible or described only by a comment: their frontmatter sat behind an HTML
@@ -106,6 +107,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   needs evidence; DONE needs evidence for every criterion of the contract. `session_start.py` restores the unfinished mission after
   a restart or a compaction: goal drift, last decision and next action, and prints nothing for a
   project without a mission. Extracted from the closed release candidate (commits 7530ace to 647d525).
+  It runs from the plugin and from a clone of this repository; `install.sh` does not copy the
+  script, so in a classic install the session start only says that `goal_state.py` is not installed.
 - `--mission <label>` on `decide`: in a program of several missions `check` and the session start
   list every mission whose latest decision is BLOCKED, whatever was decided about the others
   since. Limits: while the goal has drifted `check` prints the drift only, and the session start

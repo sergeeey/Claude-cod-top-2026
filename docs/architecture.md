@@ -16,7 +16,7 @@ Contains:
 - Pointers to the modular rules
 
 ### Layer 2: Rules (Yellow Zone)
-**Cost**: always-on unless a rule is `paths:`-scoped (eight are: `coding-style`, `testing`, `falsification-ladder`, `research-methodology`, `meta-loop`,
+**Cost**: always-on unless a rule is `paths:`-scoped (seven of the 21, plus the nested `pearl_registry/INDEX.md`: `coding-style`, `testing`, `falsification-ladder`, `research-methodology`, `meta-loop`,
 `rationalizations`, `perelman-audit`, `pearl_registry/INDEX`; the last three by owner decision 2026-11-17); ~28.5k tokens always-on if all 21 are installed (`minimal` profile: 2 rules ≈ 2k), estimated as bytes/4.
 
 | File | Lines (historical) | Relevant when (only `paths:`-scoped rules actually load on demand) |
@@ -73,7 +73,7 @@ Without Progressive Disclosure every shipped rule and skill would load immediate
 | Zone | What | Cost | Rule |
 |------|------|------|------|
 | Red | CLAUDE.md | ~2.1k tok/msg | Minimum lines, maximum impact |
-| Yellow | Rules | always-on unless `paths:`-scoped (8 of 21); ~28.5k tok always-on if all installed | See `claude-md/CLAUDE.md` § RULES |
+| Yellow | Rules | always-on unless `paths:`-scoped (7 of 21, plus the nested `pearl_registry/INDEX.md`); ~28.5k tok always-on if all installed | See `claude-md/CLAUDE.md` § RULES |
 | Green | Skills, Agents | skill metadata always (~150 tok each); skill body on trigger (~2.5k avg) | On trigger/call |
 | Free | Hooks, Scripts | 0 tok | Always execute, cost no tokens |
 
