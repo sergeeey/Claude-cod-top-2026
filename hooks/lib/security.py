@@ -338,8 +338,13 @@ def redact_secrets(text: str) -> str:
 # that proven approach into one shared utility so the NEXT hook that needs
 # to reason about Bash command text doesn't reinvent (or re-miss) the fix.
 # The word after `<<`, as bash reads it: name pieces and quoted pieces joined (`"A"B` is AB).
+# WHY the closing lookahead (acceptance 2026-12-02): bash ends the word only at an unquoted
+# metacharacter. A word that stops before something else (`<<END-X` read as `END`, `${x:-<<A}`,
+# `$[1<<A]`, `<<A{x}`) must open no heredoc: the lines after it are then scanned (an over-block)
+# instead of dropped. Quoted pieces are never empty (`<<''A` is not read here).
 _HEREDOC_WORD_RE = re.compile(
-    r"<<-?[ \t]*((?:[A-Za-z_][A-Za-z0-9_]*|'[A-Za-z0-9_]*'|\"[A-Za-z0-9_]*\")+)"
+    r"<<-?[ \t]*((?=[A-Za-z_'\"])(?:[A-Za-z0-9_.:/@%+,=-]+|'[^'\n]+'|\"[^\"\n$`\\]+\")+)"
+    r"(?=$|[ \t;|&<>()\r])"
 )
 _ARITHMETIC_RE = re.compile(r"\(\(.*?\)\)")
 

@@ -9,6 +9,7 @@ that file in the same commit.
 """
 
 import json
+import re
 from pathlib import Path
 
 import yaml
@@ -22,7 +23,9 @@ def acting_fields() -> dict[str, dict]:
     found = {}
     for path in sorted(ROOT.glob("skills/*/*/SKILL.md")):
         raw = path.read_text(encoding="utf-8").lstrip("﻿")
-        head = yaml.safe_load(raw.split("---")[1]) if raw.startswith("---") else {}
+        # the frontmatter ends at the first line that is exactly `---`, not at any `---` in text
+        block = re.match(r"---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|$)", raw, re.S)
+        head = yaml.safe_load(block.group(1)) if block else {}
         acting = {k: (head or {})[k] for k in FIELDS if k in (head or {})}
         if acting:
             found[path.parent.name] = acting

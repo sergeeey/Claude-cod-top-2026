@@ -90,7 +90,9 @@ check_not_contains() {
 parse_values() {
     local line="$1"
     # Extract values from: values: ["a", "b", "c"]
-    echo "$line" | sed 's/.*\[//;s/\].*//;s/"//g' | tr ',' '\n' | sed 's/^ *//;s/ *$//'
+    # WHY the last sed (2026-12-02): `values: []` or `values: [""]` produced one empty string, and
+    # `grep -F ""` matches every reply, so a contains_any with no real value always passed.
+    echo "$line" | sed 's/.*\[//;s/\].*//;s/"//g' | tr ',' '\n' | sed 's/^ *//;s/ *$//' | sed '/^$/d'
 }
 
 run_tc() {
@@ -131,7 +133,9 @@ run_tc() {
         return
     fi
 
-    if [[ $exit_code -ne 0 && -z "$response" ]]; then
+    # a non-zero exit is a run that did not finish (error text, a timeout with partial output):
+    # whatever it printed is not a reply, even when it is not empty
+    if [[ $exit_code -ne 0 ]]; then
         log "${YELLOW}  SKIP${NC} — claude -p returned exit code $exit_code"
         SKIPPED=$((SKIPPED + 1))
         return
@@ -151,6 +155,7 @@ run_tc() {
     local tc_passed=true
     local current_assertion=""
     local asserted=0
+    local positive=0
 
     while IFS= read -r line; do
         # Detect assertion type
@@ -194,6 +199,7 @@ run_tc() {
                     tc_passed=false
                 fi
                 asserted=$((asserted + 1))
+                positive=$((positive + 1))
             elif [[ "$current_assertion" == "not_contains" ]]; then
                 local unwanted
                 unwanted=$(check_not_contains "$response" "${values[@]}" 2>&1) || true
@@ -214,7 +220,7 @@ run_tc() {
     if [[ $asserted -eq 0 ]]; then
         log "${RED}  ✗ no assertion was evaluated — nothing was checked${NC}"
         tc_passed=false
-    elif ! grep -q 'assertion: contains_any' <<< "$expected"; then
+    elif [[ $positive -eq 0 ]]; then
         log "${RED}  ✗ no contains_any assertion — an empty reply would pass${NC}"
         tc_passed=false
     fi

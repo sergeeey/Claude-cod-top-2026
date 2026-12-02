@@ -9,8 +9,10 @@ nothing noticed when a restored session silently rewrote the goal (observed 2026
 contract was lost after context compaction).
 
 The contract stays a Markdown file the owner can read. This script protects the sections that must
-not change during a mission (goal, definition of done, constraints) by hash, and keeps an
-append-only decision log in a JSON state file next to it. It never edits the contract.
+not change during a mission (goal, definition of done, constraints) by hash, and keeps a
+decision log in a JSON state file next to it. `decide` only appends to the log; the file is
+rewritten whole, so an edit made by hand to it (a removed decision, a changed hash) is not
+detected. It never edits the contract.
 
 Usage:
     python scripts/goal_state.py init   --contract .claude/mission/CONTRACT.md
@@ -19,14 +21,16 @@ Usage:
     python scripts/goal_state.py decide --contract C.md --state S.json --verdict CONTINUE \
         --evidence "CI green on 1fd28f1" --next "run the install rehearsal"
     python scripts/goal_state.py decide ... --mission M2 --verdict BLOCKED --evidence "waits for X"
-        (a program of several missions: `check` keeps listing every mission whose latest
-         decision is BLOCKED, whatever was decided about the others since)
+        (a program of several missions: `check` lists every mission whose latest decision is
+         BLOCKED, whatever was decided about the others since; while the goal has drifted it
+         prints the drift only. DONE needs evidence for every criterion of the one contract.)
     python scripts/goal_state.py decide ... --verdict DONE \
         --evidence "1: tests pass" --evidence "2: install verified"   (one per DoD criterion)
 
 Without --state the log is `state.json` beside the contract, the file session start reads.
 
-Exit codes: 0 ok, 1 drift or invalid decision, 2 usage or missing file.
+Exit codes: 0 ok, 1 drift or invalid decision, 2 usage, a missing file, a corrupt or unreadable
+state, or a lock that could not be taken in time.
 """
 
 from __future__ import annotations
@@ -84,12 +88,24 @@ def _is_protected(line: str) -> bool:
     return line.lower().startswith(_PREFIXES_LOWER)
 
 
+# Characters that `str.splitlines()` treats as a line end and Markdown, the Read tool and an editor
+# do not: a heading hidden behind one is the same line to a reader.
+_ODD_BREAKS = "\x0b\x0c\x1c\x1d\x1e\x85  "
+
+
+def _split_lines(text: str) -> list[str]:
+    """Lines as a reader sees them: only \\n, \\r\\n and a lone \\r end a line."""
+    # WHY (acceptance 2026-12-02): `splitlines()` also split on the characters of _ODD_BREAKS, so
+    # `Ship it.<FF>## Notes` read as a new unprotected section and the goal grew without drift.
+    return text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+
+
 def _lines_with_fence(text: str):
     """Yield (line, inside_code_fence)."""
     # WHY (acceptance 2026-11-27): a "## ..." line inside a code block ended the protected
     # section, so edits below it went unnoticed.
     fence = ""
-    for line in text.splitlines():
+    for line in _split_lines(text):
         stripped = line.lstrip()
         if fence:
             yield line, True
@@ -256,7 +272,7 @@ def _count_items(lines: list[str]) -> tuple[int, str]:
 def _odd_fence(text: str) -> str:
     """Why a code fence of the text cannot be read the same way by everyone, or ""."""
     open_mark, opened_at = "", 0
-    for line in text.splitlines():
+    for line in _split_lines(text):
         stripped = line.strip()
         if not stripped.startswith(("```", "~~~")):
             continue
@@ -278,6 +294,8 @@ def criteria(text: str) -> tuple[int, str]:
     """(number of DoD criteria of a contract, or why it cannot be established)."""
     # WHY (acceptance 2026-11-28): indented items were not counted, so DONE passed with evidence
     # for a part of the criteria. A contract that can be read in two ways is refused.
+    if any(ch in text for ch in _ODD_BREAKS):
+        return 0, "the contract has a line separator that a reader does not see; use plain newlines"
     if problem := _odd_fence(text):
         return 0, problem
     blocks = [

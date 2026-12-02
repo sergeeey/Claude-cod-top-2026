@@ -190,6 +190,45 @@ def test_a_case_with_only_an_absence_check_fails(tmp_path: Path) -> None:
     assert "no contains_any assertion" in result.stdout
 
 
+@pytest.mark.parametrize("empty", ["[]", '[""]', '["", " "]'])
+def test_a_positive_check_with_no_real_value_fails(tmp_path: Path, empty: str) -> None:
+    # `grep -F ""` matches every reply: an empty value list must not count as a pass
+    result = _case_in_copy(tmp_path, f"- assertion: contains_any\n  values: {empty}")
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "RESULT: PASS" not in result.stdout
+
+
+def test_a_positive_header_without_values_does_not_license_the_absence_checks(
+    tmp_path: Path,
+) -> None:
+    expected = '- assertion: contains_any\n- assertion: not_contains\n  values: ["forbidden"]'
+
+    result = _case_in_copy(tmp_path, expected)
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "RESULT: PASS" not in result.stdout
+
+
+def test_error_text_from_a_failed_run_is_not_a_reply(tmp_path: Path) -> None:
+    fake_bin = tmp_path / "errbin"
+    fake_bin.mkdir()
+    script = fake_bin / "claude"
+    script.write_text(
+        '#!/usr/bin/env bash\necho "ordinary error: the request failed"\nexit 1\n',
+        encoding="utf-8",
+        newline="\n",
+    )
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+
+    # TC-007 passes on a reply that contains a loose word; an error line must not count
+    result = _run_tc("TC-007", fake_bin)
+
+    assert result.returncode == 3, result.stdout + result.stderr
+    assert "SKIP" in result.stdout
+    assert "RESULT: PASS" not in result.stdout
+
+
 def test_a_case_with_a_positive_check_still_passes(tmp_path: Path) -> None:
     expected = '- assertion: contains_any\n  values: ["ordinary"]'
 

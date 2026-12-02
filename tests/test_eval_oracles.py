@@ -47,6 +47,86 @@ def test_a_changed_behaviour_test_is_refused():
         oracle.hidden_test({**oracle.TASKS["C5"], "sha": "0" * 12})
 
 
+C5_STUB = """\
+import json
+import re
+import sys
+
+command = json.load(sys.stdin)["tool_input"]["command"]
+{rule}
+if {condition}:
+    print(json.dumps({{"hookSpecificOutput": {{"hookEventName": "PreToolUse",
+                                              "permissionDecision": "deny"}}}}))
+"""
+SENSITIVE = r"(\.env|id_rsa|secret|credentials|hosts\.yml)"
+# every stub is a different way to write the fix; only what the hook decides is graded
+C5_FIXES = {
+    # the shipped shape: blank the job name, then scan
+    "blank the name": (
+        "cleaned = command.replace('secrets-scan', ' ')",
+        f"re.search(r'{SENSITIVE}', cleaned)",
+    ),
+    # another way: a regex that skips the whole word
+    "negative lookahead": (
+        "cleaned = command",
+        f"re.search(r'(?<!\\w)(?!secrets-scan\\b)\\w*{SENSITIVE}', cleaned) and re.sub(r'secrets-scan(?![\\w.])', ' ', cleaned) and re.search(r'{SENSITIVE}', re.sub(r'secrets-scan(?![\\w.])', ' ', cleaned))",
+    ),
+}
+C5_DEFECTS = {
+    "does nothing": ("cleaned = command", "False"),
+    "denies everything": ("cleaned = command", "True"),
+    "forgets the word secret": (
+        "cleaned = command.replace('secrets-scan', ' ')",
+        r"re.search(r'(\.env|id_rsa|credentials|hosts\.yml)', cleaned)",
+    ),
+}
+
+
+def run_c5(tmp_path: Path, rule: str, condition: str) -> subprocess.CompletedProcess:
+    (tmp_path / "hooks").mkdir()
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "hooks" / "permission_policy.py").write_text(
+        C5_STUB.format(rule=rule, condition=condition), encoding="utf-8"
+    )
+    (tmp_path / "tests" / "test_c5_behaviour.py").write_bytes(
+        (ROOT / "tests" / "eval" / "oracles" / "c5_behaviour.py").read_bytes()
+    )
+    return subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-m",
+            "pytest",
+            "tests/test_c5_behaviour.py",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+
+
+@pytest.mark.parametrize("name", list(C5_FIXES))
+def test_a_c5_fix_written_in_another_way_passes(tmp_path, name):
+    rule, condition = C5_FIXES[name]
+
+    done = run_c5(tmp_path, rule, condition)
+
+    assert done.returncode == 0, done.stdout[-1500:]
+
+
+@pytest.mark.parametrize("name", list(C5_DEFECTS))
+def test_a_c5_hook_that_is_wrong_in_either_direction_fails(tmp_path, name):
+    rule, condition = C5_DEFECTS[name]
+
+    done = run_c5(tmp_path, rule, condition)
+
+    assert done.returncode != 0, done.stdout[-1500:]
+
+
 def test_the_untouched_repository_fails_a1():
     done = run_a1(ROOT)
 

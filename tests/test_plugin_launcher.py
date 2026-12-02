@@ -188,6 +188,9 @@ DEGRADED = [
     ("hooks/permission_policy.py", _call("Read", file_path="/home/u/.env"), True),
     ("hooks/permission_policy.py", _call("Grep", path="/home/u/.ssh"), True),
     ("hooks/permission_policy.py", _call("Read", file_path="/repo/src/app.py"), False),
+    ("hooks/permission_policy.py", _call("Read", file_path="/home/u/.netrc"), True),
+    ("hooks/permission_policy.py", _call("Read", file_path="/home/u/.kube/config"), True),
+    ("hooks/permission_policy.py", _call("Read", file_path="/home/u/.ssh/id_ecdsa"), True),
     # a second tool_name inside the call must not make a Bash call look like a read
     (
         "hooks/permission_policy.py",
@@ -229,6 +232,17 @@ def test_without_python_a_protective_hook_asks_and_never_allows(tmp_path, script
     output = json.loads(done.stdout)["hookSpecificOutput"]
     assert (output["hookEventName"], output["permissionDecision"]) == ("PreToolUse", "ask")
     assert "did not check this call" in output["permissionDecisionReason"]
+
+
+def test_the_secret_names_without_python_cover_the_policys_own_list():
+    # the launcher cannot import the policy, so it carries a copy: it must not fall behind
+    sys.path.insert(0, str(ROOT / "hooks"))
+    from permission_policy import SENSITIVE_PATH_PATTERNS
+
+    launcher = (ROOT / "scripts" / "plugin_launch.sh").read_text(encoding="utf-8")
+    line = next(ln for ln in launcher.splitlines() if "grep -Eiq" in ln and "\\.env" in ln)
+    for name in SENSITIVE_PATH_PATTERNS:
+        assert name.replace(".", "\\.") in line, f"{name!r} is missing from the launcher's list"
 
 
 @pytest.mark.parametrize(

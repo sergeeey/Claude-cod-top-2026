@@ -14,6 +14,8 @@ independent review, in main as well). Cases that bash does not treat as a heredo
 Real heredocs keep their body out of the scan, which the other tests of the parser pin.
 """
 
+import re
+
 import pytest
 from agent_tool_scope_guard import _bash_looks_like_write
 from lib.security import split_shell_statements
@@ -32,7 +34,19 @@ FALSE_STARTS = [
     "echo x # <<A",
     "ls  # then <<EOF",
     'cat <<"A"B\nAB',
+    # the word after << is not a delimiter bash would read here (found by acceptance 2026-12-02)
+    "echo ${x:-<<A}",
+    "echo ${x:-<<''A}",
+    'echo ${x:-<<""A}',
+    "echo $[1<<A]",
+    "echo $[1<<''A]",
+    "cat <<A{x}",
+    "cat <<A$B",
+    "cat <<A\\B",
+    "cat <<''A",
 ]
+
+PUNCTUATED_DELIMITERS = ["END-X", "E.X", "A:B", "A/B", "A@B", "A=B", "'END-OF FILE'"]
 
 REAL_HEREDOCS = [
     "cat <<EOF\n" + HIDDEN_WRITE + "\nEOF",
@@ -56,6 +70,21 @@ def test_a_line_that_is_not_a_heredoc_start_hides_nothing(first_line):
 @pytest.mark.parametrize("command", REAL_HEREDOCS)
 def test_a_real_heredoc_keeps_its_body_out_of_the_scan(command):
     assert not any(HIDDEN_WRITE in s for s in split_shell_statements(command))
+
+
+@pytest.mark.parametrize("word", PUNCTUATED_DELIMITERS)
+def test_a_delimiter_with_punctuation_is_the_whole_word(word):
+    delimiter = word.replace("'", "")
+    body = f"cat <<{word}\n{HIDDEN_WRITE}\n{delimiter}"
+
+    # the body stays data, and the line after the terminator is a command again
+    assert not any(HIDDEN_WRITE in s for s in split_shell_statements(body))
+    assert _bash_looks_like_write(body + "\n" + HIDDEN_WRITE)
+    # a line that only starts like the delimiter does not close it
+    prefix = re.split(r"[-.:/@=]", delimiter)[0]
+    if prefix != delimiter:
+        early = f"cat <<{word}\n{prefix}\n{HIDDEN_WRITE}\n{delimiter}"
+        assert not any(HIDDEN_WRITE in s for s in split_shell_statements(early))
 
 
 def test_the_delimiter_is_the_whole_word_with_quotes_removed():

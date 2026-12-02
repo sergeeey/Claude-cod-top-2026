@@ -83,7 +83,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 - 32 skills were invisible or described only by a comment: their frontmatter sat behind an HTML
   comment, and Claude Code reads it only when `---` is the first line. In the plugin they were
-  missing from the skill list (`routing-policy`, `tdd-workflow`, `security-audit` among them);
+  missing from the skill list (`routing-policy`, `tdd-workflow`, `security-audit` among them;
+  mock API, Claude Code 2.1.330: 126 of the 158 skills were named before, 158 after);
   installed with `install.sh` they appeared by name or by the comment's first line. The comment
   now follows the closing `---`, and a test requires the frontmatter first (from PR #551).
 - Reading that frontmatter would have started three fields that had never acted: `allowed-tools`
@@ -98,13 +99,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   ended with an error: a refused run can still pass a "this did not happen" grader.
 - `scripts/goal_state.py`: a long mission keeps its goal, definition of done and constraints in a
   contract (`.claude/mission/CONTRACT.md`) that the script protects by hash, and its decisions
-  (DONE, CONTINUE, REPLAN, BLOCKED, STOPPED) in an append-only log. A decision needs evidence;
-  DONE needs evidence for every criterion. `session_start.py` restores the unfinished mission after
+  (DONE, CONTINUE, REPLAN, BLOCKED, STOPPED) in a log that `decide` only appends to (the state
+  file is one JSON file rewritten whole; an edit made by hand to it is not detected). A decision
+  needs evidence; DONE needs evidence for every criterion of the contract. `session_start.py` restores the unfinished mission after
   a restart or a compaction: goal drift, last decision and next action, and prints nothing for a
   project without a mission. Extracted from the closed release candidate (commits 7530ace to 647d525).
 - `--mission <label>` on `decide`: in a program of several missions `check` and the session start
-  keep listing every mission whose latest decision is BLOCKED, whatever was decided about the others
-  since. Decisions without a label behave as before.
+  list every mission whose latest decision is BLOCKED, whatever was decided about the others
+  since. Limits: while the goal has drifted `check` prints the drift only, and the session start
+  cuts the report at 600 characters (about three blocked missions). Decisions without a label
+  behave as before.
 
 ### Fixed
 - Measurement checks that assert an absence now require evidence that the action was tried.
