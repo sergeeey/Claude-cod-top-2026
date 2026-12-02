@@ -1,10 +1,3 @@
-<!-- BSV — Brief Skill View | поиск: BSV
-Скил   : obsidian-bases
-TL;DR  : Базы данных в Obsidian: Dataview / Bases запросы
-Вызов  : 'obsidian bases', 'dataview'
-НЕ для : Простые заметки без запросов
--->
-
 ---
 name: obsidian-bases
 description: >
@@ -13,9 +6,15 @@ description: >
   Create structured views of notes using properties. No plugins needed.
   Triggers: obsidian bases, bases, database view, property table,
   structured notes, note database, obsidian table, filter notes.
-effort: minimal
 tokens: ~200
 ---
+
+<!-- BSV — Brief Skill View | поиск: BSV
+Скил   : obsidian-bases
+TL;DR  : Базы данных в Obsidian: Dataview / Bases запросы
+Вызов  : 'obsidian bases', 'dataview'
+НЕ для : Простые заметки без запросов
+-->
 
 # Obsidian Bases — Native Database Views
 

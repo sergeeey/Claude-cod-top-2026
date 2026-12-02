@@ -539,12 +539,11 @@ class TestInputGuardMain:
         with pytest.raises(SystemExit) as exc_info:
             main()
         assert exc_info.value.code == 0
-        out = json.loads(capsys.readouterr().out)
-        # WHY: bare top-level "tool_input" mutation is silently dropped by
-        # Claude Code (confirmed by a live behavioral test, 2026-07-01) --
-        # only hookSpecificOutput.updatedInput actually reaches the tool.
-        assert out["hookSpecificOutput"]["permissionDecision"] == "allow"
-        assert "updatedInput" in out["hookSpecificOutput"]
+        out = capsys.readouterr().out
+        # WHY silent (owner decision 2026-11-27): finding nothing is not a reason to allow the
+        # call, and this hook no longer rewrites input; the native permission flow decides.
+        assert "permissionDecision" not in out
+        assert out == ""
 
     def test_injection_blocked(self, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
         from input_guard import main

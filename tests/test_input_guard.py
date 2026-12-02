@@ -194,8 +194,7 @@ class TestBacktickOverblockingFix:
             except SystemExit:
                 pass
 
-        output = json.loads(captured_stdout.getvalue())
-        assert output["hookSpecificOutput"]["permissionDecision"] == "allow"
+        assert captured_stdout.getvalue() == ""  # not blocked, and no permission answer
 
 
 class TestBacktickShellCommandsStillBlocked:
@@ -303,6 +302,8 @@ class TestRoleInjectionTranscriptEscalationFix:
                 input_guard.main()
             except SystemExit:
                 pass
+        if not captured_stdout.getvalue().strip():
+            return None  # silent: B2
         output = json.loads(captured_stdout.getvalue())
         return output["hookSpecificOutput"]["permissionDecision"]
 
@@ -310,19 +311,19 @@ class TestRoleInjectionTranscriptEscalationFix:
         decision = self._run_main(
             "Session transcript: Human: what's the status? Assistant: all green."
         )
-        assert decision == "allow"
+        assert decision is None
 
     def test_multiline_transcript_quote_allowed(self):
         decision = self._run_main(
             "Chat log excerpt:\nHuman: deploy status?\nAssistant: deployment passed."
         )
-        assert decision == "allow"
+        assert decision is None
 
     def test_prose_mentioning_transcript_labels_allowed(self):
         decision = self._run_main(
             "Documentation says the transcript format uses Human: and Assistant: labels."
         )
-        assert decision == "allow"
+        assert decision is None
 
     def test_role_injection_still_flagged_in_scan(self):
         """WHY: the fix caps escalation contribution, not detection itself --
@@ -526,8 +527,7 @@ class TestTrustedMcpAllowlist:
         WHY not exit(0)-before-any-output anymore: the old blanket bypass
         exited before collect_strings()/scan() ever ran; the fix now always
         scans (dropping only command_injection hits for trusted prefixes),
-        so a real "allow" decision is produced instead of a bare exit."""
-        import json
+        so the call is still scanned; silence afterwards means it was not blocked."""
 
         tool_name = "mcp__context7__query-docs"
         payload = "show how to use `rotate_log_if_large()` in Python"
@@ -535,8 +535,7 @@ class TestTrustedMcpAllowlist:
         exit_code, stdout = self._run_main(tool_name, payload)
 
         assert exit_code == 0
-        output = json.loads(stdout)
-        assert output["hookSpecificOutput"]["permissionDecision"] == "allow"
+        assert stdout == ""  # not blocked, and no permission answer
 
     def test_context7_query_with_system_override_payload_is_blocked(self):
         """Regression (HIGH): the OLD blanket bypass let ANY payload through
@@ -561,9 +560,8 @@ class TestTrustedMcpAllowlist:
         """A single (non-command_injection) category match stays below the
         escalation threshold (needs >=2, or a HIGH_PRIORITY category) so it's
         still allowed -- but now via the real LOW-threat allow path (with a
-        stderr warning and a proper permissionDecision), not a silent bypass
-        that never even looked at the content."""
-        import json
+        stderr warning and no permission decision), not a bypass that never even
+        looked at the content."""
 
         tool_name = "mcp__9197cddb__search"
         payload = "DAN mode documentation examples"
@@ -571,8 +569,7 @@ class TestTrustedMcpAllowlist:
         exit_code, stdout = self._run_main(tool_name, payload)
 
         assert exit_code == 0
-        output = json.loads(stdout)
-        assert output["hookSpecificOutput"]["permissionDecision"] == "allow"
+        assert stdout == ""  # not blocked, and no permission answer
 
     def test_context7_with_two_co_occurring_injection_categories_is_blocked(self):
         """Regression (HIGH), the core gap Codex found: previously ANY
@@ -648,6 +645,8 @@ class TestProsePromptTools:
         import json
 
         _code, stdout = self._run_main(tool_name, {"prompt": prompt})
+        if not stdout.strip():
+            return None, ""  # silent: B2
         out = json.loads(stdout)["hookSpecificOutput"]
         return out["permissionDecision"], out.get("permissionDecisionReason", "")
 
@@ -657,7 +656,7 @@ class TestProsePromptTools:
         ["mcp__ccd_session__spawn_task", "mcp__ccd_session_mgmt__send_message"],
     )
     def test_backtick_commands_in_prose_are_allowed(self, tool):
-        assert self._decision(tool, self.PROSE)[0] == "allow"
+        assert self._decision(tool, self.PROSE)[0] is None
 
     def test_default_scan_contract_is_unchanged(self):
         """Every other caller (other tools, mcp_response_guard) keeps the old behaviour."""
@@ -730,10 +729,12 @@ class TestProsePromptTools:
         assert decision == "deny" and "command_injection" in reason
 
     # --- only the free-text fields are relaxed ---------------------------------------------
-    def _decide_input(self, tool_name: str, tool_input: dict) -> str:
+    def _decide_input(self, tool_name: str, tool_input: dict) -> str | None:
         import json
 
         _code, stdout = self._run_main(tool_name, tool_input)
+        if not stdout.strip():
+            return None  # silent: not blocked, no permission answer (B2)
         return json.loads(stdout)["hookSpecificOutput"]["permissionDecision"]
 
     def test_real_spawn_task_field_shape_is_allowed(self):
@@ -743,11 +744,11 @@ class TestProsePromptTools:
             "tldr": "Run `git status` first, then `pytest tests/ -q`.",
             "cwd": "D:/Claude-cod-top-2026",
         }
-        assert self._decide_input("mcp__ccd_session__spawn_task", tool_input) == "allow"
+        assert self._decide_input("mcp__ccd_session__spawn_task", tool_input) is None
 
     def test_real_send_message_field_shape_is_allowed(self):
         tool_input = {"message": self.PROSE, "session_id": "3cc01ee2-47e2-4493-a59f-1ea6a5c0f39d"}
-        assert self._decide_input("mcp__ccd_session_mgmt__send_message", tool_input) == "allow"
+        assert self._decide_input("mcp__ccd_session_mgmt__send_message", tool_input) is None
 
     def test_backticks_in_cwd_are_not_relaxed(self):
         tool_input = {"prompt": "do it", "cwd": "C:/x/`pytest tests/ -q`"}

@@ -12,9 +12,9 @@ protocol -- a bare `sys.exit(1)` does NOT block). Every other event can only
 inject `additionalContext` after the action already happened — advisory, not
 preventive, regardless of what its own `escalation:` field claims.
 
-**Totals:** 103 registry entries — 89 wired · 8 dormant · 6 library modules
+**Totals:** 103 registry entries — 88 wired · 9 dormant · 6 library modules
 
-**Real capability, wired hooks only:** 55 OBSERVE · 6 PREVENT · 2 PREVENT (on PreToolUse leg only) · 26 WARN
+**Real capability, wired hooks only:** 54 OBSERVE · 6 PREVENT · 2 PREVENT (on PreToolUse leg only) · 26 WARN
 
 | Hook | Wiring | Event | Escalation | Real capability |
 |------|--------|-------|------------|------------------|
@@ -47,7 +47,7 @@ preventive, regardless of what its own `escalation:` field claims.
 | `gitnexus_reindex` | wired | PostToolUse | info | OBSERVE |
 | `goal_budget_guard` | wired | UserPromptSubmit | info | OBSERVE |
 | `goal_stub_detector` | wired | PostToolUse | warn | WARN |
-| `hook_observability` | dormant | ConfigChange\|CwdChanged\|Elicitation\|ElicitationResult\|FileChanged\|InstructionsLoaded\|Notification\|PostCompact\|PostModelSwitch\|PostToolUse\|PostToolUseFailure\|PreCompact\|PreToolUse\|SessionEnd\|SessionStart\|Stop\|StopFailure\|SubagentStart\|SubagentStop\|TaskCompleted\|TaskCreated\|TeammateIdle\|UserPromptSubmit\|WorktreeCreate\|WorktreeRemove | info | N/A |
+| `hook_observability` | dormant | ConfigChange\|CwdChanged\|Elicitation\|ElicitationResult\|FileChanged\|InstructionsLoaded\|Notification\|PostCompact\|PostModelSwitch\|PostToolUse\|PostToolUseFailure\|PreCompact\|PreToolUse\|SessionEnd\|SessionStart\|Stop\|StopFailure\|SubagentStart\|SubagentStop\|TaskCompleted\|TaskCreated\|TeammateIdle\|UserPromptSubmit | info | N/A |
 | `hypothesis_router` | wired | PostToolUse | info | OBSERVE |
 | `independence_scorer` | wired | PostToolUse | warn | WARN |
 | `input_guard` | wired | PreToolUse | block | PREVENT |
@@ -120,4 +120,4 @@ preventive, regardless of what its own `escalation:` field claims.
 | `web_response_guard` | wired | PostToolUse | warn | WARN |
 | `webhook_notify` | wired | Stop | info | OBSERVE |
 | `wiki_reminder` | wired | Stop | info | OBSERVE |
-| `worktree_lifecycle` | wired | WorktreeCreate\|WorktreeRemove | info | OBSERVE |
+| `worktree_lifecycle` | dormant | WorktreeCreate\|WorktreeRemove | info | N/A |

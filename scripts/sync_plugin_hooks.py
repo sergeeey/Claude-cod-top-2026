@@ -22,10 +22,18 @@ applies the same discipline to hook CONTENT: hooks.json is always regenerated
 from settings.json, never edited by hand.
 
 Placeholder substitution:
-  __PYTHON_CMD__  -> "python3" (a plugin has no install-time interpreter
-                      resolution step; python3 is the portable default)
-  __CLAUDE_HOME__ -> "${CLAUDE_PLUGIN_ROOT}" (Claude Code's native plugin-root
-                      substitution, resolved at hook-invocation time)
+  __PYTHON_CMD__ __CLAUDE_HOME__/<script> [args]
+      -> sh "${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh" <script> [args]; exit $LASTEXITCODE
+  __CLAUDE_HOME__ elsewhere -> "${CLAUDE_PLUGIN_ROOT}" (Claude Code's native plugin-root
+      substitution, resolved at hook-invocation time)
+
+A plugin has no install step that could pick the interpreter, so plugin_launch.sh does it at run
+time (found 2026-12-01: a bare `python3` does not exist on most Windows machines). The command
+runs in sh, or in Git Bash on Windows. Without Git Bash Claude Code uses PowerShell, where `sh`
+is missing and `exit $LASTEXITCODE` ends with 0, so nothing is blocked; in sh the same words
+end with the launcher's own exit code. One command is left to fail there on purpose: the one
+of session_start.py, so that Claude Code shows an error naming `sh` when a session starts
+(a SessionStart hook cannot block anything).
 
 Usage:
     python scripts/sync_plugin_hooks.py            # regenerate hooks/hooks.json
@@ -35,6 +43,7 @@ Usage:
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -44,15 +53,45 @@ SETTINGS = REPO / "hooks" / "settings.json"
 OUT = REPO / "hooks" / "hooks.json"
 
 
+_LAUNCHER = 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh"'
+_HOOK_COMMAND = re.compile(r"^__PYTHON_CMD__ __CLAUDE_HOME__/(?P<script>\S+)(?P<rest>( \S+)*)$")
+
+
+# PowerShell reports that `sh` is not recognized (in the user's language) and the command ends
+# with 1; the comment is for whoever reads this manifest
+_NOTICE_SCRIPT = "hooks/session_start.py"
+_NOTICE = (
+    "  # sh was not found: on Windows install Git for Windows. Without it no hook of this"
+    " plugin runs, the protective ones included"
+)
+
+
+def _command(text: str) -> str:
+    """The plugin's form of one command of settings.json."""
+    match = _HOOK_COMMAND.match(text)
+    if not match:
+        if "__PYTHON_CMD__" in text:
+            raise ValueError(f"a hook command of a shape the plugin cannot run: {text}")
+        return text.replace("__CLAUDE_HOME__", '"${CLAUDE_PLUGIN_ROOT}"')
+    words = [_LAUNCHER, match["script"]]
+    for word in match["rest"].split():
+        if word == "__PYTHON_CMD__":
+            words.append("__python__")
+        elif word.startswith("__CLAUDE_HOME__/"):
+            words.append('"' + word.replace("__CLAUDE_HOME__", "${CLAUDE_PLUGIN_ROOT}") + '"')
+        else:
+            words.append(word)
+    ending = _NOTICE if match["script"] == _NOTICE_SCRIPT else "; exit $LASTEXITCODE"
+    return " ".join(words) + ending
+
+
 def _substitute(obj: Any) -> Any:
     if isinstance(obj, dict):
         return {k: _substitute(v) for k, v in obj.items()}
     if isinstance(obj, list):
         return [_substitute(v) for v in obj]
     if isinstance(obj, str):
-        return obj.replace("__PYTHON_CMD__", "python3").replace(
-            "__CLAUDE_HOME__", '"${CLAUDE_PLUGIN_ROOT}"'
-        )
+        return _command(obj)
     return obj
 
 

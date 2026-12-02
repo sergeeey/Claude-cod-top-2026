@@ -1,10 +1,3 @@
-<!-- BSV — Brief Skill View | поиск: BSV
-Скил   : geoscan
-TL;DR  : Геополитический анализ событий и рисков
-Вызов  : 'геополитика', 'geoscan:', 'политические риски'
-НЕ для : Технические задачи
--->
-
 ---
 name: geoscan
 description: >
@@ -12,9 +5,14 @@ description: >
   USE when working with satellite imagery, mineral prospecting, or geospatial analysis.
   Triggers: Sentinel, spectral, mineral, gold, satellite, lineament, AUC,
   prospecting, geoscan, NDVI, geology, remote sensing, indices.
-paths: "**/*sentinel*,**/*raster*,**/*spectral*,**/*ndvi*,**/*.tif"
-effort: max
 ---
+
+<!-- BSV — Brief Skill View | поиск: BSV
+Скил   : geoscan
+TL;DR  : Геополитический анализ событий и рисков
+Вызов  : 'геополитика', 'geoscan:', 'политические риски'
+НЕ для : Технические задачи
+-->
 
 # GeoScan Gold Prospecting Skill
 

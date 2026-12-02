@@ -60,8 +60,23 @@ for arg in "$@"; do
         --link) LINK_MODE=true ;;
         --non-interactive|--yes|-y) NON_INTERACTIVE=true ;;
         --dry-run) DRY_RUN=true ;;
-        --profile=*) CLI_PROFILE="${arg#--profile=}" ;;
-        --target=*) CLAUDE_DIR="${arg#--target=}"; CUSTOM_TARGET=true ;;
+        --profile=*)
+            CLI_PROFILE="${arg#--profile=}"
+            # an empty value (an unset variable) must not fall back to a default profile
+            if [ -z "$CLI_PROFILE" ]; then
+                echo "install.sh: --profile= needs a value: minimal, standard or full. Nothing was installed." >&2
+                exit 2
+            fi
+            ;;
+        --target=*)
+            CLAUDE_DIR="${arg#--target=}"
+            CUSTOM_TARGET=true
+            # an empty value (an unset variable) installed into the root of the file system
+            if [ -z "$CLAUDE_DIR" ]; then
+                echo "install.sh: --target= needs a folder. Nothing was installed." >&2
+                exit 2
+            fi
+            ;;
         --sync-global-skills) SYNC_GLOBAL_SKILLS=true ;;
         --allow-external-skills) ALLOW_EXTERNAL_SKILLS=true ;;
         --force-replace) FORCE_REPLACE=true ;;
@@ -129,6 +144,44 @@ for arg in "$@"; do
     esac
 done
 
+# One absolute spelling of the installation path.
+if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "cygwin" ]]; then
+    CLAUDE_DIR="${CLAUDE_DIR//\\//}"
+fi
+case "$CLAUDE_DIR" in
+    /* | [A-Za-z]:/* | [A-Za-z]:) ;;
+    .) CLAUDE_DIR="$PWD" ;;
+    # WHY (sweep 2026-11-29): a relative target was written into the hook commands as it was,
+    # so from another working directory they named other files or none
+    *) CLAUDE_DIR="${PWD%/}/${CLAUDE_DIR#./}" ;;
+esac
+# ".." can lead anywhere, the root included, whatever the spelling looks like
+case "/$CLAUDE_DIR/" in
+    */../*)
+        echo "install.sh: --target must not contain '..': $CLAUDE_DIR. Nothing was installed." >&2
+        exit 2
+        ;;
+esac
+while [[ "$CLAUDE_DIR" != / ]]; do
+    case "$CLAUDE_DIR" in
+        */) CLAUDE_DIR="${CLAUDE_DIR%/}" ;;
+        */.) CLAUDE_DIR="${CLAUDE_DIR%.}" ;;
+        *) break ;;
+    esac
+done
+ROOT_TARGET=false
+case "$CLAUDE_DIR" in
+    / | [A-Za-z]:) ROOT_TARGET=true ;;
+    # Git Bash spells a drive root /c
+    /[A-Za-z] | /cygdrive/[A-Za-z])
+        if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "cygwin" ]]; then ROOT_TARGET=true; fi
+        ;;
+esac
+if [ "$ROOT_TARGET" = true ]; then
+    echo "install.sh: the target is the root of a file system: $CLAUDE_DIR. Nothing was installed." >&2
+    exit 2
+fi
+
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 RED='\033[0;31m'
@@ -163,14 +216,62 @@ _run() {
 ask() {
     local prompt="$1"
     local default="$2"
+    # the answer when the input is closed and nothing was typed; the default unless given
+    local closed="${3:-$2}"
     if [ "$NON_INTERACTIVE" = true ]; then
         echo "$default"
         return
     fi
-    local result
+    local result=""
     echo -ne "${BOLD}$prompt${NC} [$default]: " >&2
-    read -r result
+    # WHY (acceptance 2026-11-29): a closed input is nobody answering, not Enter. `read` fails on
+    # it, and also on a last line without a newline, which is an answer.
+    if ! read -r result && [ -z "$result" ]; then
+        echo "" >&2
+        [ "$closed" = "$default" ] || warn "No answer: the input is closed. Taking '$closed'."
+        echo "$closed"
+        return 0
+    fi
     echo "${result:-$default}"
+}
+
+# True when no file, folder or link (dangling ones included) is at the path.
+nothing_at() {
+    [ ! -e "$1" ] && [ ! -L "$1" ]
+}
+
+# --- Say so when a protective file is replaced ---
+# WHY (acceptance of 1646c55): an explicit replacement dropped a stricter permission policy
+# without a word. Repeated in the summary, where it does not scroll away.
+REPLACED_PROTECTION=()
+is_protective() {
+    case "$(basename "$1")" in
+        permission_policy.py | input_guard.py | agent_tool_scope_guard.py | redact.py | settings.json) ;;
+        *) return 1 ;;
+    esac
+}
+
+note_replaced_protection() {
+    is_protective "$1" || return 0
+    local kept="a backup copy is beside it"
+    if [ -L "$1" ]; then
+        kept="it was a link; the link is gone, its target is untouched"
+    elif [ ! -f "$1" ]; then
+        return 0
+    fi
+    local note
+    note="SECURITY: replaced $(basename "$1"), which differed from this release ($kept). It may have blocked or asked where the new one does not."
+    warn "$note"
+    REPLACED_PROTECTION+=("$note")
+}
+
+# A kept link to a missing file leaves settings.json calling a hook that cannot run.
+note_missing_protection() {
+    is_protective "$1" && [ -L "$1" ] && [ ! -e "$1" ] || return 0
+    local note
+    note="SECURITY: $(basename "$1") is a link to a missing file and was kept. If settings.json calls it, those calls are blocked until the link is fixed."
+    warn "$note"
+    REPLACED_PROTECTION+=("$note")
 }
 
 # --- Handle file conflict ---
@@ -179,6 +280,14 @@ handle_conflict() {
     local file="$1"
     local supports_merge="$2"
     local candidate="${3:-}"
+
+    # WHY (acceptance of 1646c55): a link whose target is missing counted as "no file" and was
+    # replaced. It is the owner's own arrangement and has no content to back up.
+    if [ -L "$file" ] && [ ! -e "$file" ]; then
+        warn "$file is a link to a missing file: it is kept, also under --force-replace. To install this file, remove the link (the link, not its target) and run again."
+        echo "skip"
+        return
+    fi
 
     if [ ! -f "$file" ]; then
         echo "replace"
@@ -218,19 +327,30 @@ handle_conflict() {
         echo "  [m] Merge (add our rules to existing)" >&2
         echo "  [s] Skip (keep existing)" >&2
         local choice
-        choice=$(ask "Choice" "$non_interactive_default")
+        choice=$(ask "Choice" "$non_interactive_default" s)
     else
         echo "  [r] Replace (backup existing file)" >&2
         echo "  [s] Skip (keep existing)" >&2
         local choice
-        choice=$(ask "Choice" "$non_interactive_default")
+        choice=$(ask "Choice" "$non_interactive_default" s)
     fi
 
     case "$choice" in
         r|R) echo "replace" ;;
-        m|M) echo "merge" ;;
+        m|M)
+            # WHY (review 2026-11-29): "m" where merging is not offered appended text to
+            # settings.json or a hook, which then no longer loaded
+            if [ "$supports_merge" = "true" ]; then
+                echo "merge"
+            else
+                warn "Merge is not offered for $file: keeping the existing file"
+                echo "skip"
+            fi
+            ;;
         s|S) echo "skip" ;;
-        *)   echo "replace" ;;
+        # WHY (acceptance 2026-11-27): an answer that is not one of the offered letters replaced
+        # the user's file; an unclear answer keeps it.
+        *)   warn "Unknown choice '$choice': keeping the existing file"; echo "skip" ;;
     esac
 }
 
@@ -265,10 +385,12 @@ safe_link() {
             SKIPPED_FILES=$((SKIPPED_FILES + 1))
             return
         fi
+        cmp -s "$abs_src" "$dst" 2>/dev/null || note_replaced_protection "$dst"
         rm "$dst"
     elif [ -d "$dst" ]; then
         err "Cannot link file: $dst is a directory. Remove it manually."
     elif [ -f "$dst" ]; then
+        cmp -s "$abs_src" "$dst" 2>/dev/null || note_replaced_protection "$dst"
         backup_file "$dst"
         rm "$dst"
     fi
@@ -296,6 +418,7 @@ safe_copy() {
 
     case "$action" in
         replace)
+            note_replaced_protection "$dst"
             backup_file "$dst"
             cp "$src" "$dst"
             INSTALLED_FILES=$((INSTALLED_FILES + 1))
@@ -310,10 +433,26 @@ safe_copy() {
             log "Merged: $(basename "$dst")"
             ;;
         skip)
+            note_missing_protection "$dst"
             SKIPPED_FILES=$((SKIPPED_FILES + 1))
             info "Skipped: $(basename "$dst")"
             ;;
     esac
+}
+
+# --- Safe copy of a whole folder: every file through safe_copy ---
+# WHY (found 2026-12-01): `cp -r` overwrote the owner's skill files with no prompt and no backup.
+safe_copy_tree() {
+    local src_dir="$1"
+    local dst_dir="$2"
+    local src_file rel
+    # WHY fd 3 (acceptance 2026-11-27): a file list on stdin is read by the conflict prompt, so
+    # "skip" is ignored and the next file is never installed.
+    while IFS= read -r -u 3 src_file; do
+        rel="${src_file#"$src_dir"/}"
+        [ "$DRY_RUN" = true ] || mkdir -p "$(dirname "$dst_dir/$rel")"
+        safe_copy "$src_file" "$dst_dir/$rel"
+    done 3< <(find "$src_dir" -type f ! -path '*/__pycache__/*' | sort)
 }
 
 # --- Safe copy directory: new files only or with conflict resolution ---
@@ -351,6 +490,8 @@ render_template_file() {
         else
             real_python="$(command -v "$PYTHON_CMD" 2>/dev/null || echo "$PYTHON_CMD")"
         fi
+        # Hook commands are not quoted: resolve a spaced interpreter path through PATH instead.
+        [[ "$real_python" == *" "* ]] && real_python="$PYTHON_CMD"
     fi
 
     # Optional interpreter flags for every hook command, e.g. CLAUDE_HOOKS_PYTHON_FLAGS=-S
@@ -402,6 +543,7 @@ safe_copy_template() {
 
     case "$action" in
         replace)
+            note_replaced_protection "$dst"
             backup_file "$dst"
             [ -L "$dst" ] && rm "$dst"
             cp "$tmp" "$dst"
@@ -417,6 +559,7 @@ safe_copy_template() {
             log "Merged: $(basename "$dst")"
             ;;
         skip)
+            note_missing_protection "$dst"
             SKIPPED_FILES=$((SKIPPED_FILES + 1))
             info "Skipped: $(basename "$dst")"
             ;;
@@ -488,7 +631,7 @@ seed_learning_memory() {
     local memory_dir="$CLAUDE_DIR/memory"
     [ "$DRY_RUN" = true ] && { info "[dry-run] would seed: $memory_dir/{patterns,learning_log}.md"; return 0; }
     mkdir -p "$memory_dir"
-    if [ ! -f "$memory_dir/patterns.md" ]; then
+    if nothing_at "$memory_dir/patterns.md"; then
         cat > "$memory_dir/patterns.md" <<'PATTERNS_EOF'
 # Patterns — accumulated lessons
 
@@ -502,7 +645,7 @@ seed_learning_memory() {
 PATTERNS_EOF
         log "Seeded memory/patterns.md"
     fi
-    if [ ! -f "$memory_dir/learning_log.md" ]; then
+    if nothing_at "$memory_dir/learning_log.md"; then
         cat > "$memory_dir/learning_log.md" <<'LOG_EOF'
 # Learning Log
 
@@ -612,9 +755,7 @@ install_core_skills() {
         if [ "$DRY_RUN" = true ]; then
             info "[dry-run] would install core skill: $skill_name"
         else
-            mkdir -p "$CLAUDE_DIR/skills/$skill_name"
-            cp -r "$skill_dir"* "$CLAUDE_DIR/skills/$skill_name/" 2>/dev/null || true
-            INSTALLED_FILES=$((INSTALLED_FILES + 1))
+            safe_copy_tree "${skill_dir%/}" "$CLAUDE_DIR/skills/$skill_name"
         fi
     done
     for f in "$SCRIPT_DIR/skills/core/"*.md; do
@@ -741,43 +882,9 @@ install_extension_skills() {
             elif [ "$DRY_RUN" = true ]; then
                 info "[dry-run] would install extension skill: $sel_name"
             else
-                mkdir -p "$CLAUDE_DIR/skills/$sel_name"
-                # WHY SKILL.md goes through safe_copy and the rest of the
-                # directory does not (found 2026-09-11, live_drift_guard's
-                # skills/ coverage): a live SKILL.md can carry a `triggers:`
-                # frontmatter field this repo's own copy never has by design
-                # (scripts/build_skill_trigger_index.py's WHY explains --
-                # it's a personal, non-committed enrichment feeding
-                # keyword_router.py's index). The blind `cp -r` below used
-                # to overwrite that file unconditionally on every re-run,
-                # silently deleting the field with no error and no
-                # indication -- exactly the release-scout (#425) shape,
-                # just for a field instead of a whole file. safe_copy routes
-                # through handle_conflict, which this repo already hardened
-                # for the identical CLAUDE.md/settings.json case (2026-09-02
-                # audit): byte-identical is skipped silently either way; a
-                # REAL conflict defaults to skip in non-interactive mode
-                # unless --force-replace is passed, so an enriched live copy
-                # survives an ordinary re-run and only updates on explicit
-                # request. Everything else in the skill directory
-                # (references/, scripts/, data/) has no known live-only
-                # enrichment story and keeps the prior unconditional-copy
-                # behavior -- narrowing the fix to the one file with a
-                # demonstrated reason, not a blanket policy change.
-                if [ -f "$src_dir/SKILL.md" ]; then
-                    safe_copy "$src_dir/SKILL.md" "$CLAUDE_DIR/skills/$sel_name/SKILL.md"
-                    for extra_file in "$src_dir"/*; do
-                        [ -f "$extra_file" ] || continue
-                        [ "$(basename "$extra_file")" = "SKILL.md" ] && continue
-                        cp "$extra_file" "$CLAUDE_DIR/skills/$sel_name/" 2>/dev/null || true
-                    done
-                    for extra_dir in "$src_dir"/*/; do
-                        [ -d "$extra_dir" ] || continue
-                        cp -r "$extra_dir" "$CLAUDE_DIR/skills/$sel_name/" 2>/dev/null || true
-                    done
-                else
-                    cp -r "$src_dir"/* "$CLAUDE_DIR/skills/$sel_name/" 2>/dev/null || true
-                fi
+                # every file through safe_copy: a differing one (a SKILL.md with a local
+                # `triggers:` field, an edited reference) is kept unless replacement is asked
+                safe_copy_tree "$src_dir" "$CLAUDE_DIR/skills/$sel_name"
                 INSTALLED_FILES=$((INSTALLED_FILES + 1))
             fi
             [ "$DRY_RUN" = true ] || log "Extension installed: $sel_name"
@@ -893,7 +1000,8 @@ sync_global_skills() {
         skill_name=$(basename "$skill_dir")
         local dst="$global_skills_dir/$skill_name"
 
-        if [ -d "$dst" ]; then
+        # anything already there, a file or a link included, is the owner's
+        if ! nothing_at "$dst"; then
             skipped=$((skipped + 1))
         else
             cp -r "$skill_dir" "$dst"
@@ -907,7 +1015,7 @@ sync_global_skills() {
         local fname
         fname=$(basename "$f")
         local dst_f="$global_skills_dir/$fname"
-        if [ ! -f "$dst_f" ]; then
+        if nothing_at "$dst_f"; then
             cp "$f" "$dst_f"
             synced=$((synced + 1))
         fi
@@ -952,7 +1060,7 @@ install_memory() {
         local target_name
         target_name=$(basename "$tmpl" .template.md)
         local target="$CLAUDE_DIR/memory/${target_name}.md"
-        if [ -f "$target" ]; then
+        if ! nothing_at "$target"; then
             info "Memory exists, skipping: ${target_name}.md"
             SKIPPED_FILES=$((SKIPPED_FILES + 1))
         else
@@ -961,6 +1069,26 @@ install_memory() {
             log "Memory template: ${target_name}.md"
         fi
     done
+}
+
+# --- Old hooks that answer "allow" ---
+# WHY (found 2026-12-01, owner decision the same day): an upgrade keeps files that differ, so the
+# guard, redactor and scope guard of earlier releases went on skipping the permission prompt. The
+# script replaces only unchanged released versions, with the library they need, and reports every
+# file it leaves that can answer "allow". It runs before the copy, in every mode but --link,
+# which replaces all of them anyway.
+GRANT_REPORT=""
+upgrade_granting_hooks() {
+    [ "$LINK_MODE" = true ] && return 0
+    local flags=()
+    [ "$DRY_RUN" = true ] && flags+=(--dry-run)
+    [ "$NON_INTERACTIVE" = true ] && [ "$FORCE_REPLACE" = true ] && flags+=(--replaces-changed)
+    local script="$SCRIPT_DIR/scripts/upgrade_granting_hooks.py"
+    GRANT_REPORT="$("$PYTHON_CMD" "$script" "$SCRIPT_DIR" "$CLAUDE_DIR" ${flags[@]+"${flags[@]}"})" || {
+        [ -z "$GRANT_REPORT" ] || echo "$GRANT_REPORT" >&2
+        err "The check of installed hooks that answer \"allow\" stopped the run (see above). No hooks were installed."
+    }
+    [ -z "$GRANT_REPORT" ] || echo "$GRANT_REPORT" >&2
 }
 
 # ============================================================
@@ -978,28 +1106,27 @@ if [ "$LINK_MODE" = true ]; then
 fi
 echo ""
 
-# Check symlink permissions on Windows (--link mode)
-if [ "$LINK_MODE" = true ] && [ "$DRY_RUN" = false ]; then
-    if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "cygwin" || "$OSTYPE" == "win32" ]]; then
-        mkdir -p "$CLAUDE_DIR"
-        if ! ln -s "$SCRIPT_DIR/install.sh" "$CLAUDE_DIR/.symlink_test" 2>/dev/null; then
-            err "--link mode requires Developer Mode or Administrator rights on Windows.\n       Enable: Settings → For Developers → Developer Mode"
-        fi
-        rm -f "$CLAUDE_DIR/.symlink_test"
-    fi
-fi
-
 # --- Find a working Python interpreter ---
 # WHY: On Windows, `python3` may be a Microsoft Store stub (exit code 49).
 # We must verify the interpreter actually runs, not just exists in PATH.
 PYTHON_CMD=""
+# True only for an interpreter that runs and reports a version below 3.11.
+python_too_old() {
+    local code=0
+    "$1" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 3)' &>/dev/null || code=$?
+    [ "$code" -eq 3 ]
+}
+
 find_python() {
-    # Try common names first
+    # Try common names first; one the hooks can run on is preferred over the first that works
     for cmd in python3 python; do
         if command -v "$cmd" &>/dev/null; then
             if "$cmd" --version &>/dev/null 2>&1; then
-                PYTHON_CMD="$cmd"
-                return 0
+                if ! python_too_old "$cmd"; then
+                    PYTHON_CMD="$cmd"
+                    return 0
+                fi
+                [ -n "$PYTHON_CMD" ] || PYTHON_CMD="$cmd"
             fi
         fi
     done
@@ -1016,13 +1143,13 @@ find_python() {
             fi
         done
     fi
-    return 1
+    [ -n "$PYTHON_CMD" ]
 }
 
 if find_python; then
-    log "Python found: $PYTHON_CMD ($($PYTHON_CMD --version 2>&1))"
+    log "Python found: $PYTHON_CMD ($("$PYTHON_CMD" --version 2>&1))"
 else
-    warn "Python not found. Hooks require Python 3.8+."
+    warn "Python not found. Hooks require Python 3.11+."
     warn "Install Python and re-run, or choose 'minimal' profile."
 fi
 
@@ -1053,12 +1180,47 @@ case "$PROFILE_NUM" in
     1|minimal)  PROFILE="minimal" ;;
     2|standard) PROFILE="standard" ;;
     3|full)     PROFILE="full" ;;
-    *)          PROFILE="standard" ;;
+    # WHY (acceptance 2026-11-29): a mistyped profile installed "standard", with its hooks and
+    # permissions, although something else was asked for
+    *)          err "Unknown profile '$PROFILE_NUM': use minimal, standard or full (1, 2, 3). Nothing was installed." ;;
 esac
 
 echo ""
 info "Selected profile: $PROFILE"
 echo ""
+
+# WHY refuse before writing anything (acceptance 2026-11-27): hook commands in settings.json are
+# not quoted, so a space splits the path; a protective hook that cannot start blocks the call.
+if [ "$PROFILE" != "minimal" ]; then
+    [[ "$CLAUDE_DIR" == *" "* ]] &&
+        err "The install path contains a space: $CLAUDE_DIR. Hooks would not start. Use a path without spaces (--target=...) or --profile=minimal."
+    [ -n "$PYTHON_CMD" ] ||
+        err "No working Python was found. The hooks could not start, and the protective ones would block the calls they are wired to. Nothing was installed. Install Python 3.11 or later, or use --profile=minimal."
+    # an older Python cannot load the hooks, and the protective ones then block every call
+    if python_too_old "$PYTHON_CMD"; then
+        err "The hooks need Python 3.11 or later; $PYTHON_CMD is $("$PYTHON_CMD" --version 2>&1). Nothing was installed."
+    fi
+    [[ "$PYTHON_CMD" == *" "* ]] &&
+        err "The Python path contains a space: $PYTHON_CMD. Put python on PATH without spaces, or use --profile=minimal."
+fi
+
+# Check symlink permissions on Windows (--link mode), only after the run is known to go ahead.
+if [ "$LINK_MODE" = true ] && [ "$DRY_RUN" = false ]; then
+    if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "cygwin" || "$OSTYPE" == "win32" ]]; then
+        mkdir -p "$CLAUDE_DIR"
+        # a name of this run: a leftover link would make ln write inside what it points to
+        probe="$CLAUDE_DIR/.symlink_test.$$"
+        rm -f "$probe"
+        if ! ln -s "$SCRIPT_DIR/install.sh" "$probe" 2>/dev/null; then
+            err "--link mode requires Developer Mode or Administrator rights on Windows.\n       Enable: Settings → For Developers → Developer Mode"
+        fi
+        rm -f "$probe"
+    fi
+fi
+
+if [ "$PROFILE" != "minimal" ]; then
+    upgrade_granting_hooks
+fi
 
 # Execute installation
 case "$PROFILE" in
@@ -1112,6 +1274,14 @@ else
     echo -e "${GREEN}Installation complete!${NC}"
 fi
 echo ""
+if [ -n "$GRANT_REPORT" ]; then
+    echo "$GRANT_REPORT"
+    echo ""
+fi
+if [ "${#REPLACED_PROTECTION[@]}" -gt 0 ]; then
+    printf '%s\n' "${REPLACED_PROTECTION[@]}"
+    echo ""
+fi
 echo "  Profile:  $PROFILE"
 if [ "$LINK_MODE" = true ]; then
     echo "  Mode:     symlink (auto-update)"

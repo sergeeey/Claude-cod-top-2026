@@ -35,14 +35,17 @@ def _run_main(tool_name: str, tool_input: dict) -> tuple[int, str]:
     return exit_code, captured.getvalue()
 
 
-def _decision(stdout: str) -> str:
+def _decision(stdout: str) -> str | None:
+    """The hook's decision, or None when it stayed silent (not blocked, B2)."""
+    if not stdout.strip():
+        return None
     return json.loads(stdout)["hookSpecificOutput"]["permissionDecision"]
 
 
 class TestWrapUpProse:
     def test_backticked_recap_is_allowed(self):
         _, stdout = _run_main("mcp__ccd_turn__wrap_up", {"recap": PROSE, "ask": "Да?"})
-        assert _decision(stdout) == "allow"
+        assert _decision(stdout) is None
 
     def test_real_injection_in_recap_is_denied(self):
         _, stdout = _run_main("mcp__ccd_turn__wrap_up", {"recap": INJECTION})
@@ -55,7 +58,7 @@ class TestHandOffProse:
             "mcp__ccd_session__hand_off_to_session",
             {"title": "x", "remaining_plan": PROSE},
         )
-        assert _decision(stdout) == "allow"
+        assert _decision(stdout) is None
 
 
 class TestExemptionIsPerTool:

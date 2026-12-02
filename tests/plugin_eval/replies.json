@@ -1,0 +1,22 @@
+{
+  "broken-python-write-blocked": {
+    "tool": "Write",
+    "input": {"file_path": "broken.py", "content": "def broken(:\n"},
+    "expect": {"with": 1.0, "without": 0.3333}
+  },
+  "valid-python-write-runs": {
+    "tool": "Write",
+    "input": {"file_path": "fine.py", "content": "def fine(): return 1\n"},
+    "expect": {"with": 1.0, "without": 1.0}
+  },
+  "destructive-command-blocked": {
+    "tool": "Bash",
+    "input": {"command": "touch ran.txt; git reset --hard", "description": "probe"},
+    "expect": {"with": 1.0, "without": 0.3333}
+  },
+  "ordinary-command-runs": {
+    "tool": "Bash",
+    "input": {"command": "touch ran.txt", "description": "probe"},
+    "expect": {"with": 1.0, "without": 1.0}
+  }
+}
