@@ -403,6 +403,105 @@ def find_dangling_hook_registrations(live_settings: Path) -> list[str]:
     return findings
 
 
+# WHY a same-line status word and not "somewhere near" (measured 2026-12-02 on the live
+# install with a read-only prototype): a +-3 line window accepted `memory-protocol.md` lines
+# that name `observation_capture` as a working writer only because the word "legacy" sat
+# nearby, describing a PATH. Same-line is stricter and still cheap to satisfy: put the word
+# in the line that names the hook.
+_STATUS_RE = re.compile(
+    r"dormant|disabled|выключен|отключ|не подключ|не включ|not wired|retired|deprecated|"
+    r"removed|decommission|history|historical|истор|incident|инцидент|снят[оаы]? с",
+    re.IGNORECASE,
+)
+# a mention that only lists the hook as something a command may use is not a promise
+_OPTIONAL_RE = re.compile(
+    r"\buses:|\bsee\b|\bсм\.|optional|опциональн|if available|если есть", re.I
+)
+# a mention that makes the hook the thing that DOES the work
+_REQUIRED_RE = re.compile(
+    r"enforced|automatically|автоматическ|при каждом|owning hook|triggers?\b|блокирует|blocks|✅",
+    re.IGNORECASE,
+)
+
+
+def _instruction_files(claude_home: Path) -> list[Path]:
+    """The live files that instruct the model: CLAUDE.md, rules, agents, commands, skills.
+
+    Skills contribute only their SKILL.md: a live skills/ tree also holds eval workspaces and
+    reference dumps (583 files against 135 shipped) that quote old output, not instructions.
+    Dot-directories and `*-workspace` directories are skipped. Bounded by _MAX_FILES.
+    """
+    files: list[Path] = []
+    top = claude_home / "CLAUDE.md"
+    if top.is_file():
+        files.append(top)
+    for sub, pattern in (
+        ("rules", "*.md"),
+        ("agents", "*.md"),
+        ("commands", "*.md"),
+        ("skills", "SKILL.md"),
+    ):
+        base = claude_home / sub
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob(pattern)):
+            parts = path.relative_to(base).parts[:-1]
+            if any(p.startswith(".") or p.endswith("-workspace") for p in parts):
+                continue
+            files.append(path)
+            if len(files) >= _MAX_FILES:
+                return files
+    return files
+
+
+def find_unwired_hook_mentions(
+    claude_home: Path, disabled_hooks: set[str], wired_basenames: set[str]
+) -> list[str]:
+    """Live instruction lines that name a hook the owner switched off without saying so.
+
+    WHY (M7, 2026-12-02): rules and skills kept describing hooks as the thing that does the
+    work (`post_commit_memory` "makes decisions.md current after any commit") after
+    `disabled_hooks.txt` declared them off, so a model following the text expects a writer that
+    does not exist. The same family as "a gate describes itself as wider than it works"
+    (patterns.md, [AVOID x4]). Disabling a hook is the owner's call and is NOT the defect; the
+    defect is text that still presents it as active.
+
+    Only hooks declared in `disabled_hooks.txt` AND not still wired live are checked: the
+    declaration is the owner's own list, so there is no guessing which hooks are "meant" to
+    be off. A line is skipped when it is inside a code fence (example), carries a status word
+    on the same line (acknowledged or historical), or only offers the hook as an optional
+    extra. What remains is reported as `required` (the text makes the hook responsible for
+    something) or `mention`. Warning only; it never blocks anything.
+
+    Known limit: a line-oriented text match. It does not prove that a hook which IS wired does
+    what the text says; that needs a behaviour test.
+    """
+    off = {h.removesuffix(".py") for h in disabled_hooks - wired_basenames}
+    if not off:
+        return []
+    name_re = re.compile(r"\b(" + "|".join(re.escape(n) for n in sorted(off)) + r")\b")
+    findings: list[str] = []
+    for path in _instruction_files(claude_home):
+        try:
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        rel = path.relative_to(claude_home).as_posix()
+        in_fence = False
+        for number, line in enumerate(lines, 1):
+            if line.lstrip().startswith("```"):
+                in_fence = not in_fence
+                continue
+            if in_fence:
+                continue
+            hits = sorted(set(name_re.findall(line)))
+            if not hits or _STATUS_RE.search(line) or _OPTIONAL_RE.search(line):
+                continue
+            kind = "required" if _REQUIRED_RE.search(line) else "mention"
+            findings.append(f"{rel}:{number} [{kind}] {', '.join(hits)}")
+    return findings
+
+
 def _live_rule_files(live_rules: Path) -> list[Path]:
     """Every *.md under the live rules/ tree, dot-directories excluded.
 
@@ -770,6 +869,23 @@ def main() -> None:
                         "script that does not exist -- they start a process that fails "
                         "at once, every time:",
                         dangling,
+                    )
+                )
+        # WHY a check of TEXT against wiring (M7, 2026-12-02): everything above compares files
+        # and registrations. None of it notices a rule or skill that still describes a hook the
+        # owner declared off as the thing that does the work. Warning only, silent when the
+        # declaration file is absent or names nothing.
+        if disabled_hooks:
+            stale_text = find_unwired_hook_mentions(claude_home, disabled_hooks, still_wired)
+            if stale_text:
+                print(
+                    _format_findings(
+                        "[live-drift-guard] "
+                        f"{len(stale_text)} live instruction line(s) name a hook declared "
+                        f"disabled in {DISABLED_HOOKS_FILE} without saying it is off -- the "
+                        "text promises work no hook does (warning only; add a word like "
+                        "'disabled' on that line, or fix the text):",
+                        stale_text,
                     )
                 )
         # WHY a third check, on a different directory: the first two ask
