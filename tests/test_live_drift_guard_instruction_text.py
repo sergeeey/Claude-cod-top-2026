@@ -293,3 +293,54 @@ class TestReviewFindings:
     def test_a_bare_name_without_py_is_matched(self, tmp_path):
         home = _home(tmp_path, {"rules/r.md": "the post_commit_memory hook writes the log\n"})
         assert len(ldg.find_unwired_hook_mentions(home, OFF, set())) == 1
+
+
+class TestSecondReviewFindings:
+    """Round two of the independent review (53126bb), 2026-12-02."""
+
+    def test_a_backtick_in_the_info_string_is_not_a_fence(self, tmp_path):
+        home = _home(
+            tmp_path,
+            {"rules/r.md": "``` a`b\n`post_commit_memory.py` writes the log\n"},
+        )
+        assert len(ldg.find_unwired_hook_mentions(home, OFF, set())) == 1
+
+    def test_a_tilde_run_with_tildes_in_the_info_string_still_opens_a_fence(self, tmp_path):
+        home = _home(
+            tmp_path,
+            {"rules/r.md": "~~~ a~~~b\n`post_commit_memory.py` writes the log\n~~~\n"},
+        )
+        assert ldg.find_unwired_hook_mentions(home, OFF, set()) == []
+
+    def test_an_unclosed_fence_is_reported_not_silent(self, tmp_path):
+        home = _home(
+            tmp_path,
+            {"rules/r.md": "intro\n```\n`post_commit_memory.py` writes the log\n"},
+        )
+        notes: list[str] = []
+        assert ldg.find_unwired_hook_mentions(home, OFF, set(), notes) == []
+        assert any("rules/r.md:2" in n and "never closes" in n for n in notes)
+
+    def test_a_closed_fence_adds_no_note(self, tmp_path):
+        home = _home(tmp_path, {"rules/r.md": "```\ncode\n```\n"})
+        notes: list[str] = []
+        ldg.find_unwired_hook_mentions(home, OFF, set(), notes)
+        assert notes == []
+
+    def test_notes_are_printed_once_by_main(self, tmp_path, monkeypatch, capsys):
+        repo = tmp_path / "repo"
+        (repo / "hooks").mkdir(parents=True)
+        (repo / "hooks" / "registry.yaml").write_text("x", encoding="utf-8")
+        (repo / "skills").mkdir()
+        (repo / "skills" / "registry.yaml").write_text("x", encoding="utf-8")
+        home = tmp_path / "home"
+        (home / "hooks").mkdir(parents=True)
+        (home / "rules").mkdir()
+        (home / "rules" / "r.md").write_text("```\nnever closed\n", encoding="utf-8")
+        (home / "disabled_hooks.txt").write_text("post_commit_memory\n", encoding="utf-8")
+        monkeypatch.chdir(repo)
+        monkeypatch.setenv("CLAUDE_HOME", str(home))
+        ldg.main()
+        out = capsys.readouterr().out
+        assert out.count("instruction-text scan:") == 1
+        assert "never closes" in out

@@ -477,14 +477,18 @@ def _instruction_files(claude_home: Path, notes: list[str] | None = None) -> lis
     return files
 
 
-def _lines_outside_fences(text: str):
+def _lines_outside_fences(text: str, unclosed: list[int] | None = None):
     """Yield (number, line) for lines that are not inside a code fence.
 
     A fence opens on a run of 3+ backticks or tildes and closes on a run of the same character
-    at least as long and nothing else on the line (CommonMark). A line like "```x``` note"
-    carries its own closing run and so is inline code, not a fence.
+    at least as long and nothing else on the line (CommonMark). A backtick run followed by
+    another backtick on the same line ("```x``` note", "``` a`b") is inline code, not a fence;
+    a tilde fence may carry tildes in its info string, so a tilde run always opens one. A fence
+    that never closes hides the rest of the file, as CommonMark has it; its opening line number
+    is appended to `unclosed` so the caller can say so.
     """
     marker = ""
+    opened_at = 0
     for number, raw in enumerate(text.lstrip("﻿").splitlines(), 1):
         match = _FENCE_RE.match(raw)
         if marker:
@@ -494,12 +498,15 @@ def _lines_outside_fences(text: str):
             continue
         if match:
             run, rest = match.group(1), match.group(2)
-            if run[0] in rest and run[0] * 3 in rest:  # closes on the same line: inline code
+            if run[0] == "`" and "`" in rest:  # inline code, not a fence
                 yield number, raw
                 continue
             marker = run
+            opened_at = number
             continue
         yield number, raw
+    if marker and unclosed is not None:
+        unclosed.append(opened_at)
 
 
 def find_unwired_hook_mentions(
@@ -545,13 +552,19 @@ def find_unwired_hook_mentions(
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        for number, line in _lines_outside_fences(text):
+        unclosed: list[int] = []
+        for number, line in _lines_outside_fences(text, unclosed):
             hits = sorted(set(name_re.findall(line)))
             if not hits or _STATUS_RE.search(line) or _OPTIONAL_RE.search(line):
                 continue
             kind = "required" if _REQUIRED_RE.search(line) else "mention"
             entry = f"{rel}:{number} [{kind}] {', '.join(hits)}"
             (required if kind == "required" else mentions).append(entry)
+        if unclosed and notes is not None:
+            notes.append(
+                f"{rel}:{unclosed[0]} a code fence never closes; "
+                "the rest of the file was not checked"
+            )
     return required + mentions
 
 
