@@ -138,7 +138,7 @@ git clone https://github.com/sergeeey/Claude-cod-top-2026.git && cd Claude-cod-t
 >
 > | Missing | Shown to you | Calls |
 > |---|---|---|
-> | Python 3.11+ (also if it breaks mid-session) | a message at session start | Bash calls, MCP calls and subagent writes ask you to confirm; reads and searches pass |
+> | Python 3.11+ (also if it breaks mid-session) | a message at session start | Bash calls, MCP calls, subagent writes and reads of paths that look like secrets ask you to confirm; other reads and searches pass |
 > | Git Bash on Windows | an error naming `sh` at session start | nothing asks: the hooks cannot start (a limit of PowerShell) |
 >
 > Blocking a call when a protective hook crashes or times out needs Claude Code 2.1.295 or later;

@@ -50,8 +50,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   goes through `scripts/plugin_launch.sh`, which tries `python3`, `python`, `py` and the versioned
   names. Before, it called a bare `python3`, which Windows usually lacks, so no plugin hook ran
   there. Without a usable Python the machine no longer looks protected: a message at session
-  start says so, and the protective hooks ask you to confirm Bash calls, MCP calls and subagent
-  writes (they never answer `allow`; reads and searches pass). With Python, the protective hooks
+  start says so, and the protective hooks ask you to confirm Bash calls, MCP calls, subagent
+  writes and reads of paths that look like secrets (they never answer `allow`; other reads and
+  searches pass). With Python, the protective hooks
   block on a crash or a timeout (Claude Code 2.1.295 or later). On Windows this needs Git Bash:
   without it (PowerShell) no plugin hook runs and the session start shows an error naming `sh`;
   calls are not asked about. Each hook takes about 0.1 s longer in Git Bash.
