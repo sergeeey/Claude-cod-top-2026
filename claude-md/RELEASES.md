@@ -44,7 +44,7 @@ Coverage is not the goal; the right events are.
 |---|---|---|
 | `PreCompact` hook | `hooks/pre_compact.py` | Extracts TODO/PENDING from activeContext into goals.md BEFORE `/clear` loses them; progressive compression of activeContext.md |
 | `PostCompact` hook | `hooks/post_compact.py` | Post-compaction state recovery |
-| `WorktreeCreate`/`Remove` | `hooks/worktree_lifecycle.py` | Audit trail of every experiment worktree in `~/.claude/logs/worktrees.jsonl` |
+| `WorktreeCreate`/`Remove` | `hooks/worktree_lifecycle.py` | Not wired: a `WorktreeCreate` hook replaces git's own worktree creation and must return the path |
 | `worktree.baseRef: "head"` | `hooks/settings.json` | New worktrees branch from local HEAD (preserves unpushed commits) instead of `origin/<default>` |
 | `effort.level` payload | `hooks/knowledge_librarian.py` | On `--effort low`, skip knowledge injection — saves ~200 tokens per session |
 | `claude agents --json` | external tooling | Status-line scripts / tmux integration |

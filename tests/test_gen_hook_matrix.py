@@ -301,14 +301,14 @@ class TestCheckPreventHooksExplicitFailClosed:
     def test_explicit_fail_closed_false_is_not_flagged(self, tmp_path, monkeypatch):
         # WHY this test exists: regression lock against the naive "fail_mode:
         # closed => fail_closed=True" 1:1 design rejected during Gate 12a's own
-        # design (2026-08-28) -- agent_tool_scope_guard.py deliberately uses
-        # fail_closed=False (a narrow additive check, safer to fall back to
-        # pre-hook behavior on crash) and must never be flagged for it. The
-        # gate checks that a decision was made explicitly, not what it is.
+        # design (2026-08-28) -- a hook may deliberately use fail_closed=False
+        # (a narrow additive check, safer to fall back to pre-hook behavior on
+        # crash) and must never be flagged for it. The gate checks that a
+        # decision was made explicitly, not what it is.
         monkeypatch.setattr(gen_hook_matrix, "HOOKS_DIR", tmp_path)
         (tmp_path / "guard.py").write_text(
             'if __name__ == "__main__":\n'
-            "    # WHY fail_closed=False: narrow additive check, see agent_tool_scope_guard.py\n"
+            "    # WHY fail_closed=False: narrow additive check\n"
             "    hook_main(main, fail_closed=False)\n",
             encoding="utf-8",
         )

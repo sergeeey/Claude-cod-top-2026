@@ -6,14 +6,14 @@ How this configuration works end-to-end: from installation to daily workflow.
 
 ```
 Layer 1: CLAUDE.md        ~2.1k tok/msg  Always loaded (shipped template)
-Layer 2: Rules (21 files)  ~28.5k tok always Always-on unless `paths:`-scoped (coding-style, testing, falsification-ladder, research-methodology, meta-loop); first 8 of 21: coding, security, testing, integrity, memory, context-loading, permissions, mentor
+Layer 2: Rules (21 files)  ~28.5k tok always Always-on unless `paths:`-scoped (coding-style, testing, falsification-ladder, research-methodology, meta-loop, perelman-audit, rationalizations); first 8 of 21: coding, security, testing, integrity, memory, context-loading, permissions, mentor
 Layer 3: Skills (135)      ~150 tok each Metadata always loaded, body on trigger (routing, TDD, brainstorming, agent-teams, ...)
 Layer 4: Agents (13+3)     0 tok         Isolated context (navigator, builder, reviewer, ... + 3 teams)
-Layer 5: Hooks (103)       0 tok         Deterministic Python hooks (25 hook events)
+Layer 5: Hooks (103)       0 tok         Deterministic Python hooks (23 hook events)
 Layer 6: MCP Profiles (3)  ~3000 tok     Switchable server sets (core/science/deploy)
 ```
 
-**Design principle**: Layer 1 and every rule without `paths:` scoping load every message; skills, agents and the five `paths:`-scoped rules load on demand. (The earlier "40-50% saving" figure was never re-measured and is dropped.)
+**Design principle**: Layer 1 and every rule without `paths:` scoping load every message; skills, agents and the seven `paths:`-scoped rules of the 21 (and the nested `pearl_registry/INDEX.md`) load on demand. (The earlier "40-50% saving" figure was never re-measured and is dropped.)
 
 ---
 
@@ -32,7 +32,7 @@ Loaded **every message**. Contains:
 
 ## Layer 2: Rules (21 files; always-on unless `paths:`-scoped)
 
-| Rule | Relevant when (load-scoped: coding-style, testing; since 2026-09-25 also falsification-ladder, research-methodology, meta-loop) | What it does |
+| Rule | Relevant when (load-scoped: coding-style, testing; since 2026-09-25 also falsification-ladder, research-methodology, meta-loop; since 2026-12-02 also perelman-audit, rationalizations) | What it does |
 |------|-----------|-------------|
 | `coding-style.md` | Writing/editing code | Python 3.11+, type hints, ruff format, structlog, React/TS strict |
 | `security.md` | Data, API, deployment | PII never in logs, parameterized SQL only, secrets in env vars |
@@ -200,10 +200,8 @@ Sonnet-first (80% savings):
 
 ### Worktree hooks
 
-| Hook | Event | Action |
-|------|-------|--------|
-| `worktree_lifecycle.py` | WorktreeCreate | Track git worktree creation |
-| `worktree_lifecycle.py` | WorktreeRemove | Cleanup on worktree removal |
+None is wired. A `WorktreeCreate` hook replaces Claude Code's own `git worktree` creation and
+must return the new path, so `worktree_lifecycle.py`, which only logs, is kept dormant.
 
 ### Task lifecycle hooks
 
@@ -489,7 +487,7 @@ The anti-hallucination core. Every factual claim is marked:
 | Component | Tokens/message | When |
 |-----------|---------------|------|
 | CLAUDE.md | ~2 100 (shipped template) | Always |
-| Rules | ~28 500 always-on if all installed (`minimal`: ~2 000) | Always, except the 5 `paths:`-scoped rules |
+| Rules | ~28 500 always-on if all installed (`minimal`: ~2 000) | Always, except the 7 `paths:`-scoped rules |
 | Skill metadata | ~150 per installed skill | Always |
 | Full SKILL.md | ~2 500 average | On trigger |
 | Agents | 0 | Isolated subprocess |

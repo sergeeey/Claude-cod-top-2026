@@ -1,10 +1,3 @@
-<!-- BSV — Brief Skill View | поиск: BSV
-Скил   : security-audit
-TL;DR  : Аудит безопасности: PII, SQL injection, секреты
-Вызов  : 'аудит', 'проверь безопасность', `security:`
-НЕ для : Code review без security-фокуса
--->
-
 ---
 name: security-audit
 description: >
@@ -16,9 +9,14 @@ description: >
   ESPECIALLY when tempted to skip security review for "internal" code.
   Do NOT use for general security questions or code review without auth/PII/payments
   context — use the reviewer agent instead.
-paths: "**/*auth*,**/*payment*,**/*crypto*,**/*.env*,**/*secret*"
-effort: max
 ---
+
+<!-- BSV — Brief Skill View | поиск: BSV
+Скил   : security-audit
+TL;DR  : Аудит безопасности: PII, SQL injection, секреты
+Вызов  : 'аудит', 'проверь безопасность', `security:`
+НЕ для : Code review без security-фокуса
+-->
 
 # Security Audit Skill
 

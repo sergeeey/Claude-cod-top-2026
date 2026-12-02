@@ -66,7 +66,9 @@ def test_done_without_every_criterion_is_refused(tmp_path):
     args = ["decide", "--contract", str(c), "--state", str(s), "--verdict", "DONE"]
     assert gs.main(args + ["--dod", "1", "--evidence", "e2e log"]) == 1
     assert gs.load(s)["decisions"] == []
-    assert gs.main(args + ["--dod", "1", "--dod", "2", "--evidence", "e2e log"]) == 0
+    # one shared item plus a list of numbers is no longer enough (acceptance 2026-11-27)
+    assert gs.main(args + ["--dod", "1", "--dod", "2", "--evidence", "e2e log"]) == 1
+    assert gs.main(args + ["--evidence", "1: e2e log", "--evidence", "2: install log"]) == 0
 
 
 def test_decision_without_evidence_is_refused(tmp_path):

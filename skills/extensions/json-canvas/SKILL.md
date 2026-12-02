@@ -1,10 +1,3 @@
-<!-- BSV — Brief Skill View | поиск: BSV
-Скил   : json-canvas
-TL;DR  : Создание .canvas файлов для Obsidian (визуальные схемы)
-Вызов  : 'canvas', 'визуальная схема', 'json-canvas'
-НЕ для : Mermaid диаграммы
--->
-
 ---
 name: json-canvas
 description: >
@@ -13,9 +6,15 @@ description: >
   Create, parse, and manipulate .canvas files programmatically.
   Triggers: canvas, json canvas, obsidian canvas, visual board, mind map,
   infinite canvas, whiteboard, node graph, .canvas file.
-effort: minimal
 tokens: ~200
 ---
+
+<!-- BSV — Brief Skill View | поиск: BSV
+Скил   : json-canvas
+TL;DR  : Создание .canvas файлов для Obsidian (визуальные схемы)
+Вызов  : 'canvas', 'визуальная схема', 'json-canvas'
+НЕ для : Mermaid диаграммы
+-->
 
 # JSON Canvas — Open Specification
 

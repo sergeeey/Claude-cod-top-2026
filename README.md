@@ -128,8 +128,39 @@ git clone https://github.com/sergeeey/Claude-cod-top-2026.git && cd Claude-cod-t
 /plugin marketplace add sergeeey/Claude-cod-top-2026
 
 # Install the plugin
-/plugin install claude-cod-top-2026
+/plugin install cod-top-2026@claude-cod-top-2026
 ```
+
+> **The plugin's hooks need** Python 3.11 or later on the `PATH` Claude Code starts with, and on
+> Windows also Git Bash. Without either, **no plugin hook runs, the protective ones included**;
+> Claude Code's own permission rules and classifier still apply, because the hooks never answer
+> `allow`. What you see:
+>
+> | Missing | Shown to you | Calls |
+> |---|---|---|
+> | Python 3.11+ (also if it breaks mid-session) | a message at session start | Bash calls, MCP calls, subagent writes and reads of paths that look like secrets ask you to confirm; other reads and searches pass |
+> | Git Bash on Windows | an error naming `sh` at session start | nothing asks: the hooks cannot start (a limit of PowerShell) |
+>
+> Blocking a call when a protective hook crashes or times out needs Claude Code 2.1.295 or later;
+> older versions let the call through.
+
+> **Renamed:** the plugin was `claude-cod-top-2026`, a name Claude Code reserves; it is now
+> `cod-top-2026`. The repository and the marketplace keep their names. To move an existing
+> install, run these two commands in a terminal before you open a new session:
+>
+> ```bash
+> claude plugin marketplace update claude-cod-top-2026
+> claude plugin install cod-top-2026@claude-cod-top-2026
+> ```
+>
+> Your `enabledPlugins` and `pluginConfigs` entries move to the new name. Without the second
+> command Claude Code moves them by itself (it also rewrites a project's `.claude/settings.json`
+> that enables the plugin), but one or more sessions can start without the plugin, **its hooks
+> included**. If you had disabled the plugin, it stays disabled; to turn it back on, enable the
+> **old** name, so that its settings move with it:
+> `claude plugin enable claude-cod-top-2026@claude-cod-top-2026`.
+> Rehearsed on Claude Code 2.1.330; release notes date automatic renames to 2.1.193, older
+> versions are not tested.
 
 > **Windows note:** Claude Code doesn't pre-register third-party marketplaces on Windows.
 > Add to your `~/.claude/settings.json` manually if `/plugin marketplace add` fails:
@@ -237,10 +268,10 @@ If multi-language / cross-harness matters more than anti-hallucination focus —
 
 ---
 
-## 103 Hooks — 25 Events
+## 103 Hooks — 23 Events
 
 > Wired hooks run **deterministically** on their registered event — Python hooks, not
-> probabilistic instructions. 89 of the 103 are wired; 8 are dormant (defined, not yet
+> probabilistic instructions. 88 of the 103 are wired; 9 are dormant (defined, not yet
 > triggered) and 6 are internal library modules other hooks import. Only `PreToolUse`
 > hooks can actually block a call before it happens — every other event can only warn
 > after the fact. Full generated breakdown: [Hook Control Matrix](docs/hook-control-matrix.md).
@@ -457,7 +488,7 @@ CircuitBreaker auto-fallback: `context7` → WebSearch · `playwright` → WebFe
 Claude-cod-top-2026/
 ├── CLAUDE.md                      Core config (deployed from claude-md/CLAUDE.md, ~120 lines)
 │
-├── rules/                         22 modular rules (5 `paths:`-scoped, the rest always-on)
+├── rules/                         22 modular rules (7 `paths:`-scoped, plus the nested `pearl_registry/INDEX.md`; the rest always-on)
 │   ├── coding-style.md
 │   ├── security.md
 │   ├── testing.md
@@ -536,5 +567,5 @@ Verified incidents from the author's own workflow (single developer, one codebas
   &nbsp;&nbsp;
   <img src="https://img.shields.io/badge/0_tokens-hook_overhead-00ff9f?style=for-the-badge&labelColor=02020f" alt="Zero token overhead"/>
   &nbsp;&nbsp;
-  <img src="https://img.shields.io/badge/103_hooks-defined-ff2d78?style=for-the-badge&labelColor=02020f" alt="103 hooks defined" title="89 wired, 8 dormant, 6 internal library modules — see docs/hook-control-matrix.md"/>
+  <img src="https://img.shields.io/badge/103_hooks-defined-ff2d78?style=for-the-badge&labelColor=02020f" alt="103 hooks defined" title="88 wired, 9 dormant, 6 internal library modules — see docs/hook-control-matrix.md"/>
 </p>

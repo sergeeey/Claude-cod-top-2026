@@ -1,10 +1,3 @@
-<!-- BSV — Brief Skill View | поиск: BSV
-Скил   : ship
-TL;DR  : Релиз: версия, changelog, PR, тег — всё сразу
-Вызов  : `/ship`, 'выпусти релиз', 'release'
-НЕ для : Hotfix без релиза
--->
-
 ---
 name: ship
 description: >
@@ -12,9 +5,15 @@ description: >
   ALWAYS run tests first, then version bump, then PR.
   Triggers: /ship, ship:, готов к релизу, release, bump version, create PR.
   [STATUS: review] [CONFIDENCE: high] [REVIEWED: 2026-04-13]
-effort: medium
 tokens: ~600
 ---
+
+<!-- BSV — Brief Skill View | поиск: BSV
+Скил   : ship
+TL;DR  : Релиз: версия, changelog, PR, тег — всё сразу
+Вызов  : `/ship`, 'выпусти релиз', 'release'
+НЕ для : Hotfix без релиза
+-->
 
 # /ship — Release Workflow
 

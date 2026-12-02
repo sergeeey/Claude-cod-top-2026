@@ -97,3 +97,9 @@ docs/CODEX_AUDIT_SPEC.md
 # graphify output
 graphify-out/
 benchmarks/sci-code-audit/_sealed_ground_truth.md
+
+# written by `claude plugin eval` when no --output-dir is given
+tests/plugin_eval/results/
+
+# written by tests/eval/run_eval.sh
+tests/eval/results/
