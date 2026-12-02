@@ -34,8 +34,9 @@ intended users. permission_policy.py's DANGEROUS_PATTERNS is a separate, broader
 Bash-safety gate (dangerous commands for ANY caller); this check is narrower and
 specific to per-agent Write/Edit scope, reusing the same simple substring technique
 permission_policy.py's own CHAIN_OPERATORS already established for redirect detection
-(a bare ">" catches ">", ">>", "1>", "2>" for free; some false positives -- e.g. a
-literal ">" inside a quoted argument -- are accepted, same tradeoff made there. A
+(a bare ">" catches ">", ">>", "1>", "2>" for free; redirects that cannot write a file
+are removed first, see _HARMLESS_REDIRECT_RE; other false positives -- e.g. a literal
+">" inside a quoted argument -- are accepted. A
 false DENY here just makes a read-only agent report findings in text instead of
 writing a file, same cheap fallback boyko-agent already used correctly the first
 time this gap was exercised for real, 2026-08-04.)
@@ -113,6 +114,18 @@ _BASH_WRITE_PATTERNS: tuple[str, ...] = (
     "wget --output-document",
     "rsync ",
     "perl -i",
+)
+
+# WHY (2026-12-01, replay of the live log): 806 of 1,055 real denials of Bash calls held no ">" but
+# these two forms, which cannot write a file: a redirect to the literal /dev/null, and one numbered
+# descriptor copied onto another (2>&1). They are removed before the scan. Narrow on purpose:
+# the target must end right there, so /dev/nullx, /dev/null/.., /dev/null$X, /dev/tcp/..., >&name,
+# >|name and >(cmd) are all still seen as writes. Applied to the raw command because a quoted copy
+# of these forms is just as harmless; every other quoted ">" still counts, since quoted text may
+# be run by another shell.
+_END = r"(?=$|[ \t\n;|&()<>])"
+_HARMLESS_REDIRECT_RE = re.compile(
+    r"(?<![<>\\])(?:&|[0-9])?>>?[ \t]*/dev/null" + _END + r"|(?<![<>&\\])[0-9]?>&[0-9]" + _END
 )
 
 LOG_PATH = Path.home() / ".claude" / "logs" / "agent_tool_scope_guard.jsonl"
@@ -304,7 +317,7 @@ def _bash_looks_like_write(command: str) -> bool:
     variant (`shell_command_tokens`, not the narrower `shell_statement_tokens`)
     is safe to use here without permission_policy.py's `curl | bash`-shaped
     caveat."""
-    scan = " ".join(shell_command_tokens(command))
+    scan = " ".join(shell_command_tokens(_HARMLESS_REDIRECT_RE.sub(" ", command)))
     if any(pattern in scan for pattern in _BASH_WRITE_PATTERNS):
         return True
     return _dd_writes_file(command)

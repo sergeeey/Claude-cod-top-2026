@@ -29,6 +29,77 @@ def _no_installed_agents(monkeypatch, tmp_path_factory):
     home = tmp_path_factory.mktemp("home")
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    # the log path is fixed when the module is imported: without this, every denial below was
+    # appended to the live ~/.claude/logs of whoever ran the tests (found 2026-12-01)
+    monkeypatch.setattr(agent_tool_scope_guard, "LOG_PATH", home / "logs" / "scope.jsonl")
+
+
+# a redirect that cannot write a file: the literal /dev/null target, or one numbered descriptor
+# copied onto another. 76% of the real denials of Bash calls were only these.
+HARMLESS = [
+    "ls 2>/dev/null",
+    "ls 2> /dev/null",
+    "cmd >/dev/null",
+    "cmd >>/dev/null",
+    "cmd 1>/dev/null 2>&1",
+    "cmd &>/dev/null; echo ok",
+    "ruff check . 2>&1 | tail -5",
+    "echo problem >&2",
+    "find . -name a 2>/dev/null && ls",
+    "(ls 2>/dev/null)",
+    "cd repo && python -m pytest -q 2>&1",
+    "cmd >/dev/null|head",
+]
+
+# everything that merely looks like one of those must stay a write
+STILL_A_WRITE = [
+    "echo x > report.md",
+    "echo x >> report.md",
+    "ls 2>errors.log",
+    "echo x >/dev/nullx",
+    "echo x >/dev/null/../tmp/x",
+    "echo x >/dev/tcp/host/80",
+    "echo x >&out.txt",
+    "echo x >& out.txt",
+    "echo x >&$fd",
+    "echo x 2>&1>out",
+    "echo x >&2>out",
+    "echo x >&10x",
+    "exec 3>trace.log",
+    "cat >|out",
+    "echo x &>out",
+    'cat >"$target"',
+    "cat >$(mktemp)",
+    "cat > >(tee log)",
+    "echo x >/dev/null$SUFFIX",
+    "echo x >/dev/null'x'",
+    'echo x >/dev/null"x"',
+    "echo x >/dev/null{,x}",
+    "echo x >/dev/null*",
+    "echo x >/dev/null\\\nx",
+    "echo x >/dev/null\rx",
+    "echo x \\>/dev/null",
+    "bash -c 'cat > out' 2>/dev/null",
+    'sh -c "cat >out" 2>&1',
+    "echo '>' x",
+    "t'e'e out 2>/dev/null",
+    "cp a b 2>/dev/null",
+    "mv a b 2>&1",
+    "sed -i s/a/b/ f >/dev/null",
+    "dd of=out 2>/dev/null",
+    "curl -o out url 2>/dev/null",
+    "cat <<EOF >out 2>&1\nbody\nEOF",
+]
+
+
+class TestHarmlessRedirects:
+    @pytest.mark.parametrize("command", HARMLESS)
+    def test_a_redirect_that_cannot_write_a_file_is_not_a_write(self, command):
+        assert not _bash_looks_like_write(command)
+
+    @pytest.mark.parametrize("command", STILL_A_WRITE)
+    def test_anything_else_stays_a_write(self, command):
+        assert _bash_looks_like_write(command)
 
 
 class TestFindDeclaredTools:

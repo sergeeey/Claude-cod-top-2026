@@ -14,6 +14,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   stays disabled under the old name until you enable that old name. The repository and the
   marketplace keep their names.
 
+### Fixed
+- The agent scope guard no longer reads `2>/dev/null` or `2>&1` as a file write: for subagents
+  without `Write`/`Edit` those were most of the denied Bash calls. Only a redirect to the literal
+  `/dev/null` and a copy between numbered descriptors are exempt; every other `>` still counts,
+  quoted ones included.
+
 ### Security
 - Hooks no longer answer `allow` when they have nothing against a call. `input_guard.py` and
   `agent_tool_scope_guard.py` stay silent unless they deny, and `scripts/redact.py` rewrites the
