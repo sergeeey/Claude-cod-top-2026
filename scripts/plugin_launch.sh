@@ -4,9 +4,10 @@
 #   sh plugin_launch.sh <script path under the plugin root> [arguments...]
 #
 # WHY (2026-12-01): the plugin called a bare `python3`, which Windows usually lacks, so its hooks
-# never ran there; with onFailure "block" that refused every call. Where no usable Python exists
-# this script exits 0, so nothing is blocked, and says that the hook did not run. Where one
-# exists, a hook that crashes or overruns its timeout still blocks (onFailure).
+# never ran there; with onFailure "block" that refused every call. Where one exists, a hook that
+# crashes or overruns its timeout still blocks (onFailure). Where none exists the machine must not
+# look protected: the session is told, and a protective hook asks the user about the calls that can
+# change things or send data. It never answers "allow"; other calls pass unchanged.
 here=${0%/*} # no `dirname`: a process costs 0.1 s in Git Bash, on every tool call
 name=$1
 shift
@@ -28,9 +29,21 @@ for candidate in python3 python py python3.14 python3.13 python3.12 python3.11; 
 done
 
 echo "[plugin hooks] no usable Python 3.11 or later: $name did not run" >&2
+ask() {
+    printf '%s\n' '{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "No usable Python 3.11 or later: the protective hooks of this plugin did not check this call. Confirm it only if you trust it. To restore them, install Python 3.11 or later; to stop these questions, disable the plugin."}}'
+}
 case $name in
     */session_start.py)
-        printf '%s\n' '{"systemMessage": "No usable Python 3.11 or later was found, so the hooks of this plugin, the protective ones included, do not run."}'
+        printf '%s\n' '{"systemMessage": "No usable Python 3.11 or later was found, so the hooks of this plugin, the protective ones included, do not run. Bash calls, MCP calls and writes by subagents will ask you to confirm; your Claude Code permission rules still apply. Install Python 3.11 or later, or disable the plugin."}'
+        ;;
+    */input_guard.py | */redact.py) ask ;; # every MCP call: unchecked data could leave
+    */permission_policy.py)
+        # reading and searching pass; a Bash call, or one that cannot be read, is asked about
+        grep -Eq '"tool_name"[[:space:]]*:[[:space:]]*"(Read|Grep|Glob)"' || ask
+        ;;
+    */agent_tool_scope_guard.py)
+        # it limits subagents only; the main session was never gated by it
+        if grep -q '"agent_type"'; then ask; fi
         ;;
 esac
 exit 0

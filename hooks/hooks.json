@@ -11,7 +11,7 @@
           },
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/session_start.py; exit $LASTEXITCODE",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/session_start.py  # sh was not found: on Windows install Git for Windows. Without it no hook of this plugin runs, the protective ones included",
             "timeout": 10
           },
           {

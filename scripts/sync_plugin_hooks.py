@@ -31,7 +31,9 @@ A plugin has no install step that could pick the interpreter, so plugin_launch.s
 time (found 2026-12-01: a bare `python3` does not exist on most Windows machines). The command
 runs in sh, or in Git Bash on Windows. Without Git Bash Claude Code uses PowerShell, where `sh`
 is missing and `exit $LASTEXITCODE` ends with 0, so nothing is blocked; in sh the same words
-end with the launcher's own exit code.
+end with the launcher's own exit code. One command is left to fail there on purpose: the one
+of session_start.py, so that Claude Code shows an error naming `sh` when a session starts
+(a SessionStart hook cannot block anything).
 
 Usage:
     python scripts/sync_plugin_hooks.py            # regenerate hooks/hooks.json
@@ -55,6 +57,15 @@ _LAUNCHER = 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh"'
 _HOOK_COMMAND = re.compile(r"^__PYTHON_CMD__ __CLAUDE_HOME__/(?P<script>\S+)(?P<rest>( \S+)*)$")
 
 
+# PowerShell reports that `sh` is not recognized (in the user's language) and the command ends
+# with 1; the comment is for whoever reads this manifest
+_NOTICE_SCRIPT = "hooks/session_start.py"
+_NOTICE = (
+    "  # sh was not found: on Windows install Git for Windows. Without it no hook of this"
+    " plugin runs, the protective ones included"
+)
+
+
 def _command(text: str) -> str:
     """The plugin's form of one command of settings.json."""
     match = _HOOK_COMMAND.match(text)
@@ -70,7 +81,8 @@ def _command(text: str) -> str:
             words.append('"' + word.replace("__CLAUDE_HOME__", "${CLAUDE_PLUGIN_ROOT}") + '"')
         else:
             words.append(word)
-    return " ".join(words) + "; exit $LASTEXITCODE"
+    ending = _NOTICE if match["script"] == _NOTICE_SCRIPT else "; exit $LASTEXITCODE"
+    return " ".join(words) + ending
 
 
 def _substitute(obj: Any) -> Any:

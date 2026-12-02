@@ -132,9 +132,17 @@ git clone https://github.com/sergeeey/Claude-cod-top-2026.git && cd Claude-cod-t
 ```
 
 > **The plugin's hooks need** Python 3.11 or later on the `PATH` Claude Code starts with, and on
-> Windows also Git Bash. Without either, **no plugin hook runs, the protective ones included**,
-> and nothing is blocked. Blocking a call when a protective hook crashes or times out needs
-> Claude Code 2.1.295 or later; older versions let the call through.
+> Windows also Git Bash. Without either, **no plugin hook runs, the protective ones included**;
+> Claude Code's own permission rules and classifier still apply, because the hooks never answer
+> `allow`. What you see:
+>
+> | Missing | Shown to you | Calls |
+> |---|---|---|
+> | Python 3.11+ (also if it breaks mid-session) | a message at session start | Bash calls, MCP calls and subagent writes ask you to confirm; reads and searches pass |
+> | Git Bash on Windows | an error naming `sh` at session start | nothing asks: the hooks cannot start (a limit of PowerShell) |
+>
+> Blocking a call when a protective hook crashes or times out needs Claude Code 2.1.295 or later;
+> older versions let the call through.
 
 > **Renamed:** the plugin was `claude-cod-top-2026`, a name Claude Code reserves; it is now
 > `cod-top-2026`. The repository and the marketplace keep their names. To move an existing

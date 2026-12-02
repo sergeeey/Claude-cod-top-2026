@@ -61,11 +61,11 @@ def _launch(
     """Run the launcher with only `pythons` (stub folders) and the shell's own tools on PATH."""
     path = ":".join([*(_posix(p) for p in pythons), "/usr/bin", "/bin"])
     if sys.platform != "win32":
-        # keep the interpreters of the test machine out of reach, but keep dirname
+        # keep the interpreters of the test machine out of reach, but keep grep
         tools = plugin.parent / "tools"
         tools.mkdir(exist_ok=True)
-        if not (tools / "dirname").exists():
-            os.symlink(shutil.which("dirname"), tools / "dirname")
+        if not (tools / "grep").exists():
+            os.symlink(shutil.which("grep"), tools / "grep")
         path = ":".join([*(_posix(p) for p in pythons), _posix(tools)])
     command = [
         SH,
@@ -165,6 +165,53 @@ def test_the_session_is_told_when_no_hook_can_run(tmp_path):
     assert "do not run" in json.loads(done.stdout)["systemMessage"]
 
 
+def _call(tool: str, **extra) -> str:
+    return json.dumps({"tool_name": tool, "tool_input": {"command": "x"}, **extra})
+
+
+# what a protective hook says about a call when no Python can check it: "ask", or nothing
+DEGRADED = [
+    ("hooks/permission_policy.py", _call("Bash"), True),
+    ("hooks/permission_policy.py", _call("Read"), False),
+    ("hooks/permission_policy.py", _call("Grep"), False),
+    ("hooks/permission_policy.py", _call("Glob"), False),
+    ("hooks/permission_policy.py", "", True),  # a call it cannot read
+    (
+        "hooks/permission_policy.py",
+        json.dumps({"tool_name": "Bash", "tool_input": {"command": '"tool_name": "Read"'}}),
+        True,
+    ),
+    ("hooks/input_guard.py", _call("mcp__x__y"), True),
+    ("scripts/redact.py", _call("mcp__x__y"), True),
+    ("hooks/agent_tool_scope_guard.py", _call("Bash", agent_type="reviewer"), True),
+    ("hooks/agent_tool_scope_guard.py", _call("Write", agent_type="reviewer"), True),
+    ("hooks/agent_tool_scope_guard.py", _call("Write"), False),
+    (
+        "hooks/agent_tool_scope_guard.py",
+        json.dumps({"tool_name": "Bash", "tool_input": {"command": 'grep "agent_type"'}}),
+        False,
+    ),
+    ("hooks/syntax_guard.py", _call("Write"), False),
+]
+
+
+@pytest.mark.parametrize(("script", "payload", "asks"), DEGRADED)
+def test_without_python_a_protective_hook_asks_and_never_allows(tmp_path, script, payload, asks):
+    (tmp_path / "bin").mkdir()
+
+    done = _launch(_plugin(tmp_path), [tmp_path / "bin"], payload, script)
+
+    assert done.returncode == 0, done.stderr
+    assert "did not run" in done.stderr
+    assert '"allow"' not in done.stdout
+    if not asks:
+        assert done.stdout == ""
+        return
+    output = json.loads(done.stdout)["hookSpecificOutput"]
+    assert (output["hookEventName"], output["permissionDecision"]) == ("PreToolUse", "ask")
+    assert "did not check this call" in output["permissionDecisionReason"]
+
+
 def test_an_old_interpreter_can_read_the_python_half():
     source = (ROOT / "scripts" / "plugin_launch.py").read_text(encoding="utf-8")
 
@@ -183,7 +230,8 @@ def test_no_plugin_command_names_an_interpreter():
     assert python_hooks
     for command in python_hooks:
         assert command.startswith('sh "${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh" '), command
-        assert command.endswith("; exit $LASTEXITCODE"), command
+        if "hooks/session_start.py" not in command:
+            assert command.endswith("; exit $LASTEXITCODE"), command
         assert "python3" not in command, command
 
 
@@ -217,3 +265,28 @@ def test_powershell_without_a_posix_shell_blocks_nothing(tmp_path, shell):
     )
 
     assert done.returncode == 0, done.stderr[-800:]
+
+
+@pytest.mark.skipif(not SHELLS, reason="needs Windows PowerShell")
+@pytest.mark.parametrize("shell", SHELLS)
+def test_powershell_without_a_posix_shell_says_that_nothing_is_protected(tmp_path, shell):
+    # a SessionStart hook cannot block, so its failure is shown to the user and costs nothing
+    command = next(h["command"] for h in _commands() if "session_start.py" in h["command"])
+    command = command.replace("${CLAUDE_PLUGIN_ROOT}", ROOT.as_posix())
+    path = os.pathsep.join(
+        p for p in os.environ["PATH"].split(os.pathsep) if not (Path(p) / "sh.exe").exists()
+    )
+
+    done = subprocess.run(
+        [shell, "-NoProfile", "-Command", command],
+        env={**os.environ, "PATH": path},
+        input="{}",
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=120,
+    )
+
+    assert done.returncode != 0
+    assert "sh" in done.stderr, done.stderr[-800:]  # the error names the missing command
