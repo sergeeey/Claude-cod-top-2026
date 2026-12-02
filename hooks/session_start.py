@@ -6,6 +6,7 @@ as context. We output the project activeContext.md + decisions.md,
 so Claude does not start from scratch.
 """
 
+import json
 import os
 import re
 import subprocess
@@ -209,6 +210,111 @@ def auto_update_config_repo():
         pass
 
 
+def _find_mission_contract(start: Path) -> Path | None:
+    """Nearest `.claude/mission/CONTRACT.md` from `start` upwards, not above the home directory."""
+    home = Path.home()
+    for d in [start, *start.parents]:
+        contract = d / ".claude" / "mission" / "CONTRACT.md"
+        if contract.is_file():
+            return contract
+        if d == home:
+            break
+    return None
+
+
+def _last_verdict(state: Path) -> str:
+    try:
+        decisions = json.loads(state.read_text(encoding="utf-8")).get("decisions") or []
+        return str(decisions[-1].get("verdict", "")) if decisions else ""
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def _goal_excerpt(contract: Path, limit: int = 300) -> str:
+    """First characters of the contract's goal section, on one line."""
+    try:
+        text = contract.read_text(encoding="utf-8-sig")
+    except (OSError, ValueError):
+        return ""
+    body: list[str] = []
+    inside = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            if inside:
+                break
+            inside = line.lower().startswith(("## цель", "## goal"))
+        elif inside and line.strip():
+            body.append(line.strip())
+    goal = " ".join(body)
+    return goal if len(goal) <= limit else goal[:limit] + " ..."
+
+
+def print_mission_status() -> None:
+    """Report an unfinished mission: goal drift, last decision and next step.
+
+    WHY (RC 1.0, DoD-2): after a compaction or in a new session the goal of an unfinished
+    mission came back only if the model remembered to look for it. Reads only; without a
+    contract it prints nothing, so projects without missions pay no context cost.
+    """
+    try:
+        contract = _find_mission_contract(Path.cwd())
+        if contract is None:
+            return
+        if hasattr(sys.stdout, "reconfigure"):
+            # WHY (F6): the goal text may hold characters outside the console code page
+            sys.stdout.reconfigure(errors="replace")
+        script = Path(__file__).resolve().parent.parent / "scripts" / "goal_state.py"
+        if not script.is_file():
+            print(f"[mission] contract found at {contract}, but goal_state.py is not installed")
+            return
+        state = contract.with_name("state.json")
+        report = "contract without state: run goal_state.py init before recording a decision"
+        valid = False
+        if state.is_file():
+            # WHY a subprocess with its own timeout: it isolates a broken mission from the
+            # hook, keeps the hook stdlib-only without dynamic imports, and cannot eat the
+            # hook's 10 s budget.
+            try:
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        str(script),
+                        "check",
+                        "--contract",
+                        str(contract),
+                        "--state",
+                        str(state),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=5,
+                    env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+                )
+                report = (result.stdout or result.stderr).strip()
+                valid = result.returncode == 0
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                report = f"check unavailable ({type(exc).__name__}); run goal_state.py check"
+            if len(report) > 600:
+                report = report[:600] + " ...(truncated; run goal_state.py check)"
+        # WHY the goal text and a DONE label (acceptance 2026-11-27): the restored block did
+        # not say what the goal was, and a finished mission was announced as active.
+        # WHY only a log that passes the check (acceptance 2026-11-28): a DONE that failed it
+        # was still announced as done.
+        done = valid and _last_verdict(state) == "DONE"
+        title = "MISSION (last decision DONE)" if done else "ACTIVE MISSION"
+        print(f"=== {title} ({contract}) ===")
+        goal = _goal_excerpt(contract)
+        if goal:
+            print(f"Goal: {goal}")
+        print(report)
+        print("The goal, DoD and constraints must not change; turn_completed != goal_completed.")
+        print("=== END MISSION ===")
+    except Exception as exc:  # noqa: BLE001 -- a broken mission must never block session start
+        print(f"[mission] status unavailable: {type(exc).__name__}")
+
+
 def print_scope_fence():
     """Print Scope Fence status at session start."""
     fence_source = find_scope_fence()
@@ -221,7 +327,7 @@ def print_scope_fence():
         return
 
     # WHY: parse_scope_fence from utils encapsulates parsing — no logic duplication here.
-    fence = parse_scope_fence(fence_source.read_text(encoding="utf-8"))
+    fence = parse_scope_fence(fence_source.read_text(encoding="utf-8", errors="replace"))
     fence_goal = fence.get("goal", "")
     fence_not_now = fence.get("not_now", "")
 
@@ -649,6 +755,11 @@ def main():
     if os.environ.get("CLAUDE_INVOKED_BY"):
         sys.exit(0)
 
+    # Unfinished mission FIRST: restore goal, last decision and next step (after compaction too).
+    # WHY first (acceptance 2026-11-27): a long hook output reaches the session only as a short
+    # preview of its beginning, and a crash while reading project memory must not hide the goal.
+    print_mission_status()
+
     # First-run welcome (fires once after install)
     check_first_run()
 
@@ -674,7 +785,8 @@ def main():
             # rest is history. Injecting all of it cost ~11 KB of context on every
             # session start (measured 2026-10-24). Keep the head, mark the cut, and
             # point at the full file so nothing is silently lost.
-            text = active.read_text(encoding="utf-8")
+            # errors="replace": a file saved in another encoding must not abort the hook.
+            text = active.read_text(encoding="utf-8", errors="replace")
             if len(text) > ACTIVE_CONTEXT_MAX_CHARS:
                 cut = text[:ACTIVE_CONTEXT_MAX_CHARS].rsplit("\n", 1)[0]
                 text = (
@@ -690,7 +802,7 @@ def main():
 
         decisions = mem_dir / "decisions.md"
         if decisions.exists():
-            content = decisions.read_text(encoding="utf-8")
+            content = decisions.read_text(encoding="utf-8", errors="replace")
             if len(content) > 2000:
                 content = "...(truncated)...\n" + content[-2000:]
             print(f"=== PROJECT DECISIONS ({decisions}) ===")
@@ -717,4 +829,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as exc:  # noqa: BLE001
+        # WHY: a non-zero exit would drop what is already printed, including the mission block.
+        print(f"[SessionStart] context incomplete: {type(exc).__name__}")
+        sys.exit(0)

@@ -134,6 +134,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   lists every skill that carries one of the fields and `tests/test_skill_acting_fields.py` fails
   when the list changes without review.
 
+### Added
+- `scripts/goal_state.py`: a long mission keeps its goal, definition of done and constraints in a
+  contract (`.claude/mission/CONTRACT.md`) that the script protects by hash, and its decisions
+  (DONE, CONTINUE, REPLAN, BLOCKED, STOPPED) in an append-only log. A decision needs evidence;
+  DONE needs evidence for every criterion. `session_start.py` restores the unfinished mission after
+  a restart or a compaction: goal drift, last decision and next action, and prints nothing for a
+  project without a mission. Extracted from the closed release candidate (commits 7530ace to 647d525).
+- `--mission <label>` on `decide`: in a program of several missions `check` and the session start
+  keep listing every mission whose latest decision is BLOCKED, whatever was decided about the others
+  since. Decisions without a label behave as before.
+
 ## [3.10.0] - 2026-07-16
 
 Repositioning release: the project is now framed as an **Evidence-aware Goal Operating
