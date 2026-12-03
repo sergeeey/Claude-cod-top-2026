@@ -224,11 +224,11 @@ a 2-minute read — full detail there, including the `/evolve-solution` command 
 > **Claude Code без этого конфига** — как Ferrari на ручнике: мощный, но большая часть потенциала не используется.
 > **With this config** — коммиты проходят автоматические проверки, агенты помнят контекст между сессиями, повторяющиеся ошибки фиксируются и эскалируются в правило.
 
-Most configs are a single `CLAUDE.md` bloated to 3000+ tokens. This is different:
+How this differs from a setup that is one `CLAUDE.md` file:
 
 | | Typical config | **This config** |
 |---|---|---|
-| **Tokens/msg** | 3 000 – 5 000 | **~2 100** for `CLAUDE.md` alone; plus always-on rules (`minimal`: 2 rules ≈ 2 000; `standard`/`full`: 14 unscoped rules ≈ 25 000) and ~150 per installed skill's metadata (all estimated as bytes/4) |
+| **Tokens/msg** | the size of that file | **~2 250** for `CLAUDE.md` alone; plus always-on rules (`minimal`: 2 rules ≈ 2 000; `standard`/`full`: 14 unscoped rules ≈ 25 000) and ~150 per installed skill's metadata (all estimated as bytes/4) |
 | **Hallucinations** | "trust me" | Evidence Policy + Confidence Scoring |
 | **MCP failures** | session hangs | CircuitBreaker — auto-recovery in 60s |
 | **Prompt injection** | no protection | InputGuard — 8 categories, scanning MCP tool inputs (built-in tools are trusted); 3 categories block on a single match, the other 5 block only once matches accumulate (details in the table below) |

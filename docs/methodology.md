@@ -5,11 +5,11 @@ How this configuration works end-to-end: from installation to daily workflow.
 ## Architecture: 6 Loading Layers
 
 ```
-Layer 1: CLAUDE.md        ~2.1k tok/msg  Always loaded (shipped template)
-Layer 2: Rules (21 files)  ~28.5k tok always Always-on unless `paths:`-scoped (coding-style, testing, falsification-ladder, research-methodology, meta-loop, perelman-audit, rationalizations); first 8 of 21: coding, security, testing, integrity, memory, context-loading, permissions, mentor
-Layer 3: Skills (135)      ~150 tok each Metadata always loaded, body on trigger (routing, TDD, brainstorming, agent-teams, ...)
+Layer 1: CLAUDE.md        ~2.25k tok/msg Always loaded (shipped template)
+Layer 2: Rules (21 files)  ~25k tok always Always-on unless `paths:`-scoped (coding-style, testing, falsification-ladder, research-methodology, meta-loop, perelman-audit, rationalizations); first 8 of 21: coding, security, testing, integrity, memory, context-loading, permissions, mentor
+Layer 3: Skills (158)      ~150 tok each Metadata always loaded, body on trigger (routing, TDD, brainstorming, agent-teams, ...)
 Layer 4: Agents (13+3)     0 tok         Isolated context (navigator, builder, reviewer, ... + 3 teams)
-Layer 5: Hooks (103)       0 tok         Deterministic Python hooks (23 hook events)
+Layer 5: Hooks (103)       0 tok to run  Deterministic Python hooks; text a hook adds to context costs tokens
 Layer 6: MCP Profiles (3)  ~3000 tok     Switchable server sets (core/science/deploy)
 ```
 
@@ -17,7 +17,7 @@ Layer 6: MCP Profiles (3)  ~3000 tok     Switchable server sets (core/science/de
 
 ---
 
-## Layer 1: Core (CLAUDE.md — the shipped template is 125 lines, ~2.1k tokens)
+## Layer 1: Core (CLAUDE.md — the shipped template is 125 lines, ~2.25k tokens)
 
 Loaded **every message**. Contains:
 
@@ -27,7 +27,7 @@ Loaded **every message**. Contains:
 - **Stuck Detection**: 4-tier recovery (quick retry → context refresh → strategy switch → human escalation, max depth 3 per tier)
 - **Evidence Policy**: Every factual claim tagged with confidence markers
 - **Self-Review**: 4-point checklist for plans and 1-2 file changes (30 sec vs 25 min full review)
-- **Agent table**: 15 active agents + 3 teams with model/memory/isolation assignments
+- **Agent table**: agents and 3 teams with model/memory/isolation assignments
 - **Pointers**: To the modular rules (only the `paths:`-scoped ones load on demand)
 
 ## Layer 2: Rules (21 files; always-on unless `paths:`-scoped)
@@ -73,11 +73,11 @@ Load **on trigger word** in user message. Only skill metadata (name + descriptio
 | `last30days` | Research | — (external repo) | default |
 | `research-pipeline` | Research | — [EXPERIMENTAL] | default |
 
-## Layer 4: Agents (15 active + 3 teams, isolated context)
+## Layer 4: Agents (13 + 3 teams, isolated context)
 
 Run in **subprocess** — zero tokens in main conversation.
 
-### Strategic (Opus — 20% of tasks)
+### Strategic (Opus)
 
 | Agent | Memory | When | What |
 |-------|--------|------|------|
@@ -86,7 +86,7 @@ Run in **subprocess** — zero tokens in main conversation.
 | `sec-auditor` | project | Working with data, logs, databases | PII masking, injection blocking, regulatory compliance |
 | `teacher` | — | User asks to explain concepts | Analogies, multiple perspectives |
 
-### Workhorse (Sonnet — 80% of tasks, 5-10x cheaper)
+### Workhorse (Sonnet)
 
 | Agent | Memory | Isolation | When | What |
 |-------|--------|-----------|------|------|
@@ -100,7 +100,7 @@ Run in **subprocess** — zero tokens in main conversation.
 
 | Team | Members | Strategy | Use case |
 |------|---------|----------|----------|
-| `review-squad` | reviewer + sec-auditor | parallel | Code review + security audit simultaneously (2x speed) |
+| `review-squad` | reviewer + sec-auditor | parallel | Code review + security audit simultaneously |
 | `build-squad` | builder + tester | parallel worktree | Implementation + tests in isolated worktrees |
 | `research-squad` | explorer + verifier | sequential | Find facts, then verify for hallucinations |
 
@@ -114,14 +114,14 @@ Parallel (read-only):
   review-squad (reviewer + sec-auditor run simultaneously)
   build-squad (builder + tester in separate worktrees)
 
-Sonnet-first (80% savings):
+Sonnet-first:
   builder/tester/explorer/reviewer run Sonnet
   Escalate to Opus only when needed (navigator/architect/sec-auditor/teacher)
 ```
 
-## Layer 5: Hooks (60 Python scripts, 25 events, 0 tokens)
+## Layer 5: Hooks (the full list is in `docs/hook-control-matrix.md`)
 
-**Deterministic** — execute 100% of the time (unlike CLAUDE.md instructions which Claude may skip).
+**Deterministic** — a wired hook runs on every matching event (unlike CLAUDE.md instructions which Claude may skip).
 
 ### Before tool call (PreToolUse)
 
@@ -260,9 +260,9 @@ Switchable server sets to avoid loading unnecessary tools:
 
 | Profile | Servers | Use case |
 |---------|---------|----------|
-| `core` | context7, basic-memory, sequential-thinking, playwright, ollama | Default daily work |
-| `science` | core + ncbi-datasets, uniprot, pubmed-mcp | Bioinformatics research |
-| `deploy` | core + vercel, netlify, supabase, sentry | Deployment and monitoring |
+| `core` | context7, basic-memory, sequential-thinking, playwright, ollama, obsidian-vault | Default daily work |
+| `science` | context7, basic-memory, sequential-thinking, playwright, ollama, ncbi-datasets, uniprot, pubmed-mcp | Bioinformatics research |
+| `deploy` | context7, basic-memory, sequential-thinking, playwright, ollama | No deployment servers yet: add your own to `deploy.json` |
 
 Switch:
 ```bash
@@ -451,7 +451,7 @@ The anti-hallucination core. Every factual claim is marked:
 
 ### Agent memory (new in v3.0.0)
 
-4 agents carry persistent context between sessions:
+7 agents carry persistent context between sessions:
 
 | Agent | Memory type | What persists |
 |-------|-------------|---------------|
@@ -459,6 +459,9 @@ The anti-hallucination core. Every factual claim is marked:
 | reviewer | project | Codebase patterns, past review findings |
 | sec-auditor | project | Security findings, compliance state |
 | explorer | local | Codebase structure, search history |
+| builder | project | Notes from earlier implementation work |
+| security-guard | project | Notes from earlier security audits |
+| tester | project | Notes from earlier test work |
 
 ### Pattern tags
 
@@ -486,7 +489,7 @@ The anti-hallucination core. Every factual claim is marked:
 
 | Component | Tokens/message | When |
 |-----------|---------------|------|
-| CLAUDE.md | ~2 100 (shipped template) | Always |
+| CLAUDE.md | ~2 250 (shipped template) | Always |
 | Rules | ~25 000 always-on if all installed (`minimal`: ~2 000) | Always, except the `paths:`-scoped rules |
 | Skill metadata | ~150 per installed skill | Always |
 | Full SKILL.md | ~2 500 average | On trigger |
@@ -503,12 +506,12 @@ single `CLAUDE.md`; use `minimal` when context matters.
 
 | # | Anti-Pattern | Protection |
 |---|-------------|------------|
-| 1 | Context overflow (rules buried) | 66-line core + 8 modular rules + pre_compact.py (progressive compression) |
+| 1 | Context overflow (rules buried) | Short core file + modular rules, some `paths:`-scoped + pre_compact.py (progressive compression) |
 | 2 | Hallucination loops | Evidence Policy + 4-tier Stuck Detection + integrity.md |
-| 3 | PII leakage | redact.py (12 patterns) + security.md |
-| 4 | Dangerous commands | pre_commit_guard.py + permission_policy.py (31 deny + 39 dangerous patterns) |
+| 3 | PII leakage | redact.py + security.md |
+| 4 | Dangerous commands | pre_commit_guard.py + permission_policy.py |
 | 5 | MCP server failures | circuit_breaker (CLOSED/OPEN/HALF_OPEN) + auto-fallback |
-| 6 | Prompt injection via MCP | input_guard.py (7 detection categories) |
+| 6 | Prompt injection via MCP | input_guard.py |
 | 7 | Scope drift | Scope Fence + drift_guard.py + NOT NOW keywords |
 | 8 | Editing without reading | read_before_edit.py |
 | 9 | Coding without plan (3+ files) | plan_mode_guard.py |
@@ -517,7 +520,7 @@ single `CLAUDE.md`; use `minimal` when context matters.
 | 12 | Chain operator bypass | permission_policy.py checks &&/\|\|/;/\| BEFORE prefix matching |
 | 13 | SSRF via webhooks | validate_webhook_url() — blocks localhost, private IPs, file:// scheme |
 | 14 | Path traversal | is_safe_path() — home-directory boundary check |
-| 15 | Stateless agents | Persistent memory for 4 agents + worktree isolation for 2 |
+| 15 | Stateless agents | Persistent memory for 7 agents + worktree isolation for 2 |
 
 ---
 
@@ -545,12 +548,12 @@ cd /path/to/new-project
 ## Design Principles
 
 1. **Evidence-First** — every claim tagged; hallucinations cannot hide
-2. **Deterministic Automation** — 101 hooks across 25 events run deterministically when their event fires (Python, not probabilistic like instructions); only PreToolUse hooks can block
-3. **Progressive Disclosure** — load only what is needed (CLAUDE.md alone is ~2.1k tok; rules without `paths:` scoping are always-on, so the real baseline depends on the install profile)
+2. **Deterministic Automation** — wired hooks run when their event fires (Python, not probabilistic like instructions); which are wired and which can block is listed in `docs/hook-control-matrix.md`
+3. **Progressive Disclosure** — load only what is needed (CLAUDE.md alone is ~2.25k tok; rules without `paths:` scoping are always-on, so the real baseline depends on the install profile)
 4. **80/20 Focus** — prioritize the 20% of tasks that deliver 80% of results
 5. **Test-Driven** — RED -> GREEN -> REFACTOR; never delete tests to pass broken code
 6. **Security-by-Default** — PII auto-masked, injection auto-blocked, SSRF prevented, secrets env-only
 7. **Token Scarcity** — aggressive on budget; async hooks, fallbacks when MCP fails
-8. **Modularity** — 66-line core extensible without bloat
+8. **Modularity** — a core file extended by separate rules and skills
 9. **Autonomy with Guardrails** — Claude acts decisively within hard guards
 10. **Honest Limitations** — [UNKNOWN] better than false [INFERRED]
