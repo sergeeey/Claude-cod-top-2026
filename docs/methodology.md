@@ -6,11 +6,11 @@ How this configuration works end-to-end: from installation to daily workflow.
 
 ```
 Layer 1: CLAUDE.md        ~2.25k tok/msg Always loaded (shipped template)
-Layer 2: Rules (21 files)  ~25k tok always Always-on unless `paths:`-scoped (coding-style, testing, falsification-ladder, research-methodology, meta-loop, perelman-audit, rationalizations); first 8 of 21: coding, security, testing, integrity, memory, context-loading, permissions, mentor
-Layer 3: Skills (158)      ~150 tok each Metadata always loaded, body on trigger (routing, TDD, brainstorming, agent-teams, ...)
+Layer 2: Rules (22 files)  ~25k tok always Always-on unless `paths:`-scoped (coding-style, testing, falsification-ladder, research-methodology, meta-loop, perelman-audit, rationalizations, pearl_registry index); among the rest: security, integrity, memory, context-loading, permissions, mentor
+Layer 3: Skills (158)      varies        Metadata always loaded, body on trigger (routing, TDD, brainstorming, agent-teams, ...)
 Layer 4: Agents (13+3)     0 tok         Isolated context (navigator, builder, reviewer, ... + 3 teams)
 Layer 5: Hooks (103)       0 tok to run  Deterministic Python hooks; text a hook adds to context costs tokens
-Layer 6: MCP Profiles (3)  ~3000 tok     Switchable server sets (core/science/deploy)
+Layer 6: MCP Profiles (3)  not measured  Switchable server sets (core/science/deploy)
 ```
 
 **Design principle**: Layer 1 and every rule without `paths:` scoping load every message; skills, agents and the seven `paths:`-scoped rules of the 21 (and the nested `pearl_registry/INDEX.md`) load on demand. (The earlier "40-50% saving" figure was never re-measured and is dropped.)
@@ -30,7 +30,7 @@ Loaded **every message**. Contains:
 - **Agent table**: agents and 3 teams with model/memory/isolation assignments
 - **Pointers**: To the modular rules (only the `paths:`-scoped ones load on demand)
 
-## Layer 2: Rules (21 files; always-on unless `paths:`-scoped)
+## Layer 2: Rules (22 files; always-on unless `paths:`-scoped)
 
 | Rule | Relevant when (load-scoped: coding-style, testing; since 2026-09-25 also falsification-ladder, research-methodology, meta-loop; since 2026-12-02 also perelman-audit, rationalizations) | What it does |
 |------|-----------|-------------|
@@ -45,7 +45,7 @@ Loaded **every message**. Contains:
 
 ## Layer 3: Skills (core + extensions; current counts are in the README)
 
-Load **on trigger word** in user message. Only skill metadata (name + description, ~150 tokens per installed skill) is loaded always.
+Load **on trigger word** in user message. Only skill metadata (name + description) is loaded always.
 
 ### Core Skills (universal)
 
@@ -127,10 +127,10 @@ Sonnet-first:
 
 | Hook | Matcher | Action |
 |------|---------|--------|
-| `pre_commit_guard.py` | Bash | Block: rm -rf, push --force, DROP TABLE, chmod 777 |
+| `pre_commit_guard.py` | Bash | Block: commits to main/master, staged secret files, ruff errors |
 | `read_before_edit.py` | Edit\|Write | "Did you Read the file before editing?" |
 | `security_verify.py` | Edit\|Write | Auto-warn on sensitive files (.env, auth, payment, secret, migration, crypto) |
-| `input_guard.py` | mcp__* | Detect 7 prompt injection categories |
+| `input_guard.py` | mcp__* | Detect 8 prompt injection categories |
 | `mcp_circuit_breaker.py` | mcp__* | Block MCP server after 3 failures (CLOSED->OPEN->HALF_OPEN) |
 | `mcp_locality_guard.py` | mcp__context7, etc | "Did you try local search first?" |
 | `redact.py` | external MCP | Mask PII: national IDs, phone, email, tokens, API keys (12 patterns) |
@@ -168,7 +168,7 @@ Sonnet-first:
 
 | Hook | Event | Action |
 |------|-------|--------|
-| `permission_policy.py` | PermissionRequest | Auto-allow Read/Glob/Grep, auto-deny 39 dangerous patterns, chain-operator bypass protection |
+| `permission_policy.py` | PreToolUse | Deny listed dangerous Bash commands (chain operators included); ask on some direct reads of secret-looking files (not all forms); never allow |
 
 ### Environment hooks
 
@@ -236,22 +236,47 @@ must return the new path, so `worktree_lifecycle.py`, which only logs, is kept d
 | Script | Role |
 |--------|------|
 | `async_wrapper.py` | Non-blocking launcher for slow hooks (Windows: DETACHED_PROCESS, Unix: start_new_session) |
-| `utils.py` | 21 shared functions — DRY across all hooks |
+| `utils.py` | Facade that re-exports `hooks/lib/` |
 | `statusline.py` | Persistent bar: model, context %, branch, cost, duration |
 
-### Static deny rules (31 patterns in settings.json)
+### Static deny rules (35 patterns in settings.json)
 
 ```
-rm -rf $HOME/.claude/*    rm -rf /*              git push --force
-git reset --hard          git clean -fd          git branch -D
-DROP TABLE                DROP DATABASE          TRUNCATE TABLE
-chmod 777                 npm publish            curl | bash
-wget | bash               pip install --break-system-packages
-docker rm                 kubectl delete         format C:
-del /s /q                 rmdir /s /q            --delete-all
-Edit(.env*)               Write(.env*)           Write(**/secrets/**)
-Edit(**/*.test.py)        Edit(**/*.test.ts)     Edit(**/*.spec.ts)
-Edit(**/*_test.py)        Edit(**/*tests.py)     > /dev/null 2>&1 &
+Bash(rm -rf $HOME/.claude/*)
+Bash(rm -rf $HOME/projects/*)
+Bash(rm -rf /*)
+Bash(format *)
+Bash(* --delete-all *)
+Bash(git push --force)
+Bash(git push --force-with-lease)
+Bash(git push * --force)
+Bash(git push * -f)
+Bash(git reset --hard*)
+Bash(git clean -fd*)
+Bash(git branch -D *)
+Bash(* DROP TABLE *)
+Bash(* DROP DATABASE *)
+Bash(* TRUNCATE TABLE *)
+Bash(chmod 777 *)
+Bash(* > /dev/null 2>&1 &)
+Bash(npm publish*)
+Bash(pip install * --break-system-packages*)
+Bash(* curl * | bash*)
+Bash(* curl * | sh*)
+Bash(* wget * | bash*)
+Write(.env*)
+Write(**/secrets/**)
+Bash(docker rm *)
+Bash(kubectl delete *)
+Edit(.env*)
+Bash(rm *test_*.py*)
+Bash(rm -rf tests)
+Bash(rm -rf tests/*)
+Bash(rm -rf ./tests)
+Bash(rm -rf ./tests/*)
+Bash(rm -rf */tests)
+Bash(rm -rf */tests/*)
+Bash(git rm *test_*.py*)
 ```
 
 ## Layer 6: MCP Profiles
@@ -305,9 +330,8 @@ Every action passes through the hook pipeline:
 User request
   -> keyword_router + thinking_level (UserPromptSubmit)
   -> routing-policy determines path
-  -> PermissionRequest: permission_policy auto-allows/denies/asks
   -> PreToolUse hooks fire:
-     Bash: pre_commit_guard (block dangerous)
+     Bash: permission_policy (deny dangerous) + pre_commit_guard (commits)
      Edit|Write: read_before_edit + security_verify (sensitive files)
      mcp__*: input_guard + circuit_breaker + locality_guard + PII redact
   -> Tool executes
@@ -491,11 +515,11 @@ The anti-hallucination core. Every factual claim is marked:
 |-----------|---------------|------|
 | CLAUDE.md | ~2 250 (shipped template) | Always |
 | Rules | ~25 000 always-on if all installed (`minimal`: ~2 000) | Always, except the `paths:`-scoped rules |
-| Skill metadata | ~150 per installed skill | Always |
+| Skill metadata | name + description of each installed skill | Always |
 | Full SKILL.md | ~2 500 average | On trigger |
 | Agents | 0 | Isolated subprocess |
 | Hooks | Running one costs none; text a hook adds to the context is counted like any other | On their events |
-| MCP servers (core) | ~3000 | Always |
+| MCP servers (core) | not measured | Always |
 
 Estimated as bytes/4, not measured. With all rules installed this is not smaller than a large
 single `CLAUDE.md`; use `minimal` when context matters.
@@ -510,7 +534,7 @@ single `CLAUDE.md`; use `minimal` when context matters.
 | 2 | Hallucination loops | Evidence Policy + 4-tier Stuck Detection + integrity.md |
 | 3 | PII leakage | redact.py + security.md |
 | 4 | Dangerous commands | pre_commit_guard.py + permission_policy.py |
-| 5 | MCP server failures | circuit_breaker (CLOSED/OPEN/HALF_OPEN) + auto-fallback |
+| 5 | MCP server failures | circuit_breaker (CLOSED/OPEN/HALF_OPEN) + suggested alternative |
 | 6 | Prompt injection via MCP | input_guard.py |
 | 7 | Scope drift | Scope Fence + drift_guard.py + NOT NOW keywords |
 | 8 | Editing without reading | read_before_edit.py |

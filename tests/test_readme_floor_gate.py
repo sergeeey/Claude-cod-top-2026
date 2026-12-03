@@ -166,12 +166,35 @@ class TestNoFalsePositives:
         assert fail == 0, out
 
 
+def _real_readme_and_floor() -> tuple[str, int]:
+    text = (REPO / "README.md").read_text(encoding="utf-8")
+    badge = re.search(r"Tests-(\d{3,5})%2B", text)
+    assert badge, "README has no floor-form Tests badge"
+    return text, int(badge.group(1))
+
+
 class TestRealReadme:
+    """These two do NOT check that the floor is true: the count they feed the gate is derived
+    from the badge. They check that every floor mention in README agrees and that the gate
+    rejects a count below it. The truth check is the CI step, which takes the count from its
+    own pytest run (see test_ci_takes_the_count_from_a_pytest_run)."""
+
     def test_real_readme_passes_at_a_count_above_its_floor(self, tmp_path):
-        text = (REPO / "README.md").read_text(encoding="utf-8")
         # WHY read from the badge: a hard-coded count broke this test whenever the floor was
-        # raised on purpose. CI itself checks the real count against the real floor.
-        badge = re.search(r"Tests-(\d{3,5})%2B", text)
-        assert badge, "README has no floor-form Tests badge"
-        fail, out = _run(text, int(badge.group(1)) + 16, tmp_path)
+        # raised on purpose.
+        text, floor = _real_readme_and_floor()
+        fail, out = _run(text, floor + 16, tmp_path)
         assert fail == 0, out
+
+    def test_real_readme_fails_at_a_count_below_its_floor(self, tmp_path):
+        text, floor = _real_readme_and_floor()
+        fail, out = _run(text, floor - 1, tmp_path)
+        assert fail == 1, out
+        assert f"claims at least {floor}" in out
+
+    def test_ci_takes_the_count_from_a_pytest_run(self):
+        """If the CI step ever derived the count from README, the floor would confirm itself."""
+        lines = [ln.strip() for ln in CI.read_text(encoding="utf-8").splitlines()]
+        sources = [ln for ln in lines if ln.startswith("ACTUAL_TESTS=")]
+        assert len(sources) == 1, sources
+        assert sources[0].startswith("ACTUAL_TESTS=$(pytest tests/ "), sources[0]

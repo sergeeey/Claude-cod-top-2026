@@ -127,11 +127,11 @@ Most prompt-engineering "rule packs" are 3000+ tokens of advice the model can ig
 Inspired by Andrej Karpathy's [CLAUDE.md](https://github.com/forrestchang/andrej-karpathy-skills) (4 principles in 65 lines).
 Extended specifically for hallucinations in production AI code.
 
-If you want the full enforcement system (101 hooks, 135 skills, a PostToolUse validation-theater warning hook, audit verification gate, [×N] recurring-mistake counter, redact-secrets layer for telemetry logs):
+If you want the full enforcement system (hooks, skills, audit verification gate, [×N] recurring-mistake counter, redact-secrets layer for telemetry logs):
 
 → **[github.com/sergeeey/Claude-cod-top-2026](https://github.com/sergeeey/Claude-cod-top-2026)**
 
-MIT licensed. Read every hook in 10 minutes before installing.
+MIT licensed. Read the hooks you are going to run before installing.
 
 ---
 
