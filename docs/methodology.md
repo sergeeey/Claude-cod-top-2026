@@ -533,7 +533,7 @@ single `CLAUDE.md`; use `minimal` when context matters.
 | 1 | Context overflow (rules buried) | Short core file + modular rules, some `paths:`-scoped + pre_compact.py (progressive compression) |
 | 2 | Hallucination loops | Evidence Policy + 4-tier Stuck Detection + integrity.md |
 | 3 | PII leakage | redact.py + security.md |
-| 4 | Dangerous commands | pre_commit_guard.py + permission_policy.py |
+| 4 | Dangerous commands | `permissions.deny` in settings.json + permission_policy.py |
 | 5 | MCP server failures | circuit_breaker (CLOSED/OPEN/HALF_OPEN) + suggested alternative |
 | 6 | Prompt injection via MCP | input_guard.py |
 | 7 | Scope drift | Scope Fence + drift_guard.py + NOT NOW keywords |

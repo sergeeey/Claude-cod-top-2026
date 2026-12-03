@@ -49,7 +49,7 @@
 
 <p align="center">
   This is <b>Validation Theater</b>, and the <b>Verify</b> stage of the loop is aimed at it.<br/>
-  It works through rules the model reads and a <code>skeptic</code> agent you call. The hooks written to flag it<br/>
+  It works through rules the model reads and a <code>skeptic</code> skill you invoke. The hooks written to flag it<br/>
   ship with the repository but are not wired by default (<a href="docs/hook-control-matrix.md">Hook Control Matrix</a>).<br/>
   The rules ask for an evidence marker on every claim —<br/>
   <code>[VERIFIED-REAL]</code> (real data, sources cited) vs <code>[VERIFIED-SYNTHETIC]</code> (mock data, never valid for production claims).<br/>
