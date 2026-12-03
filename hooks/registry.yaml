@@ -1085,11 +1085,12 @@ hooks:
     class: quality
     fail_mode: open
     event: PreToolUse
-    matcher: "Edit|Write"
+    matcher: "Edit|Write|MultiEdit|mcp__obsidian(-vault)?__(write_note|patch_note|update_frontmatter|move_note|move_file|manage_tags|delete_note)"
     escalation: warn
     description: >
       Enforces Obsidian vault structure rules (personal projects out of
-      repo-intel, metadata requires Path, docs in the right location).
+      repo-intel, metadata requires Path, docs in the right location), for
+      file tools and for Obsidian MCP write tools.
 
   promotion_gate_guard:
     class: quality

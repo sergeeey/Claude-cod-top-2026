@@ -5,6 +5,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Vault guard
+- `pre_vault_write` now also checks `MultiEdit` and the write tools of an `obsidian` or
+  `obsidian-vault` MCP server; before, `write_note` skipped every vault rule. MCP paths are read as
+  relative to `~/.claude/memory`, and only when that folder has `.obsidian`. The shipped
+  `core` MCP profile starts the server without a vault path, so it uses the working directory:
+  pass `~/.claude/memory` to the server, or the hook checks a different folder from the one
+  written. Not covered: a differently spelled `_auto` (`_AUTO`) where the folder does not exist
+  yet, or where the system does not restore the casing of an existing one (macOS, not tested).
+  **An upgrade that keeps your `settings.json` does not add the new matcher group: copy it from
+  `hooks/settings.json`.**
+
 ### Security
 - Hooks no longer answer `allow` when they have nothing against a call. `input_guard.py` and
   `agent_tool_scope_guard.py` stay silent unless they deny, and `scripts/redact.py` rewrites the

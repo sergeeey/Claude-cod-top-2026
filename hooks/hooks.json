@@ -174,6 +174,16 @@
         ]
       },
       {
+        "matcher": "MultiEdit|mcp__obsidian(-vault)?__(write_note|patch_note|update_frontmatter|move_note|move_file|manage_tags|delete_note)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/pre_vault_write.py; exit $LASTEXITCODE",
+            "timeout": 5
+          }
+        ]
+      },
+      {
         "matcher": "mcp__*",
         "hooks": [
           {
