@@ -11,8 +11,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   relative to `~/.claude/memory`, and only when that folder has `.obsidian`. The shipped
   `core` MCP profile starts the server without a vault path, so it uses the working directory:
   pass `~/.claude/memory` to the server, or the hook checks a different folder from the one
-  written. Not covered: a differently spelled `_auto` (`_AUTO`) where the folder does not exist
-  yet, or where the system does not restore the casing of an existing one (macOS, not tested).
+  written; the `claude mcp add` hint printed at session start omits the path too.
+  Not covered: a rule folder spelled with another casing (`_AUTO`, `Projects`) where it does not
+  exist yet, or where the system does not restore the casing of an existing one (macOS, not
+  tested); the content of a moved `.canvas` or `.base` file; writes by Bash, PowerShell or other
+  programs, other MCP servers and tools. This is not a guard for every write into a vault. The
+  live `~/.claude` hook is not changed by this entry.
+- Compatibility: modelled on `@bitbonsai/mcpvault` 0.18.9 (latest on 2026-12-03), and compared by
+  hand with a real 0.18.9 server on a temporary vault on Windows; that comparison is not part of
+  the test suite and its script is not in the repository. The server is started unpinned
+  (`npx -y`): after a version change, re-read `normalizePath`, the write modes, frontmatter
+  merging, `patch_note`, `manage_tags` and the tool list before relying on the hook.
   **An upgrade that keeps your `settings.json` does not add the new matcher group: copy it from
   `hooks/settings.json`.**
 

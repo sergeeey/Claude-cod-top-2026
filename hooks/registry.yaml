@@ -1089,8 +1089,11 @@ hooks:
     escalation: warn
     description: >
       Enforces Obsidian vault structure rules (personal projects out of
-      repo-intel, metadata requires Path, docs in the right location), for
-      file tools and for Obsidian MCP write tools.
+      repo-intel, metadata requires Path, docs in the right location, _auto/
+      read-only) for
+      Write/Edit/MultiEdit and for seven write tools of an MCP server named
+      obsidian or obsidian-vault (modelled on mcpvault 0.18.9). Other write
+      routes, including Bash, are not checked.
 
   promotion_gate_guard:
     class: quality

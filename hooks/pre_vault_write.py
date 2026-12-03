@@ -8,10 +8,22 @@ This hook validates BEFORE writing to prevent structure drift.
 WHEN: Pre-tool-use (Write, Edit, MultiEdit, and the write tools of an `obsidian` or
 `obsidian-vault` MCP server) when target is in vault
 
-LIMIT: an MCP server takes paths relative to its own vault, which a hook cannot see. They are
-read as relative to ~/.claude/memory, and only when that folder is an Obsidian vault
-(has `.obsidian`). A server pointed at another vault is therefore checked against the wrong
-folder or not at all.
+NOT COVERED (this is not a guard for every write into the vault):
+- writes by Bash, PowerShell or any other program;
+- MCP tools other than the seven in `_OBSIDIAN_TOOL_RE`, including other servers (a filesystem
+  server, an Obsidian server registered under another name);
+- a server pointed at another vault, or started without a vault path. A hook cannot see the
+  server's vault: MCP paths are read as relative to ~/.claude/memory, and only when that folder
+  has `.obsidian`;
+- a rule folder spelled with another casing (`_AUTO`, `Projects`) where the folder does not exist
+  yet, or where the system does not restore the casing of an existing one;
+- the content of a moved `.canvas` or `.base` file (only its location is checked).
+
+SERVER COMPATIBILITY: the MCP branch models `@bitbonsai/mcpvault` 0.18.9. The tests encode that
+reading of the server and cannot detect a change in it, and `npx -y @bitbonsai/mcpvault` is not
+pinned, so a new release arrives without notice. After a version change, re-read in the server:
+`normalizePath` (trimming, `~/`, vault prefix), the write modes, frontmatter merging,
+`patch_note`, `manage_tags`, and the tool list (a new write tool would pass unchecked).
 """
 
 import json
