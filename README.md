@@ -13,9 +13,9 @@
   &nbsp;
   <img src="https://img.shields.io/badge/agents-13_%2B_3_teams-ff2d78?style=flat-square" alt="Agents"/>
   &nbsp;
-  <img src="https://img.shields.io/badge/Tests-3600%2B-00ff9f?style=flat-square" alt="Tests"/>
+  <img src="https://img.shields.io/badge/Tests-5500%2B-00ff9f?style=flat-square" alt="Tests"/>
   &nbsp;
-  <img src="https://img.shields.io/badge/Coverage-87%25-00ff9f?style=flat-square" alt="Coverage" title="87% of included hooks/scripts; 28 files (CLI tools + global-env-dependent hooks) excluded by design"/>
+  <img src="https://img.shields.io/badge/Coverage-88%25-00ff9f?style=flat-square" alt="Coverage" title="88% of included hooks/scripts in CI; 25 files (CLI tools and hooks that need a global environment) are excluded, see pyproject.toml"/>
   &nbsp;
   <img src="https://img.shields.io/badge/mypy-checked-0969DA?style=flat-square" alt="mypy"/>
   &nbsp;
@@ -51,11 +51,14 @@
   This is <b>Validation Theater</b>, and the <b>Verify</b> stage of the loop exists to stop it.<br/>
   Every claim carries an evidence marker —<br/>
   <code>[VERIFIED-REAL]</code> (real data, sources cited) vs <code>[VERIFIED-SYNTHETIC]</code> (mock data, never valid for production claims).<br/>
-  Hard rule baked into <code>rules/integrity.md</code>: <b>synthetic ≠ real</b>.
+  Hard rule baked into <code>rules/integrity.md</code>: <b>synthetic ≠ real</b>.<br/>
+  This marks <i>what data</i> a validation used. A separate set marks <i>how</i> a claim was obtained
+  (<code>[VERIFIED]</code>, <code>[DOCS]</code>, <code>[INFERRED]</code>, <code>[UNKNOWN]</code>, …), see
+  <a href="rules/evidence-markers.md"><code>rules/evidence-markers.md</code></a>.
 </p>
 
 <p align="center">
-  <sub>Backed by 103 hooks · 13 agents + 3 teams · 3600+ tests · 87% coverage · MIT · Deploy in 5 min</sub>
+  <sub>Backed by 103 hooks · 13 agents + 3 teams · 5500+ tests · 88% coverage · MIT</sub>
 </p>
 
 <p align="center">
@@ -100,11 +103,11 @@ far — see `experiments/`). Not a claim of "production-ready" yet.
 
 > **New to this?** Don't install everything at once. Pick the path that matches your goal:
 
-| Path | What you get | Time | Command |
-|------|-------------|------|---------|
-| **Evidence Only** | `[VERIFIED]` markers + anti-hallucination | 2 min | `--profile=minimal` |
-| **Daily Driver** | + 103 hooks + 13 agents + all 158 skills | 5 min | `--profile=standard` |
-| **Full Setup** | + MCP profiles + PII redaction + memory | 10 min | `--profile=full` |
+| Path | What you get | Command |
+|------|-------------|---------|
+| **Evidence Only** | `[VERIFIED]` markers + anti-hallucination | `--profile=minimal` |
+| **Daily Driver** | + 103 hooks + 13 agents + all 158 skills | `--profile=standard` |
+| **Full Setup** | + MCP profiles + PII redaction + memory | `--profile=full` |
 
 **Minimal path (recommended to start):** installs just 3 files — `CLAUDE.md`, `integrity.md`, `security.md`. No hooks, no agents, no complexity. Add more when you need it.
 
@@ -117,7 +120,10 @@ far — see `experiments/`). Not a claim of "production-ready" yet.
 git clone https://github.com/sergeeey/Claude-cod-top-2026.git && cd Claude-cod-top-2026 && bash install.sh --profile=standard --non-interactive
 ```
 
-> **Windows (PowerShell):** `git clone https://github.com/sergeeey/Claude-cod-top-2026.git; cd Claude-cod-top-2026; bash install.sh --profile=standard --non-interactive`
+> **Windows (PowerShell):** `git clone https://github.com/sergeeey/Claude-cod-top-2026.git; cd Claude-cod-top-2026; .\install.ps1 -InstallProfile standard`
+> An existing `~/.claude` is copied to `~/.claude.backup.<time>` first. CI runs this installer with
+> PowerShell 7; Windows PowerShell 5.1 is not tested. If PowerShell refuses to run scripts, read
+> `install.ps1` and see `Get-Help about_Execution_Policies`.
 >
 > After install: restart Claude Code (`/clear` or new session) — hooks activate automatically.
 
@@ -222,7 +228,7 @@ Most configs are a single `CLAUDE.md` bloated to 3000+ tokens. This is different
 
 | | Typical config | **This config** |
 |---|---|---|
-| **Tokens/msg** | 3 000 – 5 000 | **~2 100** for `CLAUDE.md` alone; plus always-on rules (`minimal`: 2 rules ≈ 2 000; `standard`/`full`: 16 unscoped rules ≈ 28 500) and ~150 per installed skill's metadata (all estimated as bytes/4) |
+| **Tokens/msg** | 3 000 – 5 000 | **~2 100** for `CLAUDE.md` alone; plus always-on rules (`minimal`: 2 rules ≈ 2 000; `standard`/`full`: 14 unscoped rules ≈ 25 000) and ~150 per installed skill's metadata (all estimated as bytes/4) |
 | **Hallucinations** | "trust me" | Evidence Policy + Confidence Scoring |
 | **MCP failures** | session hangs | CircuitBreaker — auto-recovery in 60s |
 | **Prompt injection** | no protection | InputGuard — 8 categories, scanning MCP tool inputs (built-in tools are trusted); 3 categories block on a single match, the other 5 block only once matches accumulate (details in the table below) |
@@ -230,7 +236,7 @@ Most configs are a single `CLAUDE.md` bloated to 3000+ tokens. This is different
 | **Code review** | optional | review-squad — parallel reviewer + sec-auditor |
 | **Permissions** | ask for everything | `permission_policy` PreToolUse hook — auto-allow/deny/ask per Bash command, before the prompt |
 | **Agent memory** | stateless | 7 agents with persistent memory across sessions |
-| **Tests** | "I'll write them later" | 3600+ tests, TDD-first, Test Protection hard rule, security-critical slice reported separately via `scripts/reliability_vector.py` (never averaged into the general pass rate) |
+| **Tests** | "I'll write them later" | 5500+ tests, TDD-first, Test Protection hard rule, security-critical slice reported separately via `scripts/reliability_vector.py` (never averaged into the general pass rate) |
 
 ---
 
@@ -433,7 +439,7 @@ Zero token cost — always visible at the bottom of the terminal:
 ```bash
 pip install pytest pytest-cov ruff mypy
 
-pytest tests/ -v --cov=hooks --cov-report=term-missing   # see CI badge above for exact count
+pytest tests/ -v --cov=hooks --cov-report=term-missing   # the badge above is a floor; CI logs the exact count
 ruff check hooks/ scripts/ tests/
 mypy hooks/utils.py hooks/input_guard.py
 bash tests/test_all.sh   # 3 shell suites: hooks · install · skills
@@ -466,12 +472,18 @@ daily/         ← session reports
 ## MCP Profiles
 
 ```
-CORE (default)    SCIENCE              DEPLOY
-context7          + ncbi-datasets      + vercel
-basic-memory      + uniprot            + netlify
-playwright        + pubmed-mcp         + supabase
-ollama                                 + sentry
+CORE (default)          SCIENCE              DEPLOY
+context7                context7             context7
+basic-memory            basic-memory         basic-memory
+sequential-thinking     sequential-thinking  sequential-thinking
+playwright              playwright           playwright
+ollama                  ollama               ollama
+obsidian-vault          + ncbi-datasets
+                        + uniprot
+                        + pubmed-mcp
 ```
+
+The `deploy` profile ships no deployment servers yet: add your own to `deploy.json`.
 
 ```bash
 ~/.claude/mcp-profiles/switch-profile.ps1 science
@@ -521,7 +533,7 @@ Claude-cod-top-2026/
 │   ├── banner.svg                 Hero banner (animated)
 │   └── pipeline.svg               Hook execution pipeline diagram
 │
-├── tests/                         3600+ tests · 136 files
+├── tests/                         5500+ tests
 ├── docs/                          Architecture · guides · anti-patterns
 ├── mcp-profiles/                  3 profiles (core/science/deploy)
 └── .github/workflows/ci.yml       pytest + ruff + mypy + secrets scan
@@ -550,9 +562,10 @@ Claude-cod-top-2026/
 
 ---
 
-## Used in Production
+## Incidents From the Author's Own Use
 
-Verified incidents from the author's own workflow (single developer, one codebase):
+Anecdotes from one developer's workflow. No logs or dates are published with them, so they cannot be
+checked from this repository:
 
 - `pre_commit_guard` blocked accidental push to `main` during a hotfix
 - `pattern_extractor` auto-logged debugging lessons from `fix:` commits
@@ -564,8 +577,6 @@ Verified incidents from the author's own workflow (single developer, one codebas
 
 <p align="center">
   <img src="https://img.shields.io/badge/Built_with-Evidence%2C_not_hope-00f5ff?style=for-the-badge&labelColor=02020f" alt="Built with Evidence"/>
-  &nbsp;&nbsp;
-  <img src="https://img.shields.io/badge/0_tokens-hook_overhead-00ff9f?style=for-the-badge&labelColor=02020f" alt="Zero token overhead"/>
   &nbsp;&nbsp;
   <img src="https://img.shields.io/badge/103_hooks-defined-ff2d78?style=for-the-badge&labelColor=02020f" alt="103 hooks defined" title="88 wired, 9 dormant, 6 internal library modules — see docs/hook-control-matrix.md"/>
 </p>

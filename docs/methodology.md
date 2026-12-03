@@ -487,15 +487,15 @@ The anti-hallucination core. Every factual claim is marked:
 | Component | Tokens/message | When |
 |-----------|---------------|------|
 | CLAUDE.md | ~2 100 (shipped template) | Always |
-| Rules | ~28 500 always-on if all installed (`minimal`: ~2 000) | Always, except the 7 `paths:`-scoped rules |
+| Rules | ~25 000 always-on if all installed (`minimal`: ~2 000) | Always, except the `paths:`-scoped rules |
 | Skill metadata | ~150 per installed skill | Always |
 | Full SKILL.md | ~2 500 average | On trigger |
 | Agents | 0 | Isolated subprocess |
-| Hooks | 0 | Python runtime (25 events) |
+| Hooks | Running one costs none; text a hook adds to the context is counted like any other | On their events |
 | MCP servers (core) | ~3000 | Always |
-| **Total (typical)** | **~3500** | — |
-| Monolithic config | 5000-7000 | Always |
-| **Savings** | **40-50%** | — |
+
+Estimated as bytes/4, not measured. With all rules installed this is not smaller than a large
+single `CLAUDE.md`; use `minimal` when context matters.
 
 ---
 

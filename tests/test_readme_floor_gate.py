@@ -19,6 +19,7 @@ ubuntu-latest, where both are present.
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -168,5 +169,9 @@ class TestNoFalsePositives:
 class TestRealReadme:
     def test_real_readme_passes_at_a_count_above_its_floor(self, tmp_path):
         text = (REPO / "README.md").read_text(encoding="utf-8")
-        fail, out = _run(text, 3616, tmp_path)
+        # WHY read from the badge: a hard-coded count broke this test whenever the floor was
+        # raised on purpose. CI itself checks the real count against the real floor.
+        badge = re.search(r"Tests-(\d{3,5})%2B", text)
+        assert badge, "README has no floor-form Tests badge"
+        fail, out = _run(text, int(badge.group(1)) + 16, tmp_path)
         assert fail == 0, out

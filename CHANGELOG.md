@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Documentation
+- README claims brought in line with the repository: test floor and coverage badges (CI on
+  `4e74a68`: 5703 passed, 88%), always-on rule size, the PowerShell command (`install.ps1`), the MCP
+  profile table (the `deploy` profile ships no deployment servers, contrary to what it listed). The
+  "0 tokens hook overhead" badge and the deployment times were removed.
+
 ### Security
 - Hooks no longer answer `allow` when they have nothing against a call. `input_guard.py` and
   `agent_tool_scope_guard.py` stay silent unless they deny, and `scripts/redact.py` rewrites the
