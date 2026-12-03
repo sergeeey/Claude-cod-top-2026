@@ -321,3 +321,235 @@ class TestRealHookEntrypoint:
         reconstructed = pre_vault_write._reconstruct_content(str(target_path), tool_input)
         assert reconstructed.count("old") == 1
         assert reconstructed.count("new") == 1
+
+
+class TestMcpAndMultiEdit:
+    """Writes through an Obsidian MCP server never matched Edit|Write, so every vault rule
+    could be skipped by calling write_note. Each case drives main() with the real envelope."""
+
+    def _vault(self, tmp_path: Path) -> Path:
+        vault = tmp_path / ".claude" / "memory"
+        (vault / ".obsidian").mkdir(parents=True)
+        return vault
+
+    def _denied(self, monkeypatch, tmp_path: Path, tool: str, tool_input: object) -> bool:
+        import pre_vault_write
+
+        data = {"tool_name": tool, "tool_input": tool_input}
+        monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(data)))
+        buf = io.StringIO()
+        with patch.object(Path, "home", return_value=tmp_path), patch("sys.stdout", buf):
+            pre_vault_write.main()
+        out = buf.getvalue()
+        assert out == "" or '"deny"' in out, out  # never prints "allow"
+        return '"deny"' in out
+
+    def test_write_note_into_auto_is_denied_under_both_server_names(self, tmp_path, monkeypatch):
+        self._vault(tmp_path)
+        for server in ("obsidian-vault", "obsidian"):
+            assert self._denied(
+                monkeypatch,
+                tmp_path,
+                f"mcp__{server}__write_note",
+                {"path": "_auto/x.md", "content": "text"},
+            )
+
+    def test_leading_slash_means_vault_root(self, tmp_path, monkeypatch):
+        self._vault(tmp_path)
+        assert self._denied(
+            monkeypatch,
+            tmp_path,
+            "mcp__obsidian-vault__write_note",
+            {"path": "/_auto/x.md", "content": "text"},
+        )
+
+    def test_write_note_checks_content_and_frontmatter(self, tmp_path, monkeypatch):
+        self._vault(tmp_path)
+        tool = "mcp__obsidian-vault__write_note"
+        ok = {"path": "projects/p.md", "content": "# P\n\n## Path: D:/p/\n"}
+        assert not self._denied(monkeypatch, tmp_path, tool, ok)
+        assert self._denied(monkeypatch, tmp_path, tool, {**ok, "content": "# P\n"})
+        for frontmatter in ({"type": "plan"}, '{"type": "plan"}'):
+            assert self._denied(monkeypatch, tmp_path, tool, {**ok, "frontmatter": frontmatter})
+
+    def test_append_is_checked_against_the_whole_note(self, tmp_path, monkeypatch):
+        vault = self._vault(tmp_path)
+        (vault / "projects").mkdir()
+        (vault / "projects" / "p.md").write_text("# P\n\n## Path: D:/p/\n", encoding="utf-8")
+        assert not self._denied(
+            monkeypatch,
+            tmp_path,
+            "mcp__obsidian-vault__write_note",
+            {"path": "projects/p.md", "content": "more\n", "mode": "append"},
+        )
+
+    def test_patch_frontmatter_and_tags(self, tmp_path, monkeypatch):
+        vault = self._vault(tmp_path)
+        (vault / "projects").mkdir()
+        (vault / "projects" / "p.md").write_text("# P\n\n## Path: D:/p/\n", encoding="utf-8")
+        assert self._denied(
+            monkeypatch,
+            tmp_path,
+            "mcp__obsidian-vault__patch_note",
+            {"path": "projects/p.md", "oldString": "## Path: D:/p/", "newString": "gone"},
+        )
+        assert self._denied(
+            monkeypatch,
+            tmp_path,
+            "mcp__obsidian-vault__update_frontmatter",
+            {"path": "projects/p.md", "frontmatter": {"type": "report"}},
+        )
+        assert not self._denied(
+            monkeypatch,
+            tmp_path,
+            "mcp__obsidian-vault__manage_tags",
+            {"path": "projects/p.md", "operation": "add", "tags": ["x"]},
+        )
+        assert not self._denied(
+            monkeypatch,
+            tmp_path,
+            "mcp__obsidian-vault__manage_tags",
+            {"path": "_auto/x.md", "operation": "list"},
+        )
+
+    def test_move_and_delete_respect_auto(self, tmp_path, monkeypatch):
+        vault = self._vault(tmp_path)
+        (vault / "raw").mkdir()
+        (vault / "raw" / "n.md").write_text("text", encoding="utf-8")
+        for tool, tool_input in (
+            ("move_note", {"oldPath": "raw/n.md", "newPath": "_auto/n.md"}),
+            ("move_file", {"oldPath": "_auto/n.md", "newPath": "raw/m.md"}),
+            ("delete_note", {"path": "_auto/n.md"}),
+        ):
+            assert self._denied(monkeypatch, tmp_path, f"mcp__obsidian-vault__{tool}", tool_input)
+
+    def test_moving_a_note_without_path_into_projects_is_denied(self, tmp_path, monkeypatch):
+        vault = self._vault(tmp_path)
+        (vault / "raw").mkdir()
+        (vault / "raw" / "n.md").write_text("# N\n", encoding="utf-8")
+        assert self._denied(
+            monkeypatch,
+            tmp_path,
+            "mcp__obsidian-vault__move_note",
+            {"oldPath": "raw/n.md", "newPath": "projects/n.md"},
+        )
+
+    def test_deleting_a_project_note_is_not_a_content_violation(self, tmp_path, monkeypatch):
+        self._vault(tmp_path)
+        assert not self._denied(
+            monkeypatch, tmp_path, "mcp__obsidian-vault__delete_note", {"path": "projects/n.md"}
+        )
+
+    def test_multi_edit_is_checked(self, tmp_path, monkeypatch):
+        vault = self._vault(tmp_path)
+        (vault / "projects").mkdir()
+        note = vault / "projects" / "p.md"
+        note.write_text("# P\n\n## Path: D:/p/\n", encoding="utf-8")
+        assert self._denied(
+            monkeypatch,
+            tmp_path,
+            "MultiEdit",
+            {"file_path": str(note), "edits": [{"old_string": "## Path:", "new_string": "Was:"}]},
+        )
+
+    def test_mcp_calls_are_ignored_without_an_obsidian_vault(self, tmp_path, monkeypatch):
+        assert not self._denied(
+            monkeypatch,
+            tmp_path,
+            "mcp__obsidian-vault__write_note",
+            {"path": "_auto/x.md", "content": "text"},
+        )
+
+    def test_paths_are_normalised_as_the_server_normalises_them(self, tmp_path, monkeypatch):
+        vault = self._vault(tmp_path)
+        tool = "mcp__obsidian-vault__write_note"
+        for path in (
+            " _auto/x.md",
+            "\ufeff_auto/x.md ",
+            "~/.claude/memory/_auto/x.md",
+            str(vault / "_auto" / "x.md"),
+            (vault / "_auto" / "x.md").as_posix(),
+        ):
+            call = {"path": path, "content": "text"}
+            assert self._denied(monkeypatch, tmp_path, tool, call), repr(path)
+        trailing = {"path": "projects/p.md ", "content": "no path field"}
+        assert self._denied(monkeypatch, tmp_path, tool, trailing)
+
+    def test_every_write_mode_sees_frontmatter_and_the_existing_note(self, tmp_path, monkeypatch):
+        vault = self._vault(tmp_path)
+        (vault / "projects").mkdir()
+        note = vault / "projects" / "p.md"
+        tool = "mcp__obsidian-vault__write_note"
+        note.write_text("# P\n\n## Path: D:/p/\n", encoding="utf-8")
+        for mode in ("append", "prepend"):
+            call = {
+                "path": "projects/p.md",
+                "content": "more\n",
+                "mode": mode,
+                "frontmatter": {"type": "plan"},
+            }
+            assert self._denied(monkeypatch, tmp_path, tool, call), mode
+        # The server keeps existing frontmatter above prepended text, for any unknown mode too.
+        note.write_text("---\ntype: plan\n---\n## Path: D:/p/\n", encoding="utf-8")
+        for mode in ("prepend", "anything-else"):
+            call = {"path": "projects/p.md", "content": "more\n", "mode": mode}
+            assert self._denied(monkeypatch, tmp_path, tool, call), mode
+
+    def test_overwrite_header_goes_above_a_block_inside_the_text(self, tmp_path, monkeypatch):
+        self._vault(tmp_path)
+        call = {
+            "path": "projects/p.md",
+            "content": "---\ntype: plan\n---\n## Path: D:/p/\n",
+            "frontmatter": {"title": "t"},
+        }
+        assert not self._denied(monkeypatch, tmp_path, "mcp__obsidian-vault__write_note", call)
+
+    def test_any_tag_operation_except_list_is_a_write(self, tmp_path, monkeypatch):
+        self._vault(tmp_path)
+        for operation in ("rename", None):
+            assert self._denied(
+                monkeypatch,
+                tmp_path,
+                "mcp__obsidian-vault__manage_tags",
+                {"path": "_auto/x.md", "operation": operation},
+            )
+
+    def test_patch_matches_raw_line_endings(self, tmp_path, monkeypatch):
+        vault = self._vault(tmp_path)
+        (vault / "projects").mkdir()
+        (vault / "projects" / "p.md").write_bytes(b"# P\r\n## Path: D:/p/\r\n")
+        assert self._denied(
+            monkeypatch,
+            tmp_path,
+            "mcp__obsidian-vault__patch_note",
+            {"path": "projects/p.md", "oldString": "\r\n## Path: D:/p/", "newString": ""},
+        )
+
+    def test_malformed_edits_do_not_deny(self, tmp_path, monkeypatch):
+        vault = self._vault(tmp_path)
+        call = {"file_path": str(vault / "raw" / "n.md"), "edits": 5}
+        assert not self._denied(monkeypatch, tmp_path, "MultiEdit", call)
+
+    def test_read_tools_and_malformed_fields_are_silent(self, tmp_path, monkeypatch):
+        self._vault(tmp_path)
+        for tool, tool_input in (
+            ("mcp__obsidian-vault__read_note", {"path": "_auto/x.md"}),
+            ("mcp__obsidian-vault__write_note", {"path": 5, "content": None}),
+            ("mcp__obsidian-vault__move_note", {"oldPath": "_auto/x.md"}),
+            ("mcp__obsidian-vault__write_note", "not an object"),
+        ):
+            assert not self._denied(monkeypatch, tmp_path, tool, tool_input)
+
+    def test_added_tags_are_checked_as_written_content(self, tmp_path, monkeypatch):
+        """The server writes the tags into the note: checking the old file let a tag through."""
+        vault = self._vault(tmp_path)
+        (vault / "knowledge" / "repo-intel").mkdir(parents=True)
+        (vault / "knowledge" / "repo-intel" / "external.md").write_text("# E\n", encoding="utf-8")
+        call = {"path": "knowledge/repo-intel/external.md", "operation": "add"}
+        tool = "mcp__obsidian-vault__manage_tags"
+        for tags in (["sergeeey"], "sergeeey"):
+            assert self._denied(monkeypatch, tmp_path, tool, {**call, "tags": tags}), tags
+        for tags in (["library"], [], None, 5, [5]):
+            assert not self._denied(monkeypatch, tmp_path, tool, {**call, "tags": tags}), tags
+        removal = {**call, "operation": "remove", "tags": ["sergeeey"]}
+        assert not self._denied(monkeypatch, tmp_path, tool, removal)
