@@ -275,6 +275,18 @@ def _patched_text(note: Path, tool_input: dict) -> str:
     return current.replace("\r\n", "\n")
 
 
+def _tagged_text(note: Path, tool_input: dict) -> str:
+    """The note plus the tags an "add" would write into it. Appended rather than merged into the
+    frontmatter: the content rules search the whole text, and appending hides nothing that is
+    already there. A removal is checked against the note as it is now."""
+    current = _read(note)
+    if tool_input.get("operation") != "add":
+        return current
+    tags = tool_input.get("tags")
+    added = tags if isinstance(tags, list) else [tags]
+    return "\n".join([current, *(tag for tag in added if isinstance(tag, str))])
+
+
 def _mcp_targets(operation: str, tool_input: dict) -> list[tuple[str, str, str]]:
     """(absolute path, text after the call, op) for every file an MCP write would touch."""
     if operation in ("move_note", "move_file"):
@@ -306,7 +318,7 @@ def _mcp_targets(operation: str, tool_input: dict) -> list[tuple[str, str, str]]
         return [(str(note), _with_frontmatter(_read(note), updates, merge), "edit")]
     # The server writes the note for every tag operation except "list".
     if operation == "manage_tags" and tool_input.get("operation") != "list":
-        return [(str(note), _read(note), "edit")]
+        return [(str(note), _tagged_text(note, tool_input), "edit")]
     return []
 
 

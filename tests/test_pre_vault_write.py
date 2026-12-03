@@ -539,3 +539,17 @@ class TestMcpAndMultiEdit:
             ("mcp__obsidian-vault__write_note", "not an object"),
         ):
             assert not self._denied(monkeypatch, tmp_path, tool, tool_input)
+
+    def test_added_tags_are_checked_as_written_content(self, tmp_path, monkeypatch):
+        """The server writes the tags into the note: checking the old file let a tag through."""
+        vault = self._vault(tmp_path)
+        (vault / "knowledge" / "repo-intel").mkdir(parents=True)
+        (vault / "knowledge" / "repo-intel" / "external.md").write_text("# E\n", encoding="utf-8")
+        call = {"path": "knowledge/repo-intel/external.md", "operation": "add"}
+        tool = "mcp__obsidian-vault__manage_tags"
+        for tags in (["sergeeey"], "sergeeey"):
+            assert self._denied(monkeypatch, tmp_path, tool, {**call, "tags": tags}), tags
+        for tags in (["library"], [], None, 5, [5]):
+            assert not self._denied(monkeypatch, tmp_path, tool, {**call, "tags": tags}), tags
+        removal = {**call, "operation": "remove", "tags": ["sergeeey"]}
+        assert not self._denied(monkeypatch, tmp_path, tool, removal)
