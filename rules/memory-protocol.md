@@ -129,7 +129,7 @@ as if it had no status.
 
 - **Raising a status** happens only where the check is run: the one who writes `[VERIFIED]` runs
   the check first and records it. A tag without that line stays "unmarked". A marker inside the
-  body belongs to one statement and does not change the entry's status.
+  body never raises an entry's status; a refutation or conflict there only revokes "checked".
 - **Revising** when new evidence contradicts an entry: add `[CONFLICTING]` to its tags; after a
   check decides, replace it with `[FALSIFIED]` plus what refuted it, or keep `[VERIFIED]` with a
   new `Verified-by:` line. Never delete the entry and never reclassify older entries in bulk.
