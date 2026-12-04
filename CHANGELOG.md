@@ -5,6 +5,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Instructions against wiring
+- `live_drift_guard` warns when a live `CLAUDE.md`, rule, agent, command or `SKILL.md` line names
+  a hook listed in `~/.claude/disabled_hooks.txt` (and not still wired) without saying on that
+  line that it is off. Warning only; code fences and optional mentions are skipped. It matches
+  text line by line: it does not show that a wired hook does what the text says. Linked
+  directories are followed once; at most 5000 directories are walked, and reaching that bound
+  is reported. Known gap: four-space indented code blocks.
+
 ### Vault guard
 - `pre_vault_write` now also checks `MultiEdit` and the write tools of an `obsidian` or
   `obsidian-vault` MCP server; before, `write_note` skipped every vault rule. MCP paths are read as
