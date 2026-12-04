@@ -10,6 +10,8 @@ from __future__ import annotations
 import os
 import sys
 
+import pytest
+
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks")
 )
@@ -344,3 +346,44 @@ class TestSecondReviewFindings:
         out = capsys.readouterr().out
         assert out.count("instruction-text scan:") == 1
         assert "never closes" in out
+
+
+def _link_dir(kind: str, target, link) -> None:
+    """A directory symlink or a Windows junction; skip where this machine cannot make one."""
+    try:
+        if kind == "symlink":
+            os.symlink(target, link, target_is_directory=True)
+        else:
+            import _winapi
+
+            _winapi.CreateJunction(str(target), str(link))
+    except (OSError, ImportError, AttributeError) as error:
+        pytest.skip(f"cannot create a {kind} here: {type(error).__name__}")
+
+
+@pytest.mark.parametrize("kind", ["symlink", "junction"])
+class TestLinkedDirectories:
+    LINE = "`post_commit_memory.py` updates the log automatically\n"
+
+    def test_a_linked_skill_directory_is_scanned(self, tmp_path, kind):
+        home = _home(tmp_path / "home", {"skills/own/SKILL.md": "nothing here\n"})
+        target = _home(tmp_path / "elsewhere", {"SKILL.md": self.LINE})
+        _link_dir(kind, target, home / "skills" / "linked")
+        (found,) = ldg.find_unwired_hook_mentions(home, OFF, set())
+        assert found.startswith("skills/linked/SKILL.md:1 ")
+
+    def test_a_link_loop_ends_and_reports_each_file_once(self, tmp_path, kind):
+        home = _home(tmp_path / "home", {"skills/x/SKILL.md": self.LINE})
+        _link_dir(kind, home / "skills", home / "skills" / "x" / "back")
+        notes: list[str] = []
+        assert len(ldg.find_unwired_hook_mentions(home, OFF, set(), notes)) == 1
+        assert notes == []
+
+    def test_the_directory_cap_is_reported_not_silent(self, tmp_path, kind, monkeypatch):
+        home = _home(tmp_path / "home", {"skills/own/SKILL.md": "nothing here\n"})
+        target = _home(tmp_path / "elsewhere", {"a/b/c/note.txt": "x"})
+        _link_dir(kind, target, home / "skills" / "linked")
+        monkeypatch.setattr(ldg, "_MAX_DIRS", 3)
+        notes: list[str] = []
+        ldg.find_unwired_hook_mentions(home, OFF, set(), notes)
+        assert any("directories" in note for note in notes)

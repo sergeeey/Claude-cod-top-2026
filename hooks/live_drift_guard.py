@@ -433,6 +433,9 @@ _FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 # are a few KB; anything this large is not one, and the guard has an 8 s budget in total.
 _MAX_INSTRUCTION_BYTES = 1_000_000
 _PRUNED_DIRS = frozenset({"node_modules", "__pycache__", ".venv", "venv"})
+# WHY a directory cap too: directory links are followed, so a link can lead into any tree, and
+# the file cap does not stop a walk that finds no instruction files.
+_MAX_DIRS = 5_000
 
 
 def _instruction_files(claude_home: Path, notes: list[str] | None = None) -> list[Path]:
@@ -442,9 +445,15 @@ def _instruction_files(claude_home: Path, notes: list[str] | None = None) -> lis
     reference dumps (583 files against 135 shipped) that quote old output, not instructions.
     Dot-directories, `*-workspace` directories and vendored trees are pruned DURING the walk
     (review 2026-12-02: sorting a full `rglob` first walked 30,000 directories before the cap
-    could apply). Bounded by _MAX_FILES; reaching the bound is reported through `notes`.
+    could apply). Bounded by _MAX_FILES and _MAX_DIRS; reaching a bound is reported through
+    `notes`.
+
+    Directory links are followed (Codex review of PR 587: `install.sh --link` links skill
+    directories, and a linked skill was silently not checked). A set of real paths per tree
+    stops link loops, as in scripts/snapshot_state.py::skill_files.
     """
     files: list[Path] = []
+    walked = 0
     top = claude_home / "CLAUDE.md"
     if top.is_file():
         files.append(top)
@@ -457,7 +466,20 @@ def _instruction_files(claude_home: Path, notes: list[str] | None = None) -> lis
         base = claude_home / sub
         if not base.is_dir():
             continue
-        for root, dirs, names in os.walk(base):
+        seen: set[str] = set()
+        for root, dirs, names in os.walk(base, followlinks=True):
+            real = os.path.realpath(root)
+            if real in seen:
+                dirs[:] = []
+                continue
+            seen.add(real)
+            walked += 1
+            if walked > _MAX_DIRS:
+                if notes is not None:
+                    notes.append(
+                        f"scan stopped after {_MAX_DIRS} directories; later files were not checked"
+                    )
+                return files
             dirs[:] = sorted(
                 d
                 for d in dirs
