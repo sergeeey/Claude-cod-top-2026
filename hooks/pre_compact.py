@@ -268,7 +268,11 @@ def _create_progressive_summary(active_path: Path) -> bool:
 
 # WHY: matches the [×N] counter that patterns.md uses to track recurrences.
 # A missing counter is treated as ×1 so it loses to any explicit counter.
-_COUNTER_RE = re.compile(r"\[×(\d+)\]")
+# Counter forms [×N], [×N+], [AVOID×N], [REPEAT×N]. No import from lib/lessons: compaction
+# must keep saving state even when a partial redeploy lacks the newer module.
+_COUNTER_RE = re.compile(r"\[(?:AVOID|REPEAT)?×(\d+)\+?\]")
+# Strips the digits only, so the AVOID/REPEAT word stays part of the compared title.
+_COUNTER_DIGITS_RE = re.compile(r"×\d+\+?")
 
 # WHY: ISO 8601 date (YYYY-MM-DD) is the project-wide convention for timestamps.
 # We accept an optional time component (space or T + HH:MM…) so the same regex
@@ -351,10 +355,12 @@ def _dedup_patterns(patterns_path: Path) -> int:
         duplicate_found = False
         for i, (kept_heading, _) in enumerate(kept):
             # WHY: strip the counter and tag tokens for a cleaner title comparison
-            title_a = _COUNTER_RE.sub("", kept_heading).lstrip("#").strip()
-            title_b = _COUNTER_RE.sub("", candidate_heading).lstrip("#").strip()
+            title_a = _COUNTER_DIGITS_RE.sub("", kept_heading).lstrip("#").strip()
+            title_b = _COUNTER_DIGITS_RE.sub("", candidate_heading).lstrip("#").strip()
 
-            if _word_overlap(title_a, title_b) > 0.8:
+            # An [AVOID] and a [REPEAT] on one topic disagree; dropping one hides that.
+            same_kind = ("[REPEAT" in kept_heading) == ("[REPEAT" in candidate_heading)
+            if same_kind and _word_overlap(title_a, title_b) > 0.8:
                 # Duplicate — keep whichever has the higher counter
                 if _extract_counter(candidate_heading) > _extract_counter(kept_heading):
                     kept[i] = (candidate_heading, candidate_body)

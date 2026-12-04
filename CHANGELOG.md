@@ -5,6 +5,29 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Retrieval of recorded lessons
+- Lessons written as `[AVOID×N]` were missing from the "top recurring" list: the reader matched
+  the literal `[AVOID]` only. Entry parsing for the two readers (`knowledge_librarian`,
+  `session_start`) now lives in `hooks/lib/lessons.py`.
+- Session start shows the most severe lesson, the most repeated one and the newest one, not the
+  first three in the file. It now applies the same redaction as the librarian: it covers some
+  `name=value` assignments and known token shapes, not every way to write a secret.
+- With three places, a lesson that used to show only because it stood high in the file may no
+  longer appear unless the task's words match it.
+- Matching `[REPEAT]` lessons are listed next to the matching `[AVOID]` ones; at equal severity
+  the newer lesson comes first; compaction no longer merges an `[AVOID]` with a `[REPEAT]`, and
+  keeps the entry with the larger fused counter.
+- Lessons are introduced as past records to verify, not as facts. Only bracketed markers
+  (`[UNKNOWN]`, `[WEAK]`, `[HYPOTHESIS]`, ...) mark one as unconfirmed; prose is not read.
+- A `playbook.md` not rewritten for 14 days is no longer printed as the current best approach.
+- Not changed: matching is by shared words only; wiki-only lessons are not matched by these
+  readers; a lesson from one project is offered in any project; duplicates are still shown.
+- `/evolve-solution` and `/revive-project` now say which of the hooks they list are dormant.
+- Deployment: `knowledge_librarian` and `session_start` need `hooks/lib/lessons.py`; copy it
+  first. Without it the librarian does not start and session start prints no lessons.
+- `pattern_extractor` and `pre_compact` read the fused counter form too.
+- The live `~/.claude` hooks are not changed by this entry.
+
 ### Instructions against wiring
 - `live_drift_guard` warns when a live `CLAUDE.md`, rule, agent, command or `SKILL.md` line names
   a hook listed in `~/.claude/disabled_hooks.txt` (and not still wired) without saying on that

@@ -74,8 +74,8 @@ the Stage 0 `routing_decision` lives.
 Fill `templates/oracle_audit.yaml` and run the **Oracle-Adequacy Gate**
 (`docs/oracle-adequacy-gate.md`). **INADEQUATE → STOP** before any
 experiment runs — the same hard stop `/evolve-solution` uses.
-- Uses: `docs/oracle-adequacy-gate.md`, `hooks/validation_theater_guard.py`,
-  `rules/audit-verification-gate.md`.
+- Uses: `docs/oracle-adequacy-gate.md`, `rules/audit-verification-gate.md`;
+  `hooks/validation_theater_guard.py` (dormant — not wired, nothing runs it for you).
 
 ### 4 — Minimal Revival Experiment  ·  *smaller than a rewrite, always*
 Fill `templates/falsification_contract.yaml` for the smallest experiment
@@ -105,8 +105,8 @@ drift indefinitely.
 ### 5 — Red-Team  ·  *attack the revival claim, context-blind*
 Hand the surviving live-value hypothesis + falsification contract — and
 nothing else — to an independent skeptic.
-- Uses: `/skeptic`, `rules/doubt-driven-development.md`,
-  `hooks/skeptic_auto_trigger.py`.
+- Uses: `/skeptic`, `rules/doubt-driven-development.md`.
+  `hooks/skeptic_auto_trigger.py` (dormant — not wired, nothing runs it for you): call the skeptic yourself.
 
 ### 6 — Evidence Gate  ·  *"runs locally" ≠ "revived"*
 A project may be called revived only with: a baseline, a passing positive
@@ -114,7 +114,8 @@ control, a failing negative control, a real-data measurement, and an
 evidence marker. "Old tests still pass" or "it compiles" is at most
 `[VERIFIED-SYNTHETIC]` — never proof the project still delivers value.
 - Uses: `docs/evidence-policy.md`, `rules/integrity.md`,
-  `hooks/promotion_gate_guard.py`, `hooks/validation_theater_guard.py`.
+  `hooks/promotion_gate_guard.py`.
+  `hooks/validation_theater_guard.py` (dormant — not wired, nothing runs it for you).
 
 #### 6b — Evidence Judge  ·  *a marker says what was done, not whether it's enough*
 A marker alone does not say whether the evidence is *sufficient* for the

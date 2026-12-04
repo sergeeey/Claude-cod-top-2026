@@ -59,8 +59,8 @@ TARGET_SECTION = "## Debugging and Fixes"
 # anchor alone never matched that file, so the matcher found nothing even when a pattern existed.
 TARGET_SECTIONS = (TARGET_SECTION, "## Отладка и фиксы")
 
-# Unicode multiplication sign used in pattern counters: [\xd7N]
-_COUNTER_RE = re.compile(r"\[\xd7(\d+)\]")
+# Counter forms: [×N], [×N+] and the fused [AVOID×N] / [REPEAT×N].
+_COUNTER_RE = re.compile(r"\[(?:AVOID|REPEAT)?×(\d+)\+?\]")
 
 
 def extract_fix_subject(commit_msg: str) -> str | None:
