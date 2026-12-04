@@ -8,6 +8,7 @@ via mocking stdin and run_git, without real git operations.
 import io
 import json
 import os
+import subprocess
 import sys
 
 # WHY: hooks live one level above tests/. insert(0) ensures priority
@@ -1608,6 +1609,158 @@ class TestPreCommitGuardMain:
 
         captured = capsys.readouterr()
         assert captured.err == ""
+
+
+@pytest.fixture
+def repo_on_fix(tmp_path):
+    """A real repository with `main` and `fix`, HEAD on `fix`."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
+    (repo / "README.md").write_text("seed\n", encoding="utf-8")
+    subprocess.run([*git, "add", "README.md"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "seed"], check=True)
+    subprocess.run([*git, "checkout", "-q", "-b", "fix"], check=True)
+    return repo.as_posix()
+
+
+class TestCommitAfterBranchSwitch:
+    """The branch is read before the command runs, so a switch to main inside the same
+    command has to be seen in its text (found by an acceptance run, 2026-12-04:
+    `git checkout main && git commit` from a feature branch was committed to main)."""
+
+    def run_guard(self, command, monkeypatch, capsys) -> str:
+        monkeypatch.setattr("sys.stdin", make_stdin(make_bash_input(command)))
+        import pre_commit_guard
+
+        try:
+            pre_commit_guard.main()
+        except SystemExit:
+            pass
+        return capsys.readouterr().out
+
+    @pytest.mark.parametrize(
+        "tail",
+        [
+            "git checkout main && git commit --allow-empty -m x",
+            "git switch main; git commit -m x",
+            "git checkout -q main && git branch --show-current && git commit -m x",
+            "git checkout master && git commit -m x",
+            "git checkout main\ngit commit -m x",
+            "git checkout main && git checkout . && git commit -m x",
+            "git checkout main && git checkout README.md && git commit -m x",
+            "git switch -C main && git commit -m x",
+        ],
+    )
+    def test_denies_commit_after_switch_to_protected(
+        self, tail, repo_on_fix, monkeypatch, capsys
+    ) -> None:
+        out = self.run_guard(f'cd "{repo_on_fix}" && {tail}', monkeypatch, capsys)
+        assert '"permissionDecision": "deny"' in out
+        assert "switches to" in out
+
+    def test_denies_with_matching_dash_c(self, repo_on_fix, monkeypatch, capsys) -> None:
+        command = f'git -C "{repo_on_fix}" checkout main && git -C "{repo_on_fix}" commit -m x'
+        out = self.run_guard(command, monkeypatch, capsys)
+        assert '"permissionDecision": "deny"' in out
+
+    @pytest.mark.parametrize(
+        "tail",
+        [
+            "git commit -m x",
+            "git checkout -b other && git commit -m x",
+            "git checkout -b other main && git commit -m x",
+            "git switch -c other main && git commit -m x",
+            "git checkout main && git checkout -b other && git commit -m x",
+            "git checkout main && git checkout fix && git commit -m x",
+            "git checkout main && git switch fix && git commit -m x",
+            "git checkout main -- README.md && git commit -m x",
+            "git checkout main README.md && git commit -m x",
+            "git checkout --detach main && git commit -m x",
+            "git commit -m x && git checkout main",
+            'git commit -m "then git checkout main"',
+            "echo git checkout main && git commit -m x",
+        ],
+    )
+    def test_allows_commit_that_does_not_land_on_protected(
+        self, tail, repo_on_fix, monkeypatch, capsys
+    ) -> None:
+        out = self.run_guard(f'cd "{repo_on_fix}" && {tail}', monkeypatch, capsys)
+        assert '"permissionDecision": "deny"' not in out
+
+    def test_switch_in_another_repo_is_not_attributed(
+        self, repo_on_fix, tmp_path, monkeypatch, capsys
+    ) -> None:
+        other = (tmp_path / "elsewhere").as_posix()
+        command = f'git -C "{other}" checkout main; git -C "{repo_on_fix}" commit -m x'
+        out = self.run_guard(command, monkeypatch, capsys)
+        assert '"permissionDecision": "deny"' not in out
+
+    @pytest.mark.parametrize(
+        "tail",
+        [
+            "git checkout main > /dev/null && git commit -m x",
+            "git checkout main 2> /dev/null && git commit -m x",
+            "git checkout main >/dev/null 2>&1 && git commit -m x",
+            "git -C . checkout main && git commit -m x",
+            "git checkout main && git -C . commit -m x",
+            "git checkout main && cd tests && git commit -m x",
+        ],
+    )
+    def test_denies_forms_found_by_review(self, tail, repo_on_fix, monkeypatch, capsys) -> None:
+        os.mkdir(os.path.join(repo_on_fix, "tests"))
+        out = self.run_guard(f'cd "{repo_on_fix}" && {tail}', monkeypatch, capsys)
+        assert '"permissionDecision": "deny"' in out
+
+    @pytest.mark.parametrize(
+        "tail",
+        [
+            "git checkout main && git pull && git checkout - && git commit -m x",
+            "git checkout main && git switch - && git commit -m x",
+            "git checkout main && git checkout @{-1} && git commit -m x",
+            "git checkout main && git pull && git checkout their && git commit -m x",
+            "git branch newb && git checkout main && git checkout newb && git commit -m x",
+        ],
+    )
+    def test_allows_return_from_protected_found_by_review(
+        self, tail, repo_on_fix, monkeypatch, capsys
+    ) -> None:
+        out = self.run_guard(f'cd "{repo_on_fix}" && {tail}', monkeypatch, capsys)
+        assert '"permissionDecision": "deny"' not in out
+
+    def test_cd_to_another_repo_after_switch(
+        self, repo_on_fix, tmp_path, monkeypatch, capsys
+    ) -> None:
+        other = tmp_path / "other"
+        other.mkdir()
+        subprocess.run(["git", "-C", str(other), "init", "-q", "-b", "feat"], check=True)
+        command = (
+            f'cd "{repo_on_fix}" && git checkout main && cd "{other.as_posix()}" && git commit -m x'
+        )
+        out = self.run_guard(command, monkeypatch, capsys)
+        assert "switches to" not in out
+
+    @pytest.mark.parametrize(
+        "command",
+        [
+            'cd "{repo}" && git status && (cd tests && ls) && git commit -m x',
+            '(cd "{repo}" && git commit -m x)',
+            '(cd "{repo}"; git status; git commit -m x)',
+        ],
+    )
+    def test_subshell_cd_does_not_crash_the_guard(
+        self, command, repo_on_fix, monkeypatch, capsys
+    ) -> None:
+        out = self.run_guard(command.format(repo=repo_on_fix), monkeypatch, capsys)
+        assert '"permissionDecision": "deny"' not in out
+
+    def test_subshell_cd_does_not_hide_the_switch(self, repo_on_fix, monkeypatch, capsys) -> None:
+        command = (
+            f'cd "{repo_on_fix}" && git checkout main && (cd /elsewhere && ls) && git commit -m x'
+        )
+        out = self.run_guard(command, monkeypatch, capsys)
+        assert "switches to" in out
 
 
 class TestReadmeTestCountFreshness:

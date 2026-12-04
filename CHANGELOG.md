@@ -5,6 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Commit guard: switch to main inside one command
+- `pre_commit_guard` now denies `git checkout main && git commit` and its `switch`, `-C` and
+  `cd` forms. The branch was read before the command ran, so from a feature branch such a command
+  committed to `main`. Text-level check: a switch inside `bash -c`, a subshell, an alias or a
+  script is not seen. A branch named like an existing directory may be denied after `main`.
+  Merges and pushes are not covered by this change.
+
 ### Instructions against wiring
 - `live_drift_guard` warns when a live `CLAUDE.md`, rule, agent, command or `SKILL.md` line names
   a hook listed in `~/.claude/disabled_hooks.txt` (and not still wired) without saying on that
