@@ -43,9 +43,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Status tags are read uppercase from the start of the entry line; a refutation tag at the end
   of the line, or a list item under a refuted header, reads as doubtful, and one anywhere on the
   line revokes "checked". The check line must carry a `YYYY-MM-DD` date outside code blocks.
+  A later refutation or conflict tag in the body, `[NEEDS-REAL-DATA]`, `[VERIFIED-SYNTHETIC]`
+  and `[WEAKENED]` also revoke it.
 - Limits: nothing re-runs a recorded check, and any dated text counts as one; a bare
   `[FALSIFIED]` tag is enough to hide a lesson; lowercase tags, and a refutation in the middle
-  of an unchecked title, are not read; `~~~` fences are not recognised; any `[HYPOTHESIS]`- or `[Weak ...]`-like tag on the line makes it doubtful;
+  of an unchecked title, are not read; a list entry dated without brackets does not end the entry
+  above it, which can then borrow its check line; `~~~` fences are not recognised; any `[HYPOTHESIS]`- or `[Weak ...]`-like tag on the line makes it doubtful;
   an uppercase category such as `[SUPERSEDED-DEPS]` counts as refuted; a bold
   `**[VERIFIED]**` header is listed as "not verified"; the
   weekly review does not count `[×3+]`; compaction splits only on `###` and now rarely merges

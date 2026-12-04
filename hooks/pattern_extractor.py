@@ -239,7 +239,8 @@ def build_reminder_message(
         "open the entry line. Tag [VERIFIED] only with a line",
         "'- Verified-by: YYYY-MM-DD, command or artifact, result' for a check that was run.",
         "New contradicting evidence: add [CONFLICTING] to the tags; once a check refutes the",
-        "entry, tag [FALSIFIED] and say what refuted it. Do not delete the entry.",
+        "entry, put [FALSIFIED] in the entry line instead of [VERIFIED] and say what refuted it.",
+        "Do not delete the entry.",
     ]
 
     return "\n".join(lines)

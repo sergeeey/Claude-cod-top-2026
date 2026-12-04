@@ -122,7 +122,8 @@ verdict (BUILD_LIGHT) that scoped it.
 
 Status tags are uppercase and open the entry line. A refutation tag at the end of that line
 reads as doubtful, and one anywhere on the line stops an entry from counting as checked. A list
-item under a refuted header reads as doubtful. A lowercase tag such as `[refuted]`, or an
+entry under a refuted header reads as doubtful. A refutation or `[CONFLICTING]` tag written in
+the body of a checked entry makes it doubtful: to refute it, change the entry line. A lowercase tag such as `[refuted]`, or an
 uppercase one in the middle of an unchecked entry's title, is **not read**: the lesson is offered
 as if it had no status.
 

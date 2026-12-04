@@ -588,3 +588,40 @@ class TestLessonStatusSecondReview:
             check=False,
         )
         assert done.returncode == 0, done.stderr
+
+
+class TestLessonStatusThirdReview:
+    """Ways an unverified or refuted lesson still came out checked; invented fixtures."""
+
+    @pytest.mark.parametrize(
+        "later",
+        [
+            "- Recurrence 2026-06-01: [FALSIFIED] did not reproduce",
+            "[FALSIFIED] re-run showed the opposite.",
+            "- **Status:** [REFUTED 2026-06-01] see incident",
+            "- Recurrence 2026-06-01: [CONFLICTING] new log disagrees",
+        ],
+    )
+    def test_contradiction_written_in_the_body_revokes_the_check(self, later):
+        text = f"### [VERIFIED] [AVOID] foo [×3]\n{CHECK}\n{later}\n"
+        assert parse_entries(text)[0].status == "doubtful"
+        assert per._checked_titles(text) == frozenset()
+
+    @pytest.mark.parametrize("tag", ["[NEEDS-REAL-DATA]", "[VERIFIED-SYNTHETIC]", "[WEAKENED]"])
+    def test_not_validated_markers_revoke_the_check(self, tag):
+        text = f"### [VERIFIED] [AVOID] foo [×3] {tag}\n{CHECK}\n"
+        assert parse_entries(text)[0].status == "doubtful"
+
+    def test_tagged_subheading_under_a_refuted_group_is_not_checked(self):
+        text = (
+            "## [FALSIFIED] [AVOID] old group\n"
+            f"### [VERIFIED] [AVOID] child [×3]\n{CHECK}\n"
+            "- [AVOID] another item\n"
+            f"## [VERIFIED] [AVOID] next group\n{CHECK}\n"
+        )
+        assert [e.status for e in parse_entries(text)] == [
+            "refuted",
+            "doubtful",
+            "doubtful",
+            "checked",
+        ]

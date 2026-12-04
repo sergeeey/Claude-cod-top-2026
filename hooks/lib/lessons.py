@@ -32,7 +32,9 @@ _SEVERITY_RE = re.compile(r"\[(CRITICAL|HIGH)\]")
 # Only explicit bracketed markers of this repository's evidence policy. Prose words such as
 # "hypothesis" are not matched: many lessons are ABOUT hypotheses.
 _UNCONFIRMED_RE = re.compile(
-    r"\[(?:UNKNOWN|WEAK|HYPOTHESIS|UNVERIFIED|CONFLICTING|SPECULATIVE)\b[^\]]*\]", re.IGNORECASE
+    r"\[(?:UNKNOWN|WEAK(?:ENED)?|HYPOTHESIS|UNVERIFIED|CONFLICTING|SPECULATIVE"
+    r"|NEEDS-REAL-DATA|VERIFIED-SYNTHETIC)\b[^\]]*\]",
+    re.IGNORECASE,
 )
 # Status tags count only inside the run of [tags] that opens the entry line, so a title that
 # merely mentions [FALSIFIED] does not hide the lesson. They are matched case-sensitively:
@@ -107,7 +109,17 @@ def header_status(line: str) -> str:
     return "checked" if checked else "unmarked"
 
 
-def _block_end(lines: list[str], start: int, fenced: set[int], at_items: bool = True) -> int:
+def _section_end(lines: list[str], start: int, fenced: set[int]) -> int:
+    """First heading of the same or a higher level after the heading at `start`."""
+    level = len(lines[start].split()[0])
+    for number in range(start + 1, len(lines)):
+        heading = _ANY_HEADING_RE.match(lines[number])
+        if number not in fenced and heading and len(heading.group(1)) <= level:
+            return number
+    return len(lines)
+
+
+def _block_end(lines: list[str], start: int, fenced: set[int]) -> int:
     own = _ANY_HEADING_RE.match(lines[start])
     level = len(own.group(1)) if own else 6
     for number in range(start + 1, len(lines)):
@@ -117,7 +129,7 @@ def _block_end(lines: list[str], start: int, fenced: set[int], at_items: bool = 
         # A deeper, untagged heading ("#### Details") is part of the entry.
         if heading and (len(heading.group(1)) <= level or _TAG_RE.search(lines[number])):
             return number
-        if at_items and _LEADING_TAG_RE.match(lines[number]):
+        if _LEADING_TAG_RE.match(lines[number]):
             return number
     return len(lines)
 
@@ -174,12 +186,17 @@ def parse_entries(content: str) -> list[Lesson]:
             if body not in fenced  # an example in a code block is not a record
         ):
             status = "unmarked"  # a bare tag is a claim
-        if _HEADER_RE.match(line):
-            refuted_until = (
-                _block_end(lines, number, fenced, at_items=False) if status == "refuted" else 0
-            )
-        elif number < refuted_until and status != "refuted":
-            status = "doubtful"  # an item under a refuted header is not trusted on its own
+        if status == "checked" and any(
+            tag.startswith((*_REFUTED_PREFIXES, "CONFLICTING"))
+            for body in range(number + 1, end)
+            if body not in fenced
+            for tag in _tag_words(lines[body])
+        ):
+            status = "doubtful"  # a later line contradicts the recorded check
+        if number < refuted_until and status != "refuted":
+            status = "doubtful"  # nothing under a refuted header is trusted on its own
+        elif status == "refuted" and _HEADER_RE.match(line):
+            refuted_until = max(refuted_until, _section_end(lines, number, fenced))
         entries.append(
             Lesson(
                 kind=tag.group(1),

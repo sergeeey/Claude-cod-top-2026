@@ -278,7 +278,7 @@ _COUNTER_DIGITS_RE = re.compile(r"×\d+\+?")
 # "[FALSIFIED_BY_RUN_7]" counts. Matching loosely only means fewer merges.
 _STATUS_RECORD_RE = re.compile(
     r"\[(?:VERIFIED|CONFIRMED|FALSIFIED|REFUTED|RETRACTED|SUPERSEDED|DISMISSED|CONFLICTING"
-    r"|HYPOTHESIS|UNKNOWN|WEAK|UNVERIFIED|SPECULATIVE)"
+    r"|HYPOTHESIS|UNKNOWN|WEAK|UNVERIFIED|SPECULATIVE|NEEDS-REAL-DATA)"
     r"|^\s*(?:[-*]\s+)?(?:\*\*)?(?:Verified-by|Проверено)(?:\*\*)?\s*[:：]",
     re.IGNORECASE | re.MULTILINE,
 )
