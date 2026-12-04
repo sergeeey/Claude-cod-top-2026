@@ -5,6 +5,47 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Instructions against wiring
+- `live_drift_guard` warns when a live `CLAUDE.md`, rule, agent, command or `SKILL.md` line names
+  a hook listed in `~/.claude/disabled_hooks.txt` (and not still wired) without saying on that
+  line that it is off. Warning only; code fences and optional mentions are skipped. It matches
+  text line by line: it does not show that a wired hook does what the text says. Known gaps:
+  Windows junctions and four-space indented code blocks.
+
+### Vault guard
+- `pre_vault_write` now also checks `MultiEdit` and the write tools of an `obsidian` or
+  `obsidian-vault` MCP server; before, `write_note` skipped every vault rule. MCP paths are read as
+  relative to `~/.claude/memory`, and only when that folder has `.obsidian`. The shipped
+  `core` MCP profile starts the server without a vault path, so it uses the working directory:
+  pass `~/.claude/memory` to the server, or the hook checks a different folder from the one
+  written; the `claude mcp add` hint printed at session start omits the path too.
+  Not covered: a rule folder spelled with another casing (`_AUTO`, `Projects`) where it does not
+  exist yet, or where the system does not restore the casing of an existing one (macOS, not
+  tested); the content of a moved `.canvas` or `.base` file; writes by Bash, PowerShell or other
+  programs, other MCP servers and tools. This is not a guard for every write into a vault. The
+  live `~/.claude` hook is not changed by this entry.
+- Compatibility: modelled on `@bitbonsai/mcpvault` 0.18.9 (latest on 2026-12-03), and compared by
+  hand with a real 0.18.9 server on a temporary vault on Windows; that comparison is not part of
+  the test suite and its script is not in the repository. The server is started unpinned
+  (`npx -y`): after a version change, re-read `normalizePath`, the write modes, frontmatter
+  merging, `patch_note`, `manage_tags` and the tool list before relying on the hook.
+  **An upgrade that keeps your `settings.json` does not add the new matcher group: copy it from
+  `hooks/settings.json`.**
+
+### Documentation
+- README claims brought in line with the repository: test floor and coverage badges (CI on
+  `4e74a68`: 5703 passed, 88%), always-on rule size, the PowerShell command (`install.ps1`), the MCP
+  profile table (the `deploy` profile ships no deployment servers, contrary to what it listed). The
+  "0 tokens hook overhead" badge and the deployment times were removed. `docs/methodology.md` got
+  the same corrections, and lost an unsourced "80% savings" and a stale hook count in a heading.
+- README no longer says that Validation Theater is flagged by hooks: those hooks are shipped but
+  not wired. Descriptions of `permission_policy`, `pre_commit_guard`, `input_guard` and several
+  hook events were corrected against the code; the secret-file prompt covers only some direct
+  reads. The Windows and plugin install notes now say what those routes do not install, and the
+  deny-rule list in `docs/methodology.md` is the one in `settings.json`. Removed: the comparison
+  numbers about another project, the size figures, per-skill token estimates, usage percentages,
+  and the counters inside the two images.
+
 ### Security
 - Hooks no longer answer `allow` when they have nothing against a call. `input_guard.py` and
   `agent_tool_scope_guard.py` stay silent unless they deny, and `scripts/redact.py` rewrites the
