@@ -10,9 +10,9 @@ if [ -z "$PROFILE" ] || [[ ! "$PROFILE" =~ ^(core|science|deploy)$ ]]; then
     echo "Usage: bash switch-profile.sh core|science|deploy"
     echo ""
     echo "Profiles:"
-    echo "  core     Context7, basic-memory, sequential-thinking, playwright, ollama"
-    echo "  science  core + ncbi-datasets, uniprot, pubmed-mcp"
-    echo "  deploy   core + vercel, netlify, supabase, sentry"
+    echo "  core     Context7, basic-memory, sequential-thinking, playwright, ollama, obsidian-vault"
+    echo "  science  Context7, basic-memory, sequential-thinking, playwright, ollama, ncbi-datasets, uniprot, pubmed-mcp"
+    echo "  deploy   Context7, basic-memory, sequential-thinking, playwright, ollama (add your own servers to deploy.json)"
     exit 1
 fi
 

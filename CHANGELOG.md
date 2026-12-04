@@ -25,6 +25,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   **An upgrade that keeps your `settings.json` does not add the new matcher group: copy it from
   `hooks/settings.json`.**
 
+### Documentation
+- README claims brought in line with the repository: test floor and coverage badges (CI on
+  `4e74a68`: 5703 passed, 88%), always-on rule size, the PowerShell command (`install.ps1`), the MCP
+  profile table (the `deploy` profile ships no deployment servers, contrary to what it listed). The
+  "0 tokens hook overhead" badge and the deployment times were removed. `docs/methodology.md` got
+  the same corrections, and lost an unsourced "80% savings" and a stale hook count in a heading.
+- README no longer says that Validation Theater is flagged by hooks: those hooks are shipped but
+  not wired. Descriptions of `permission_policy`, `pre_commit_guard`, `input_guard` and several
+  hook events were corrected against the code; the secret-file prompt covers only some direct
+  reads. The Windows and plugin install notes now say what those routes do not install, and the
+  deny-rule list in `docs/methodology.md` is the one in `settings.json`. Removed: the comparison
+  numbers about another project, the size figures, per-skill token estimates, usage percentages,
+  and the counters inside the two images.
+
 ### Security
 - Hooks no longer answer `allow` when they have nothing against a call. `input_guard.py` and
   `agent_tool_scope_guard.py` stay silent unless they deny, and `scripts/redact.py` rewrites the
