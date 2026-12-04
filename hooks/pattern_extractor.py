@@ -32,6 +32,14 @@ from lib.runtime import (
 )
 from lib.security import sanitize_text
 
+try:
+    from lib.lessons import header_status
+except ImportError:  # partial redeploy: the reminder still works, without status
+
+    def header_status(line):  # type: ignore[misc]
+        return "unmarked"
+
+
 # WHY: commit messages can contain prompt injection attempts.
 # Limit length and strip newlines before passing to additionalContext.
 MAX_COMMIT_MSG_LEN = 200
@@ -203,6 +211,10 @@ def build_reminder_message(
             # Strip existing [\xd7N] from header to avoid duplicate when counter is in header text
             header_display = _COUNTER_RE.sub("", header).strip()
             lines.append(f"  • {header_display} [{_MULT}{counter}]")
+            if header_status(header) == "refuted":
+                lines.append("    → Marked refuted: do NOT increment or apply it. If this commit")
+                lines.append("      contradicts the refutation, record the new evidence under it.")
+                continue
             lines.append(f"    → Same bug? Increment: [{_MULT}{counter}] → [{_MULT}{counter + 1}]")
             lines.append("      instead of creating a new block.")
         lines.append("")
@@ -223,6 +235,11 @@ def build_reminder_message(
         "",
         f'Tag [AVOID] = "do not repeat". [{_MULT}1] = first occurrence.',
         f"On recurrence change [{_MULT}1] → [{_MULT}2] and add a line '- Recurrence [date]: ...'",
+        "The counter is how often it was noticed, not verification. Status tags are uppercase and",
+        "open the entry line. Tag [VERIFIED] only with a line",
+        "'- Verified-by: YYYY-MM-DD, command or artifact, result' for a check that was run.",
+        "New contradicting evidence: add [CONFLICTING] to the tags; once a check refutes the",
+        "entry, tag [FALSIFIED] and say what refuted it. Do not delete the entry.",
     ]
 
     return "\n".join(lines)

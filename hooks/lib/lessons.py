@@ -6,6 +6,15 @@ more times from the "top recurring" list (found 2026-12-04).
 
 A lesson is a past record written by a person or a model. Nothing here verifies it; callers present
 it as something to check, not as a fact.
+
+Status of a whole lesson (rules/memory-protocol.md, "Lesson status"):
+- ``checked``  a [VERIFIED] or [CONFIRMED] tag at the start of the entry AND a ``Verified-by:`` /
+  ``Проверено:`` line in its block. It records that a check was written down, not that it was run.
+- ``refuted``  a [FALSIFIED] / [REFUTED] / [RETRACTED] / [SUPERSEDED] / [DISMISSED] tag there.
+  Callers no longer offer the entry; the text stays in the file.
+- ``doubtful`` an explicit [HYPOTHESIS] / [UNKNOWN] / [WEAK] / [CONFLICTING] style marker.
+- ``unmarked`` everything else, including all older entries: neither confirmed nor wrong.
+A marker inside the body belongs to one statement there and does not set the status.
 """
 
 from __future__ import annotations
@@ -25,6 +34,20 @@ _SEVERITY_RE = re.compile(r"\[(CRITICAL|HIGH)\]")
 _UNCONFIRMED_RE = re.compile(
     r"\[(?:UNKNOWN|WEAK|HYPOTHESIS|UNVERIFIED|CONFLICTING|SPECULATIVE)\b[^\]]*\]", re.IGNORECASE
 )
+# Status tags count only inside the run of [tags] that opens the entry line, so a title that
+# merely mentions [FALSIFIED] does not hide the lesson. They are matched case-sensitively:
+# "[Superseded deps]" and "[Verified builds]" are category tags, not statuses.
+_OPENING_TAGS_RE = re.compile(r"^[\s#>*+-]*(?:\d+[.)]\s+)?((?:\[[^\]\n]*\][\s*]*)+)")
+# A refutation written after the title is not trusted enough to hide the lesson, nor ignored.
+_CLOSING_TAGS_RE = re.compile(r"((?:\[[^\]\n]*\][\s*.:]*)+)$")
+_CHECKED_TAGS = frozenset({"VERIFIED", "VERIFIED-REAL", "CONFIRMED", "CONFIRMED-REAL"})
+_REFUTED_PREFIXES = ("FALSIFIED", "REFUTED", "RETRACTED", "SUPERSEDED", "DISMISSED")
+# Past tense on purpose: the "Проверка:" line of the error-to-lesson template says HOW to check.
+_CHECK_LINE_RE = re.compile(
+    r"^\s*(?:[-*]\s+)?(?:\*\*)?(?:Verified-by|Проверено)(?:\*\*)?\s*[:：].*\d{4}-\d{2}-\d{2}",
+    re.IGNORECASE,
+)
+_ANY_HEADING_RE = re.compile(r"^(#{1,6})\s")
 # An entry is a header carrying a tag, or a line that STARTS with the tag. A sentence that merely
 # mentions [AVOID] is not an entry.
 _HEADER_RE = re.compile(r"^#{2,4}\s+")
@@ -54,6 +77,49 @@ class Lesson(NamedTuple):
     date: str  # YYYY-MM-DD, or "" when the entry carries none
     unconfirmed: bool
     title: str
+    status: str = "unmarked"  # "checked", "refuted", "doubtful" or "unmarked"
+    start: int = 0  # line numbers of the entry block: [start, end)
+    end: int = 0
+
+
+def _tag_words(text: str) -> list[str]:
+    inner = re.findall(r"\[([^\]\n]*)\]", text)
+    return [re.split(r"[\s:]", tag.strip(), maxsplit=1)[0] for tag in inner]
+
+
+def header_status(line: str) -> str:
+    """Status that the entry line alone claims: "refuted", "doubtful", "checked" or "unmarked".
+
+    "checked" here is a claim; parse_entries also requires a recorded check line.
+    """
+    run = _OPENING_TAGS_RE.match(line)
+    tags = _tag_words(run.group(1)) if run else []
+    if any(tag.startswith(_REFUTED_PREFIXES) for tag in tags):
+        return "refuted"
+    checked = any(tag in _CHECKED_TAGS for tag in tags)
+    # A refutation written after the title cannot be told apart from a mention of the tag. At
+    # the end of the line it makes any entry doubtful; elsewhere it only revokes "checked".
+    closing = _CLOSING_TAGS_RE.search(line.rstrip())
+    late = _tag_words(line if checked else closing.group(1) if closing else "")
+    # a conflict outweighs an earlier [VERIFIED]
+    if _UNCONFIRMED_RE.search(line) or any(t.startswith(_REFUTED_PREFIXES) for t in late):
+        return "doubtful"
+    return "checked" if checked else "unmarked"
+
+
+def _block_end(lines: list[str], start: int, fenced: set[int], at_items: bool = True) -> int:
+    own = _ANY_HEADING_RE.match(lines[start])
+    level = len(own.group(1)) if own else 6
+    for number in range(start + 1, len(lines)):
+        if number in fenced:  # a "# comment" inside a code block is not a heading
+            continue
+        heading = _ANY_HEADING_RE.match(lines[number])
+        # A deeper, untagged heading ("#### Details") is part of the entry.
+        if heading and (len(heading.group(1)) <= level or _TAG_RE.search(lines[number])):
+            return number
+        if at_items and _LEADING_TAG_RE.match(lines[number]):
+            return number
+    return len(lines)
 
 
 def recurrence_count(line: str) -> int:
@@ -89,6 +155,7 @@ def parse_entries(content: str) -> list[Lesson]:
     entries: list[Lesson] = []
     lines = content.splitlines()
     fenced = _fenced_lines(lines)
+    refuted_until = 0  # end of the section opened by a refuted header
     for number, line in enumerate(lines):
         if number in fenced or "[YYYY" in line:  # template blocks and rows
             continue
@@ -99,17 +166,39 @@ def parse_entries(content: str) -> list[Lesson]:
             continue
         date = _DATE_RE.search(line)
         severity = _SEVERITY_RE.search(line)
+        end = _block_end(lines, number, fenced)
+        status = header_status(line)
+        if status == "checked" and not any(
+            _CHECK_LINE_RE.match(lines[body])
+            for body in range(number + 1, end)
+            if body not in fenced  # an example in a code block is not a record
+        ):
+            status = "unmarked"  # a bare tag is a claim
+        if _HEADER_RE.match(line):
+            refuted_until = (
+                _block_end(lines, number, fenced, at_items=False) if status == "refuted" else 0
+            )
+        elif number < refuted_until and status != "refuted":
+            status = "doubtful"  # an item under a refuted header is not trusted on its own
         entries.append(
             Lesson(
                 kind=tag.group(1),
                 times=recurrence_count(line),
                 severity=severity.group(1) if severity else "",
                 date=date.group(1) if date else "",
-                unconfirmed=bool(_UNCONFIRMED_RE.search(line)),
+                unconfirmed=status == "doubtful",
                 title=line.strip().lstrip("-*# ").strip(),
+                status=status,
+                start=number,
+                end=end,
             )
         )
     return entries
+
+
+def status_note(status: str) -> str:
+    """Prefix shown before a lesson. Unmarked entries get none: neither confirmed nor wrong."""
+    return {"checked": "(checked) ", "doubtful": "(unconfirmed) "}.get(status, "")
 
 
 def is_unconfirmed(line: str) -> bool:
@@ -127,12 +216,26 @@ def select_for_session(entries: list[Lesson], limit: int = 3) -> list[Lesson]:
     WHY three different rules: showing the first entries of the file meant an appended lesson
     was never shown; ranking by count alone pushes a CRITICAL lesson seen once out of sight,
     and ranking by severity alone does the same to a lesson that keeps recurring.
-    Unconfirmed entries are used only when nothing else is left.
+    Unconfirmed entries are used only when nothing else is left; refuted ones never.
+    At equal severity a checked lesson outranks a repeated unchecked one: the counter says how
+    often something was seen, not that it is true.
     """
-    remaining = [e for e in entries if e.kind == "AVOID"]
+    remaining = [e for e in entries if e.kind == "AVOID" and e.status != "refuted"]
     rules = (
-        lambda e: (not e.unconfirmed, severity_weight(e.severity), e.times, e.date),
-        lambda e: (not e.unconfirmed, e.times, severity_weight(e.severity), e.date),
+        lambda e: (
+            not e.unconfirmed,
+            severity_weight(e.severity),
+            e.status == "checked",
+            e.times,
+            e.date,
+        ),
+        lambda e: (
+            not e.unconfirmed,
+            e.times,
+            severity_weight(e.severity),
+            e.status == "checked",
+            e.date,
+        ),
         lambda e: (not e.unconfirmed, e.date),
     )
     chosen: list[Lesson] = []

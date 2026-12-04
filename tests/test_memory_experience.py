@@ -10,14 +10,20 @@ from __future__ import annotations
 
 import io
 import os
+import shutil
+import subprocess
 import sys
 import time
+from pathlib import Path
 from unittest.mock import patch
 
 import knowledge_librarian as kl
+import pattern_escalation_review as per
 import pattern_extractor
 import pre_compact
+import pytest
 import session_start
+from lib.lessons import parse_entries, select_for_session
 
 FAKE = "hunter2"  # invented value; the lesson path must not repeat it
 
@@ -271,3 +277,314 @@ class TestCountersInWriters:
     def test_recurrence_reminder_reads_fused_count(self):
         header = "### [2026-09-07] [AVOID×7] keyword hook"
         assert pattern_extractor._extract_counter(header, header + "\n", 0) == 7
+
+
+CHECK = "- Verified-by: 2026-03-02 pytest tests/test_alpha.py, 12 passed"
+
+
+class TestLessonStatus:
+    def test_tag_without_a_recorded_check_is_not_checked(self):
+        bare = parse_entries("### [2026-01-01] [AVOID] [VERIFIED] claim only\n- said so\n")
+        backed = parse_entries(f"### [2026-01-01] [AVOID] [VERIFIED] with a check\n{CHECK}\n")
+        russian = parse_entries("### [AVOID] [VERIFIED] x\n**Проверено:** 2026-01-02 прогон\n")
+        assert [e.status for e in bare] == ["unmarked"]
+        assert [e.status for e in backed] == ["checked"]
+        assert [e.status for e in russian] == ["checked"]
+
+    def test_the_how_to_check_line_of_the_template_is_not_a_performed_check(self):
+        text = "## [AVOID] [VERIFIED] x [×1]\n**Проверка:** grep must return nothing\n"
+        assert parse_entries(text)[0].status == "unmarked"
+
+    def test_check_line_of_the_next_entry_does_not_count(self):
+        text = f"### [AVOID] [VERIFIED] first\n### [AVOID] second\n{CHECK}\n"
+        assert [e.status for e in parse_entries(text)] == ["unmarked", "unmarked"]
+
+    def test_marker_in_the_body_or_in_the_title_text_does_not_set_the_status(self):
+        text = (
+            "### [2026-01-01] [AVOID] cache lesson\n- [HYPOTHESIS] one detail\n"
+            "### [2026-01-02] [AVOID] never present [FALSIFIED] claims as valid\n"
+        )
+        assert [e.status for e in parse_entries(text)] == ["unmarked", "unmarked"]
+
+    def test_conflicting_evidence_outweighs_an_earlier_check(self):
+        text = f"### [AVOID] [VERIFIED] [CONFLICTING] x\n{CHECK}\n"
+        assert parse_entries(text)[0].status == "doubtful"
+
+    def test_refuted_lesson_is_not_offered_by_the_librarian(self, monkeypatch, tmp_path):
+        _patterns(
+            monkeypatch,
+            tmp_path,
+            "### [2026-11-01] [AVOID×9] [CRITICAL] [FALSIFIED] alpha old claim",
+            "- Lesson: AVOID alpha at all costs",
+            "### [2026-11-02] [REPEAT] [SUPERSEDED] alpha old approach",
+            "### [2026-01-01] [AVOID] [HIGH] alpha still open",
+        )
+        shown = kl._query_patterns(["alpha"]) + kl._top_avoid_patterns(5)
+        shown += kl._query_repeat_patterns(["alpha"])
+        assert any("still open" in line for line in shown)
+        assert not any("old claim" in line or "old approach" in line for line in shown)
+        assert not any("at all costs" in line for line in shown)
+
+    def test_refuted_lesson_is_not_picked_for_session_start(self):
+        text = "### [2026-11-01] [AVOID×9] [CRITICAL] [FALSIFIED] old claim\n"
+        assert select_for_session(parse_entries(text)) == []
+
+    def test_checked_critical_outranks_repeated_unchecked_ones(self, monkeypatch, tmp_path):
+        lines = (
+            "### [2026-10-01] [AVOID×9] [CRITICAL] alpha repeated one",
+            "### [2026-10-02] [AVOID×8] [CRITICAL] alpha repeated two",
+            "### [2026-03-01] [AVOID×1] [CRITICAL] [VERIFIED] alpha checked",
+            CHECK,
+        )
+        path = _patterns(monkeypatch, tmp_path, *lines)
+        assert "alpha checked" in kl._top_avoid_patterns(5)[0]
+        assert kl._top_avoid_patterns(5)[0].lstrip("⚠ ").startswith("(checked)")
+        assert "alpha checked" in kl._query_patterns(["alpha"])[0]
+        entries = parse_entries(path.read_text(encoding="utf-8"))
+        assert "alpha checked" in select_for_session(entries)[0].title
+
+    def test_older_entry_carries_no_status_label(self, monkeypatch, tmp_path):
+        _patterns(monkeypatch, tmp_path, "### [2026-01-01] [AVOID×7] alpha older")
+        line = kl._top_avoid_patterns(5)[0]
+        assert "(checked)" not in line and "(unconfirmed)" not in line
+
+    def test_escalation_offers_promotion_only_for_checked_entries(self):
+        text = (
+            "### [2026-01-01] [AVOID×7] repeated but never checked\n"
+            "### [2026-01-02] [AVOID×3] [VERIFIED] bare tag only\n"
+            f"### [2026-01-03] [AVOID×3] [VERIFIED] backed by a check\n{CHECK}\n"
+            "### [2026-01-04] [AVOID×9] [FALSIFIED] refuted one\n"
+        )
+        message = per._format_message(
+            per._extract_escalation_candidates(text), per._checked_titles(text)
+        )
+        promotable, pending = message.split("Not verified", 1)
+        assert "backed by a check" in promotable
+        assert "never checked" in pending and "bare tag only" in pending
+        assert "never checked" not in promotable and "refuted one" not in message
+
+    def test_reminder_does_not_ask_to_increment_a_refuted_pattern(self):
+        message = pattern_extractor.build_reminder_message(
+            "abc1234", "fix: x", "x", [("[2026-01-01] [AVOID] [FALSIFIED] alpha", 2)]
+        )
+        assert "do NOT increment" in message and "Same bug?" not in message
+
+    def test_compaction_does_not_drop_a_refutation(self, tmp_path):
+        path = tmp_path / "patterns.md"
+        path.write_text(
+            "### [2026-01-01] [AVOID×9] cache warmup before alpha deploy breaks sessions\n"
+            "### [2026-02-01] [AVOID×2] [FALSIFIED] cache warmup before alpha deploy breaks "
+            "sessions\n- refuted by a control run\n",
+            encoding="utf-8",
+        )
+        assert pre_compact._dedup_patterns(path) == 0
+        assert "refuted by a control run" in path.read_text(encoding="utf-8")
+
+
+class TestLessonStatusReviewFindings:
+    """Cases an independent review broke on 2026-12-04; invented fixtures."""
+
+    FENCED = "```bash\n# run the check\npytest -q\n```\n"
+
+    def test_fenced_command_does_not_end_the_entry_before_its_check_line(self):
+        text = f"### [AVOID] [VERIFIED] x\n{self.FENCED}{CHECK}\n"
+        assert parse_entries(text)[0].status == "checked"
+
+    def test_refuted_body_stays_hidden_after_a_fenced_comment(self, monkeypatch, tmp_path):
+        _patterns(
+            monkeypatch,
+            tmp_path,
+            "### [FALSIFIED] [AVOID] alpha x",
+            self.FENCED + "- Lesson: AVOID alpha in body of refuted",
+        )
+        assert kl._query_patterns(["alpha"]) == []
+
+    def test_refuted_list_item_is_not_offered(self, monkeypatch, tmp_path):
+        _patterns(
+            monkeypatch,
+            tmp_path,
+            "- [FALSIFIED] [AVOID] alpha bullet refuted [×4]",
+            "- [2026-01-01] [FALSIFIED] [AVOID] alpha dated refuted",
+        )
+        assert kl._query_patterns(["alpha"]) == []
+
+    def test_refutation_tag_at_the_end_of_the_line_is_not_trusted(self):
+        text = "### [AVOID] alpha trailing [×5] [FALSIFIED]\n"
+        assert parse_entries(text)[0].status == "doubtful"
+
+    def test_category_tag_that_resembles_a_status_is_not_one(self):
+        text = (
+            "## [AVOID] [Superseded deps] pinned versions drift [×1]\n"
+            "## [AVOID] [Verified builds] cache is stale [×1]\n**Проверено:** прогон\n"
+        )
+        assert [e.status for e in parse_entries(text)] == ["unmarked", "unmarked"]
+
+    def test_body_line_of_a_checked_entry_is_not_labelled_checked(self, monkeypatch, tmp_path):
+        _patterns(
+            monkeypatch,
+            tmp_path,
+            "### [VERIFIED] [AVOID] main claim",
+            CHECK.replace("alpha", "beta"),
+            "- Side note: AVOID alpha too [×2] (never checked)",
+        )
+        assert all("(checked)" not in line for line in kl._query_patterns(["alpha"]))
+
+    def test_same_title_unchecked_entry_is_not_offered_for_promotion(self):
+        text = (
+            f"### [VERIFIED] [AVOID×3] same title\n{CHECK}\n"
+            "### [VERIFIED] [AVOID] same title [×5]\n- no check recorded\n"
+        )
+        message = per._format_message(
+            per._extract_escalation_candidates(text), per._checked_titles(text)
+        )
+        assert "Checked (a check is recorded)" not in message
+
+    def test_compaction_keeps_a_suffixed_refutation_tag(self, tmp_path):
+        path = tmp_path / "patterns.md"
+        title = "cache warmup before alpha deploy breaks sessions"
+        path.write_text(
+            f"### [AVOID] [FALSIFIED_BY_RUN_7] {title} [×1]\n- refuted by run 7\n"
+            f"### [AVOID] {title} [×3]\n",
+            encoding="utf-8",
+        )
+        pre_compact._dedup_patterns(path)
+        assert "refuted by run 7" in path.read_text(encoding="utf-8")
+
+    @pytest.mark.parametrize(
+        "extra",
+        [
+            "## [FALSIFIED] [AVOID] other lesson\n- refuted by control run",
+            "- Verified-by: 2026-12-01 pytest 3 passed",
+        ],
+    )
+    def test_compaction_keeps_a_status_or_check_inside_the_body(self, tmp_path, extra):
+        path = tmp_path / "patterns.md"
+        title = "cache warmup before alpha deploy breaks sessions"
+        path.write_text(
+            f"### [AVOID] {title} [×1]\nbody\n{extra}\n### [AVOID] {title} [×3]\n",
+            encoding="utf-8",
+        )
+        pre_compact._dedup_patterns(path)
+        assert extra.splitlines()[-1] in path.read_text(encoding="utf-8")
+
+    def test_refutation_mentioned_inside_a_title_does_not_change_its_status(self):
+        text = "## [AVOID] never delete a [FALSIFIED] entry from the file [×1]"
+        assert parse_entries(text)[0].status == "unmarked"
+
+    def test_hooks_still_import_with_an_older_lessons_module(self, tmp_path):
+        hooks = Path(__file__).resolve().parent.parent / "hooks"
+        copy = tmp_path / "hooks"
+        shutil.copytree(hooks, copy, ignore=shutil.ignore_patterns("__pycache__"))
+        (copy / "lib" / "lessons.py").write_text("", encoding="utf-8")  # no new names
+        code = "; ".join(
+            [
+                "import pattern_escalation_review as per, pattern_extractor as pe",
+                "assert per._checked_titles('## [VERIFIED] [AVOID] x') == frozenset()",
+                "assert 'x' in pe.build_reminder_message('a', 'fix: x', 'x', [('[AVOID] x', 1)])",
+            ]
+        )
+        done = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=copy,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        assert done.returncode == 0, done.stderr
+
+
+class TestLessonStatusSecondReview:
+    """Cases the second independent review broke on 2026-12-04; invented fixtures."""
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            "```\n- Verified-by: 2026-12-01 example\n```",  # an example, not a record
+            "- Verified-by: TBD",
+            "**Проверено:** не запускалась",
+            "**Проверено:** дата, команда или артефакт, результат",  # template left unfilled
+        ],
+    )
+    def test_not_a_recorded_check(self, body):
+        assert parse_entries(f"### [AVOID] [VERIFIED] x\n{body}\n")[0].status == "unmarked"
+
+    def test_unclosed_fence_does_not_borrow_the_next_entrys_check(self):
+        text = (
+            "### [AVOID] [VERIFIED] alpha bare claim\n```bash\necho\n"
+            f"### [AVOID] beta lesson\n{CHECK}\n```\nx\n```\n"
+        )
+        assert parse_entries(text)[0].status != "checked"
+
+    @pytest.mark.parametrize("tail", ["[FALSIFIED] by run 7", "[FALSIFIED]:"])
+    def test_refutation_after_the_title_overrides_a_check(self, tail):
+        text = f"### [AVOID] [VERIFIED] delta claim [×3] {tail}\n{CHECK}\n"
+        assert parse_entries(text)[0].status == "doubtful"
+
+    def test_subheading_does_not_release_a_refuted_body(self, monkeypatch, tmp_path):
+        _patterns(
+            monkeypatch,
+            tmp_path,
+            "### [FALSIFIED] [AVOID] alpha old claim",
+            "#### Details",
+            "- AVOID alpha at all costs",
+        )
+        assert kl._query_patterns(["alpha"]) == []
+
+    def test_items_under_a_refuted_header_are_not_trusted(self):
+        text = (
+            "## [FALSIFIED] [AVOID] alpha old claim\n"
+            "- [AVOID] alpha: always retry three times\n"
+            "## [AVOID] beta separate\n"
+        )
+        assert [e.status for e in parse_entries(text)] == ["refuted", "doubtful", "unmarked"]
+
+    @pytest.mark.parametrize("marker", ["1.", "+"])
+    def test_other_list_markers_carry_their_tags(self, monkeypatch, tmp_path, marker):
+        _patterns(monkeypatch, tmp_path, f"{marker} [FALSIFIED] [AVOID] alpha listed [×4]")
+        assert kl._query_patterns(["alpha"]) == []
+
+    def test_fenced_copy_is_not_a_promotion_candidate(self):
+        text = (
+            f"## [AVOID] [VERIFIED] alpha thing [×3]\n{CHECK}\n"
+            "```\n## [AVOID] [VERIFIED] alpha thing [×7]\n```\n"
+        )
+        assert [count for _, count in per._extract_escalation_candidates(text)] == [3]
+
+    def test_compaction_keeps_a_doubt_marker(self, tmp_path):
+        path = tmp_path / "patterns.md"
+        title = "cache warmup before alpha deploy breaks sessions"
+        path.write_text(
+            f"### [AVOID] [HYPOTHESIS] {title} [×1]\n### [AVOID] {title} [×3]\n",
+            encoding="utf-8",
+        )
+        pre_compact._dedup_patterns(path)
+        assert "[HYPOTHESIS]" in path.read_text(encoding="utf-8")
+
+    def test_weekly_review_survives_a_lessons_module_without_status(self, tmp_path):
+        hooks = Path(__file__).resolve().parent.parent / "hooks"
+        copy = tmp_path / "hooks"
+        shutil.copytree(hooks, copy, ignore=shutil.ignore_patterns("__pycache__"))
+        older = [
+            "from collections import namedtuple",
+            "def parse_entries(content): return [namedtuple('L', 'title')('x')]",
+            "def _fenced_lines(lines): return set()",
+        ]
+        (copy / "lib" / "lessons.py").write_text("\n".join(older), encoding="utf-8")
+        code = "; ".join(
+            [
+                "import pattern_escalation_review as per",
+                "t = '## [AVOID] x [\\u00d73]'",
+                "assert per._extract_escalation_candidates(t)",
+                "assert per._checked_titles(t) == frozenset()",
+            ]
+        )
+        done = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=copy,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        assert done.returncode == 0, done.stderr

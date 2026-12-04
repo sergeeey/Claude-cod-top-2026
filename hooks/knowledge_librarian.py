@@ -24,11 +24,13 @@ from lib.discovery import find_project_memory
 from lib.lessons import ASSIGNMENT_SECRET_RE as _LESSON_ASSIGNMENT_SECRET_RE
 from lib.lessons import (
     first_tag,
+    header_status,
     is_unconfirmed,
     line_date,
     parse_entries,
     playbook_is_stale,
     severity_weight,
+    status_note,
 )
 from lib.runtime import emit_hook_result, hook_main, parse_stdin
 from lib.security import redact_secrets
@@ -377,12 +379,22 @@ def _query_patterns(keywords: list[str]) -> list[str]:
     except OSError:
         return []
 
-    # (sort key, rendered line): confirmed before unconfirmed, then newest first.
-    critical: list[tuple[tuple[bool, str], str]] = []
-    high: list[tuple[tuple[bool, str], str]] = []
-    low: list[tuple[tuple[bool, str], str]] = []
+    # (sort key, rendered line): doubtful last, checked first, then newest.
+    critical: list[tuple[tuple[bool, bool, str], str]] = []
+    high: list[tuple[tuple[bool, bool, str], str]] = []
+    low: list[tuple[tuple[bool, bool, str], str]] = []
+    # Status belongs to the whole entry, so a line takes it from the block it sits in.
+    entries = parse_entries(content)
+    status_of = {n: e.status for e in entries for n in range(e.start, e.end)}
+    starts = {e.start for e in entries}
 
-    for line in content.splitlines():
+    for number, line in enumerate(content.splitlines()):
+        status = status_of.get(number, "unmarked")
+        own = header_status(line)  # a list item can carry its own tags
+        if "refuted" in (status, own):
+            continue
+        if status == "checked" and number not in starts:
+            status = "unmarked"  # the recorded check covers the entry's claim, not every line
         # WHY: match both [AVOID] (old format) and [AVOID×N] (new severity format)
         if "AVOID" not in line and "[×" not in line:
             continue
@@ -392,9 +404,9 @@ def _query_patterns(keywords: list[str]) -> list[str]:
             continue
         # WHY: redact before truncation, so no secret value reaches the injected context.
         clean = _scrub_lesson(line.strip().lstrip("- ").strip())
-        unconfirmed = is_unconfirmed(line)
-        note = "(unconfirmed) " if unconfirmed else ""
-        key = (not unconfirmed, line_date(line))
+        unconfirmed = "doubtful" in (status, own) or is_unconfirmed(line)
+        note = status_note("doubtful" if unconfirmed else status)
+        key = (not unconfirmed, status == "checked", line_date(line))
         if "[CRITICAL]" in line:
             critical.append((key, f"  ⚠ {note}[CRITICAL] {clean[:120]}"))
         elif "[HIGH]" in line:
@@ -402,7 +414,7 @@ def _query_patterns(keywords: list[str]) -> list[str]:
         else:
             low.append((key, f"  ⚠ {note}{clean[:120]}"))
 
-    def newest(bucket: list[tuple[tuple[bool, str], str]]) -> list[str]:
+    def newest(bucket: list[tuple[tuple[bool, bool, str], str]]) -> list[str]:
         return [text for _, text in sorted(bucket, key=lambda item: item[0], reverse=True)]
 
     # WHY: show highest severity first; fall back to low only if nothing else found
@@ -428,13 +440,12 @@ def _query_repeat_patterns(keywords: list[str], limit: int = 2) -> list[str]:
     matched = [
         entry
         for entry in parse_entries(content)
-        if entry.kind == "REPEAT" and any(kw in entry.title.lower() for kw in keywords)
+        if entry.kind == "REPEAT"
+        and entry.status != "refuted"
+        and any(kw in entry.title.lower() for kw in keywords)
     ]
-    matched.sort(key=lambda e: (not e.unconfirmed, e.date), reverse=True)
-    return [
-        f"  ✓ {'(unconfirmed) ' if e.unconfirmed else ''}{_scrub_lesson(e.title)[:120]}"
-        for e in matched[:limit]
-    ]
+    matched.sort(key=lambda e: (not e.unconfirmed, e.status == "checked", e.date), reverse=True)
+    return [f"  ✓ {status_note(e.status)}{_scrub_lesson(e.title)[:120]}" for e in matched[:limit]]
 
 
 def _top_avoid_patterns(limit: int = 5) -> list[str]:
@@ -455,15 +466,21 @@ def _top_avoid_patterns(limit: int = 5) -> list[str]:
     except OSError:
         return []
 
-    avoid = [entry for entry in parse_entries(content) if entry.kind == "AVOID"]
+    avoid = [e for e in parse_entries(content) if e.kind == "AVOID" and e.status != "refuted"]
     avoid.sort(
-        key=lambda e: (not e.unconfirmed, severity_weight(e.severity), e.times, e.date),
+        key=lambda e: (
+            not e.unconfirmed,
+            severity_weight(e.severity),
+            e.status == "checked",
+            e.times,
+            e.date,
+        ),
         reverse=True,
     )
     out: list[str] = []
     for entry in avoid[:limit]:
         prefix = f"[{entry.severity}] " if entry.severity else ""
-        note = "(unconfirmed) " if entry.unconfirmed else ""
+        note = status_note(entry.status)
         # WHY: redact before truncation, so no secret value reaches the injected context.
         clean = _scrub_lesson(entry.title)[:120]
         out.append(f"  ⚠ {note}{prefix}[×{entry.times}] {clean}")

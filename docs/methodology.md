@@ -493,7 +493,7 @@ The anti-hallucination core. Every factual claim is marked:
 |-----|---------|
 | `[REPEAT]` | Proven approach, use again |
 | `[AVOID]` | Mistake or anti-pattern, do not repeat |
-| `[xN]` | Occurrence counter. [x3] = seen 3 times, treat as hard rule |
+| `[xN]` | How often it was noticed. It is not verification and does not make a rule |
 
 ### Scope Fence (drift prevention)
 

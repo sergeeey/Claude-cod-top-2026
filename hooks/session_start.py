@@ -548,7 +548,9 @@ def print_accumulated_lessons() -> None:
             entries = parse_entries(patterns.read_text(encoding="utf-8", errors="ignore"))
             for entry in select_for_session(entries):
                 title = ASSIGNMENT_SECRET_RE.sub(r"\1=[REDACTED]", entry.title)
-                note = "(не подтверждено) " if entry.unconfirmed else ""
+                note = {"checked": "(проверено) ", "doubtful": "(не подтверждено) "}.get(
+                    getattr(entry, "status", "unmarked"), ""
+                )
                 out.append(f"  ⚠ {note}{redact_secrets(title)}")
 
         # WHY canonical-first (fixed 2026-07-29): same fix as patterns.md above --

@@ -273,6 +273,15 @@ def _create_progressive_summary(active_path: Path) -> bool:
 _COUNTER_RE = re.compile(r"\[(?:AVOID|REPEAT)?×(\d+)\+?\]")
 # Strips the digits only, so the AVOID/REPEAT word stays part of the compared title.
 _COUNTER_DIGITS_RE = re.compile(r"×\d+\+?")
+# An entry that records a check, a refutation or a doubt, in its heading or body, is never merged
+# away: dropping it would leave the unchecked or refuted claim standing on its own. No trailing \b:
+# "[FALSIFIED_BY_RUN_7]" counts. Matching loosely only means fewer merges.
+_STATUS_RECORD_RE = re.compile(
+    r"\[(?:VERIFIED|CONFIRMED|FALSIFIED|REFUTED|RETRACTED|SUPERSEDED|DISMISSED|CONFLICTING"
+    r"|HYPOTHESIS|UNKNOWN|WEAK|UNVERIFIED|SPECULATIVE)"
+    r"|^\s*(?:[-*]\s+)?(?:\*\*)?(?:Verified-by|Проверено)(?:\*\*)?\s*[:：]",
+    re.IGNORECASE | re.MULTILINE,
+)
 
 # WHY: ISO 8601 date (YYYY-MM-DD) is the project-wide convention for timestamps.
 # We accept an optional time component (space or T + HH:MM…) so the same regex
@@ -353,14 +362,16 @@ def _dedup_patterns(patterns_path: Path) -> int:
 
     for candidate_heading, candidate_body in entries:
         duplicate_found = False
-        for i, (kept_heading, _) in enumerate(kept):
+        for i, (kept_heading, kept_body) in enumerate(kept):
             # WHY: strip the counter and tag tokens for a cleaner title comparison
             title_a = _COUNTER_DIGITS_RE.sub("", kept_heading).lstrip("#").strip()
             title_b = _COUNTER_DIGITS_RE.sub("", candidate_heading).lstrip("#").strip()
 
             # An [AVOID] and a [REPEAT] on one topic disagree; dropping one hides that.
             same_kind = ("[REPEAT" in kept_heading) == ("[REPEAT" in candidate_heading)
-            if same_kind and _word_overlap(title_a, title_b) > 0.8:
+            both = [kept_heading, *kept_body, candidate_heading, *candidate_body]
+            has_status = _STATUS_RECORD_RE.search("\n".join(both))
+            if same_kind and not has_status and _word_overlap(title_a, title_b) > 0.8:
                 # Duplicate — keep whichever has the higher counter
                 if _extract_counter(candidate_heading) > _extract_counter(kept_heading):
                     kept[i] = (candidate_heading, candidate_body)

@@ -28,6 +28,32 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - `pattern_extractor` and `pre_compact` read the fused counter form too.
 - The live `~/.claude` hooks are not changed by this entry.
 
+### Lesson status
+- A whole lesson is `checked` (a `[VERIFIED]`/`[CONFIRMED]` tag that opens the line **and** a
+  `Verified-by:` / `Проверено:` line), `refuted`, `doubtful` or `unmarked`; older entries stay
+  `unmarked` (`rules/memory-protocol.md`).
+- Refuted lessons are no longer offered by session start, the librarian or the weekly review.
+- At equal severity a checked lesson ranks above unchecked ones however often they recurred.
+- The weekly review proposes promotion only for checked lessons; the rule that read `[×3]` as a
+  hard rule is replaced.
+- Compaction no longer merges an entry that carries a check or refutation tag. Without this, the
+  change above that reads fused counters made it drop a refutation and keep the older claim.
+- `error-to-lesson` writes to `patterns.md`, not to the `_auto/` file that readers use only when
+  the canonical one is absent.
+- Status tags are read uppercase from the start of the entry line; a refutation tag at the end
+  of the line, or a list item under a refuted header, reads as doubtful, and one anywhere on the
+  line revokes "checked". The check line must carry a `YYYY-MM-DD` date outside code blocks.
+- Limits: nothing re-runs a recorded check, and any dated text counts as one; a bare
+  `[FALSIFIED]` tag is enough to hide a lesson; lowercase tags, and a refutation in the middle
+  of an unchecked title, are not read; `~~~` fences are not recognised; any `[HYPOTHESIS]`- or `[Weak ...]`-like tag on the line makes it doubtful;
+  an uppercase category such as `[SUPERSEDED-DEPS]` counts as refuted; a bold
+  `**[VERIFIED]**` header is listed as "not verified"; the
+  weekly review does not count `[×3+]`; compaction splits only on `###` and now rarely merges
+  entries that carry evidence markers; wiki entries are not covered; `goal_state` and the
+  reviewer cap still accept a statement as proof of recovery.
+- Deployment: copy `lib/lessons.py` first; `knowledge_librarian` does not start without the new
+  one. `pattern_escalation_review` and `pattern_extractor` start but then ignore status.
+
 ### Instructions against wiring
 - `live_drift_guard` warns when a live `CLAUDE.md`, rule, agent, command or `SKILL.md` line names
   a hook listed in `~/.claude/disabled_hooks.txt` (and not still wired) without saying on that
