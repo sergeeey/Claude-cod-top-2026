@@ -12,6 +12,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   script is not seen. A branch named like an existing directory may be denied after `main`.
   Merges and pushes are not covered by this change.
 
+### Post-commit reindex no longer installs packages
+- `gitnexus_reindex` ran `npx gitnexus analyze` after each commit. With no terminal, npx installs
+  a missing package without asking. It now passes `--no-install`: nothing is downloaded, and
+  only an installed or already cached `gitnexus` runs.
+
 ### Retrieval of recorded lessons
 - Lessons written as `[AVOID×N]` were missing from the "top recurring" list: the reader matched
   the literal `[AVOID]` only. Entry parsing for the two readers (`knowledge_librarian`,
