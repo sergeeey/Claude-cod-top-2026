@@ -66,6 +66,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Deployment: copy `lib/lessons.py` first; `knowledge_librarian` does not start without the new
   one. `pattern_escalation_review` and `pattern_extractor` start but then ignore status.
 
+### Plugins in the settings template
+- `hooks/settings.json` no longer enables `skill-creator`, `hookify` and
+  `claude-md-management`, no longer lists two plugins as disabled, and no longer registers a
+  plugin marketplace. A new install does not choose plugins for you; add the ones you want from
+  `/plugin`.
+- **Reinstalling over your own `settings.json` can replace the whole file, plugin choices
+  included.** Before, a replacement wrote the template's own plugin entries back; now it
+  writes none. `install.ps1` (standard, full, `-Target hooks`) always overwrites, after copying
+  `~/.claude` to `~/.claude.backup.<time>`. `install.sh` keeps a differing file under
+  `--non-interactive`; it replaces it, with a backup beside it, if you press Enter or answer `r`
+  at the prompt, or run it with `--non-interactive --force-replace`. Afterwards take your
+  entries from the backup or add them again.
+
 ### Instructions against wiring
 - `live_drift_guard` warns when a live `CLAUDE.md`, rule, agent, command or `SKILL.md` line names
   a hook listed in `~/.claude/disabled_hooks.txt` (and not still wired) without saying on that

@@ -1,12 +1,4 @@
 {
-  "extraKnownMarketplaces": {
-    "claude-plugins-official": {
-      "source": {
-        "source": "github",
-        "repo": "anthropics/claude-plugins-official"
-      }
-    }
-  },
   "permissions": {
     "allow": [
       "Bash(*)",
@@ -842,13 +834,6 @@
   "statusLine": {
     "type": "command",
     "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/statusline.py"
-  },
-  "enabledPlugins": {
-    "context7@claude-plugins-official": false,
-    "github@claude-plugins-official": false,
-    "skill-creator@claude-plugins-official": true,
-    "hookify@claude-plugins-official": true,
-    "claude-md-management@claude-plugins-official": true
   },
   "autoUpdatesChannel": "stable",
   "worktree": {

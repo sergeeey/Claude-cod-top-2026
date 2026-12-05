@@ -119,3 +119,10 @@ def test_the_shell_installer_installs_what_it_wires(tmp_path):
     _install(home, [BASH, "install.sh", "--non-interactive", "--profile=standard"])
 
     _assert_wired_scripts_load(home)
+
+
+def test_template_does_not_choose_plugins_for_the_user():
+    """A new user picks plugins; the shipped template enables none and adds no marketplace."""
+    template = json.loads((ROOT / "hooks" / "settings.json").read_text(encoding="utf-8"))
+    assert "enabledPlugins" not in template
+    assert "extraKnownMarketplaces" not in template
