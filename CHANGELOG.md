@@ -12,6 +12,60 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   script is not seen. A branch named like an existing directory may be denied after `main`.
   Merges and pushes are not covered by this change.
 
+### Retrieval of recorded lessons
+- Lessons written as `[AVOID×N]` were missing from the "top recurring" list: the reader matched
+  the literal `[AVOID]` only. Entry parsing for the two readers (`knowledge_librarian`,
+  `session_start`) now lives in `hooks/lib/lessons.py`.
+- Session start shows the most severe lesson, the most repeated one and the newest one, not the
+  first three in the file. It now applies the same redaction as the librarian: it covers some
+  `name=value` assignments and known token shapes, not every way to write a secret.
+- With three places, a lesson that used to show only because it stood high in the file may no
+  longer appear unless the task's words match it.
+- Matching `[REPEAT]` lessons are listed next to the matching `[AVOID]` ones; at equal severity
+  the newer lesson comes first; compaction no longer merges an `[AVOID]` with a `[REPEAT]`, and
+  keeps the entry with the larger fused counter.
+- Lessons are introduced as past records to verify, not as facts. Only bracketed markers
+  (`[UNKNOWN]`, `[WEAK]`, `[HYPOTHESIS]`, ...) mark one as unconfirmed; prose is not read.
+- A `playbook.md` not rewritten for 14 days is no longer printed as the current best approach.
+- Not changed: matching is by shared words only; wiki-only lessons are not matched by these
+  readers; a lesson from one project is offered in any project; duplicates are still shown.
+- `/evolve-solution` and `/revive-project` now say which of the hooks they list are dormant.
+- Deployment: `knowledge_librarian` and `session_start` need `hooks/lib/lessons.py`; copy it
+  first. Without it the librarian does not start and session start prints no lessons.
+- `pattern_extractor` and `pre_compact` read the fused counter form too.
+- The live `~/.claude` hooks are not changed by this entry.
+
+### Lesson status
+- A whole lesson is `checked` (a `[VERIFIED]`/`[CONFIRMED]` tag that opens the line **and** a
+  `Verified-by:` / `Проверено:` line), `refuted`, `doubtful` or `unmarked`; older entries stay
+  `unmarked` (`rules/memory-protocol.md`).
+- Refuted lessons are no longer offered by session start, the librarian or the weekly review.
+- At equal severity a checked lesson ranks above unchecked ones however often they recurred.
+- The weekly review proposes promotion only for checked lessons; the rule that read `[×3]` as a
+  hard rule is replaced.
+- Compaction no longer merges an entry that carries a check or refutation tag. Without this, the
+  change above that reads fused counters made it drop a refutation and keep the older claim.
+- `error-to-lesson` writes to `patterns.md`, not to the `_auto/` file that readers use only when
+  the canonical one is absent.
+- Status tags are read uppercase from the start of the entry line; a refutation tag at the end
+  of the line, or a list item under a refuted header, reads as doubtful, and one anywhere on the
+  line revokes "checked". The check line must carry a `YYYY-MM-DD` date outside code blocks.
+  A later refutation or conflict tag in the body, `[NEEDS-REAL-DATA]`, `[VERIFIED-SYNTHETIC]`
+  and `[WEAKENED]` also revoke it.
+- A check line that stands below another lesson's line (`- [VERIFIED] [AVOID] ...`,
+  `1. [AVOID] ...`) is no longer credited to the entry above. Such a line is still not read as
+  an entry of its own unless the kind comes first.
+- Limits: nothing re-runs a recorded check, and any dated text counts as one; a bare
+  `[FALSIFIED]` tag is enough to hide a lesson; lowercase tags, and a refutation in the middle
+  of an unchecked title, are not read; `~~~` fences are not recognised; any `[HYPOTHESIS]`- or `[Weak ...]`-like tag on the line makes it doubtful;
+  an uppercase category such as `[SUPERSEDED-DEPS]` counts as refuted; a bold
+  `**[VERIFIED]**` header is listed as "not verified"; the
+  weekly review does not count `[×3+]`; compaction splits only on `###` and now rarely merges
+  entries that carry evidence markers; wiki entries are not covered; `goal_state` and the
+  reviewer cap still accept a statement as proof of recovery.
+- Deployment: copy `lib/lessons.py` first; `knowledge_librarian` does not start without the new
+  one. `pattern_escalation_review` and `pattern_extractor` start but then ignore status.
+
 ### Instructions against wiring
 - `live_drift_guard` warns when a live `CLAUDE.md`, rule, agent, command or `SKILL.md` line names
   a hook listed in `~/.claude/disabled_hooks.txt` (and not still wired) without saying on that
