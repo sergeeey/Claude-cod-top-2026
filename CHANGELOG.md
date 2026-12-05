@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Windows install instructions
+- New `docs/windows-install.md`: the one tested path (`install.sh` from Git Bash into an empty
+  profile), first use, permissions, limits and rollback. The README now sends Windows users there
+  instead of `install.ps1`, which nests the skills and replaces existing settings.
+
 ### Commit guard: switch to main inside one command
 - `pre_commit_guard` now denies `git checkout main && git commit` and its `switch`, `-C` and
   `cd` forms. The branch was read before the command ran, so from a feature branch such a command
