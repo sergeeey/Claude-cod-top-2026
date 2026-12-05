@@ -52,6 +52,7 @@ triggers: ["/error-to-lesson", "что мы узнали", "зафиксируй
 **Root Cause:** реальная причина (не симптом)
 **Fix:** что именно исправить
 **Проверка:** как убедиться что не повторится
+**Проверено:** ГГГГ-ММ-ДД, команда или артефакт, результат — ТОЛЬКО если проверка запускалась
 
 **Kill criterion:** при каких условиях немедленно rollback
 **Контекст:** в каких ситуациях особенно вероятно
@@ -65,17 +66,21 @@ triggers: ["/error-to-lesson", "что мы узнали", "зафиксируй
 
 ### 3a. Запись паттерна в `patterns.md`
 
-Автоматически добавляю в `~/.claude/memory/_auto/patterns.md`
-(или `~/.claude/memory/patterns.md` — см. memory-protocol.md):
+Добавляю в `~/.claude/memory/patterns.md`. `_auto/patterns.md` читается только если
+канонического файла нет; при наличии обоих запись туда никто не увидит
+(правило выбора пути — memory-protocol.md):
 
 ```bash
-echo "" >> ~/.claude/memory/_auto/patterns.md
-echo "## [AVOID] [Название] [×1]" >> ~/.claude/memory/_auto/patterns.md
-echo "..." >> ~/.claude/memory/_auto/patterns.md
+echo "" >> ~/.claude/memory/patterns.md
+echo "## [AVOID] [Название] [×1]" >> ~/.claude/memory/patterns.md
+echo "..." >> ~/.claude/memory/patterns.md
 ```
 
 Если такой паттерн уже есть → инкрементирую счётчик `[×N]` → `[×N+1]`.
-Счётчик — это сигнал серьёзности: `[×3]` = системная проблема, не случайность.
+Счётчик показывает, сколько раз это замечали, а не что вывод верен. Тег `[VERIFIED]`
+ставится только вместе со строкой `Проверено:` о запущенной проверке. Теги статуса пишу
+заглавными в начале строки записи, перед названием. Опровергнутую
+запись помечаю `[FALSIFIED]` и не удаляю (memory-protocol.md, «Lesson status»).
 
 ### 3b. Backlinks — обязательно
 
@@ -93,7 +98,7 @@ echo "..." >> ~/.claude/memory/_auto/patterns.md
    *Сырой источник: [[raw/<lesson-name>.md]] | Дата: YYYY-MM-DD*
    ```
 
-3. **Если паттерн вырос в hard rule** (после `[×3]+`) → backlink в
+3. **Если паттерн стал hard rule** (повторился `[×3]+` И имеет статус checked) → backlink в
    `~/.claude/rules/<rule>.md` секции "Patterns that produced this rule":
    ```
    *Корни:* [[patterns.md#<anchor>]] [×N]
@@ -155,5 +160,6 @@ assert condition, "Описание что пошло не так и что пр
 ## Gotchas
 
 - Паттерн без Kill criterion = паттерн без последствий (никто не читает)
-- Счётчик `[×N]` важнее самого описания — knowledge_librarian показывает топ по `[×N]`
+- Счётчик `[×N]` не доказывает вывод: knowledge_librarian сначала смотрит на серьёзность и
+  записанную проверку, и только потом на `[×N]`
 - Сохраняй в глобальный `patterns.md`, не проектный — ошибки повторяются в разных проектах

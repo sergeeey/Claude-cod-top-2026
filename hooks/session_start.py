@@ -459,6 +459,16 @@ def print_accumulated_lessons() -> None:
     order were all already correct; only the exposure was one-sided.
     """
     try:
+        # Imported here: a partial redeploy that lacks lib/lessons.py must cost only this
+        # printout, not the whole SessionStart hook.
+        from lib.lessons import (
+            ASSIGNMENT_SECRET_RE,
+            parse_entries,
+            playbook_is_stale,
+            select_for_session,
+        )
+        from lib.security import redact_secrets
+
         auto = Path.home() / ".claude" / "memory" / "_auto"
         out: list[str] = []
 
@@ -534,16 +544,22 @@ def print_accumulated_lessons() -> None:
         canonical_patterns = Path.home() / ".claude" / "memory" / "patterns.md"
         patterns = canonical_patterns if canonical_patterns.exists() else auto / "patterns.md"
         if patterns.exists():
-            lessons = real_lessons(patterns.read_text(encoding="utf-8", errors="ignore"))
-            for ln in lessons[:3]:
-                out.append(f"  ⚠ {ln}")
+            # The most repeated lessons plus the newest one, not the first lines of the file.
+            entries = parse_entries(patterns.read_text(encoding="utf-8", errors="ignore"))
+            for entry in select_for_session(entries):
+                title = ASSIGNMENT_SECRET_RE.sub(r"\1=[REDACTED]", entry.title)
+                note = {"checked": "(проверено) ", "doubtful": "(не подтверждено) "}.get(
+                    getattr(entry, "status", "unmarked"), ""
+                )
+                out.append(f"  ⚠ {note}{redact_secrets(title)}")
 
         # WHY canonical-first (fixed 2026-07-29): same fix as patterns.md above --
         # playbook.md's real content lives at ~/.claude/memory/playbook.md now;
         # _auto/playbook.md is a tombstone stub.
         canonical_playbook = Path.home() / ".claude" / "memory" / "playbook.md"
         playbook = canonical_playbook if canonical_playbook.exists() else auto / "playbook.md"
-        if playbook.exists():
+        # A playbook that is no longer regenerated is history, not current guidance.
+        if playbook.exists() and not playbook_is_stale(playbook):
             playbook_text = playbook.read_text(encoding="utf-8", errors="ignore")
             plays = real_lessons(playbook_text)
             for ln in plays[:2]:
@@ -577,7 +593,7 @@ def print_accumulated_lessons() -> None:
         if out:
             print("\n📚 Накопленные уроки (из прошлых сессий):")
             print("\n".join(out))
-            print("  → учитывай их в этой сессии.\n")
+            print("  → записи прошлых сессий, а не проверенные факты: сверь перед применением.\n")
     except Exception:
         pass  # WHY: never crash session start due to lesson read-back.
 
