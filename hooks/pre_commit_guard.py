@@ -664,7 +664,7 @@ def _branch_switch(subcommand: str, args: list[str]) -> tuple[str, bool] | None:
     for i, arg in enumerate(args[:-1]):
         if arg in creators:
             return args[i + 1], True
-    if "--detach" in args or (subcommand == "switch" and "-d" in args):
+    if "--detach" in args or "-d" in args:  # both commands spell it `-d` too
         return "", True
     positionals = [a for a in args if a == "-" or not a.startswith("-")]
     if len(positionals) != 1:

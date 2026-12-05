@@ -1678,6 +1678,8 @@ class TestCommitAfterBranchSwitch:
             "git checkout main -- README.md && git commit -m x",
             "git checkout main README.md && git commit -m x",
             "git checkout --detach main && git commit -m x",
+            "git checkout -d main && git commit -m x",
+            "git switch -d main && git commit -m x",
             "git commit -m x && git checkout main",
             'git commit -m "then git checkout main"',
             "echo git checkout main && git commit -m x",
