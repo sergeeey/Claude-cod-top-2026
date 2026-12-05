@@ -647,6 +647,113 @@ def _matches_protected_ref(arg: str) -> bool:
     return dest in ("main", "master")
 
 
+def _branch_switch(subcommand: str, args: list[str]) -> tuple[str, bool] | None:
+    """(destination, certain) of a `git checkout` / `git switch`, None if HEAD stays.
+
+    `certain` is False for a lone `checkout <word>`: the word may name a file."""
+    if subcommand not in ("checkout", "switch"):
+        return None
+    args = _without_redirections(args)
+    if "--" in args:
+        if args.index("--") < len(args) - 1:
+            return None  # `checkout <tree> -- <paths>` restores files
+        args = args[:-1]
+    creators: tuple[str, ...] = ("-b", "-B", "--orphan")
+    if subcommand == "switch":
+        creators = ("-c", "-C", "--create", "--force-create", "--orphan")
+    for i, arg in enumerate(args[:-1]):
+        if arg in creators:
+            return args[i + 1], True
+    if "--detach" in args or "-d" in args:  # both commands spell it `-d` too
+        return "", True
+    positionals = [a for a in args if a == "-" or not a.startswith("-")]
+    if len(positionals) != 1:
+        return None
+    name = positionals[0].removeprefix("refs/heads/")
+    if name == "-" or name.startswith("@{-"):
+        return "", True  # back to where HEAD was before
+    if "-t" in args or "--track" in args:
+        return name.split("/", 1)[-1], True
+    return name, subcommand == "switch"
+
+
+def _without_redirections(args: list[str]) -> list[str]:
+    """`args` without shell redirections and, for a bare operator, its target."""
+    kept: list[str] = []
+    skip = False
+    for arg in args:
+        if skip:
+            skip = False
+        elif ">" in arg or "<" in arg:
+            skip = arg.endswith((">", "<"))
+        else:
+            kept.append(arg)
+    return kept
+
+
+def _repo_root(path: str) -> str:
+    """The work tree holding `path` (or `path` itself), in one comparable spelling."""
+    start = current = os.path.realpath(path)
+    while not os.path.exists(os.path.join(current, ".git")):
+        parent = os.path.dirname(current)
+        if parent == current:
+            return os.path.normcase(start)
+        current = parent
+    return os.path.normcase(current)
+
+
+def _git_dir_values(tokens: list[str]) -> list[str]:
+    """The `-C` values between `git` and its subcommand."""
+    if "git" not in tokens:
+        return []
+    values: list[str] = []
+    j = tokens.index("git") + 1
+    while j < len(tokens) and tokens[j].startswith("-"):
+        if tokens[j] == "-C" and j + 1 < len(tokens):
+            values.append(tokens[j + 1])
+        j += 2 if tokens[j] in _GIT_GLOBAL_OPTS_WITH_VALUE else 1
+    return values
+
+
+def _protected_switch_before_commit(command: str) -> str | None:
+    """The protected branch an earlier statement switches to before a commit, else None.
+
+    WHY (acceptance run 2026-12-04): the branch check reads HEAD before the command
+    runs, so `git checkout main && git commit` from a feature branch committed to
+    main. Text-level like the rest of this guard: a switch inside `bash -c`, a
+    subshell, an alias or a script is not seen. A lone `checkout <word>` leaves the
+    protected branch unless the word is an existing path (then it restores a file)."""
+    here = os.getcwd()
+    switched: dict[str, str] = {}
+    for statement in _command_statements(command):
+        tokens = _statement_tokens(statement)
+        word = _command_word(tokens)
+        if word == "cd":
+            # `(cd x` has no bare "cd" token: it opens a subshell, whose directory
+            # does not outlive it.
+            if "cd" in tokens:
+                operands = _without_redirections(tokens[tokens.index("cd") + 1 :])
+                if operands:
+                    here = _apply_dash_c(operands[:1], here) or here
+            continue
+        dirs = _commit_dirs_at_command(tokens)
+        if dirs is not None:
+            if name := switched.get(_repo_root(_apply_dash_c(dirs, here) or here)):
+                return name
+            continue
+        parsed = _git_subcommand_and_args(tokens) if word == "git" else None
+        move = _branch_switch(*parsed) if parsed else None
+        if move is None:
+            continue
+        destination, certain = move
+        target = _apply_dash_c(_git_dir_values(tokens), here) or here
+        if destination in ("main", "master"):
+            switched[_repo_root(target)] = destination
+        elif certain or not os.path.exists(os.path.join(target, destination)):
+            switched.pop(_repo_root(target), None)
+    return None
+
+
 def _command_pushes_public_main(command: str) -> bool:
     """True if any statement in `command` is a `git push public <main|master>`
     -- token-wise, so it isn't fooled by a leading `cd X &&`, a chained
@@ -730,6 +837,16 @@ def main() -> None:
             reason=(
                 f"Direct commit to '{branch}' branch is not allowed. "
                 "Create a feature branch first: git checkout -b feature/<name>"
+            ),
+        )
+        sys.exit(0)  # WHY: permissionDecision already handles the block
+    switched = _protected_switch_before_commit(command)
+    if switched:
+        emit_permission_decision(
+            decision="deny",
+            reason=(
+                f"This command switches to '{switched}' and then commits, which is a direct "
+                f"commit to '{switched}'. Commit on a feature branch."
             ),
         )
         sys.exit(0)  # WHY: permissionDecision already handles the block

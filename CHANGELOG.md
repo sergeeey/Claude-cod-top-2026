@@ -5,6 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Commit guard: switch to main inside one command
+- `pre_commit_guard` now denies `git checkout main && git commit` and its `switch`, `-C` and
+  `cd` forms. The branch was read before the command ran, so from a feature branch such a command
+  committed to `main`. Text-level check: a switch inside `bash -c`, a subshell, an alias or a
+  script is not seen. A branch named like an existing directory may be denied after `main`.
+  Merges and pushes are not covered by this change.
+
 ### Retrieval of recorded lessons
 - Lessons written as `[AVOID×N]` were missing from the "top recurring" list: the reader matched
   the literal `[AVOID]` only. Entry parsing for the two readers (`knowledge_librarian`,
