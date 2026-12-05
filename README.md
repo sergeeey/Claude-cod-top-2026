@@ -122,17 +122,18 @@ fits alongside tools like memory layers, skill catalogs, and multi-agent framewo
 git clone https://github.com/sergeeey/Claude-cod-top-2026.git && cd Claude-cod-top-2026 && bash install.sh --profile=standard --non-interactive
 ```
 
-> **Windows (PowerShell):** `git clone https://github.com/sergeeey/Claude-cod-top-2026.git; cd Claude-cod-top-2026; .\install.ps1 -InstallProfile standard`
-> An existing `~/.claude` is copied to `~/.claude.backup.<time>` first. CI runs this installer with
-> PowerShell 7; Windows PowerShell 5.1 is not tested. If PowerShell refuses to run scripts, read
-> `install.ps1` and see `Get-Help about_Execution_Policies`.
+> **Windows:** run `install.sh` from **Git Bash**, following
+> [docs/windows-install.md](docs/windows-install.md). It was tested into an empty profile; with the
+> command given there, an existing `settings.json` is kept and the hooks are **not** wired, without a
+> warning.
 >
-> `install.ps1` copies the skills into `~/.claude/skills/core/` and `.../extensions/`, one level
-> deeper than `install.sh` places them, and this repository's installer test treats that nested
-> layout as not discovered. `install.sh`, run from Git Bash, places them flat (CI runs it on
-> Linux only).
+> Do not use `install.ps1` for now: it copies the skills into `~/.claude/skills/core/` and
+> `.../extensions/`, one level deeper than `install.sh` places them, and this repository's
+> installer test treats that nested layout as not discovered. It also replaces your
+> `settings.json` and `CLAUDE.md` (the old folder is copied to `~/.claude.backup.<time>` first).
 >
-> After install: restart Claude Code (`/clear` or new session) — hooks activate automatically.
+> After install: quit Claude Code and start it again. Hooks are active only if the installer wrote
+> `settings.json`; an existing one that you keep does not get them.
 
 ### Plugin Install (recommended — Claude Code v2.1.80+)
 
