@@ -625,3 +625,57 @@ class TestLessonStatusThirdReview:
             "doubtful",
             "checked",
         ]
+
+
+class TestCheckLineBelongsToItsOwnLesson:
+    """A check written under another lesson's line must not make the entry above checked."""
+
+    @pytest.mark.parametrize(
+        "other",
+        [
+            "- [VERIFIED] [AVOID] beta",
+            "- [HIGH] [AVOID] beta",
+            "- [2026-06-01] [VERIFIED] [AVOID] beta",
+            "- 2026-06-01 [AVOID] beta",
+            "- **[VERIFIED]** [AVOID] beta",
+            "- *[VERIFIED]* [AVOID] beta",
+            "- `[VERIFIED]` [AVOID] beta",
+            "- [VERIFIED]: [AVOID] beta",
+            "- [VERIFIED] - [AVOID] beta",
+            "+ [VERIFIED] [AVOID] beta",
+            "1. [VERIFIED] [AVOID] beta",
+            "2) [AVOID] beta",
+            "[VERIFIED] [REPEAT×2] beta",
+        ],
+    )
+    def test_a_check_below_another_lesson_is_not_borrowed(self, other):
+        text = f"## [VERIFIED] [AVOID×3] alpha\n{other}\n{CHECK}\n"
+        assert parse_entries(text)[0].status == "unmarked"
+        assert not any("alpha" in title for title in per._checked_titles(text))
+
+    @pytest.mark.parametrize(
+        "line",
+        [
+            "- compare the [VERIFIED] [AVOID] wording",
+            "- [incident](notes.md) [AVOID] list",
+            "1. first step",
+        ],
+    )
+    def test_an_ordinary_line_keeps_the_check(self, line):
+        text = f"## [VERIFIED] [AVOID] alpha\n{line}\n{CHECK}\n"
+        assert [e.status for e in parse_entries(text)] == ["checked"]
+
+    def test_the_own_check_before_another_lesson_still_counts(self):
+        text = f"## [VERIFIED] [AVOID] alpha\n{CHECK}\n1. [VERIFIED] [AVOID] beta\n"
+        assert parse_entries(text)[0].status == "checked"
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            f"{CHECK}\n- [FALSIFIED] [AVOID] did not reproduce",
+            f"- [VERIFIED] [AVOID] beta\n{CHECK}\n[FALSIFIED] a re-run showed the opposite.",
+        ],
+    )
+    def test_a_contradiction_is_still_reported(self, body):
+        text = f"## [VERIFIED] [AVOID×3] alpha\n{body}\n"
+        assert parse_entries(text)[0].status == "doubtful"

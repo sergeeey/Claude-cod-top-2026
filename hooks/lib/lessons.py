@@ -49,6 +49,13 @@ _CHECK_LINE_RE = re.compile(
     r"^\s*(?:[-*]\s+)?(?:\*\*)?(?:Verified-by|Проверено)(?:\*\*)?\s*[:：].*\d{4}-\d{2}-\d{2}",
     re.IGNORECASE,
 )
+# A line that opens with tags, dates or punctuation and then the kind, in any list form. It may be
+# another lesson, so a check line below it is not credited to the entry above. It only limits that
+# search: which lines are entries, and what contradicts them, does not depend on it.
+_OTHER_LESSON_RE = re.compile(
+    r"^(?:\s*(?:\+|\d+[.)]))?(?:\[[^\]\n]*\]|\d{4}-\d{2}-\d{2}|[\s>*_`:—–-])*?"
+    r"\[(?:AVOID|REPEAT)(?:×\d+\+?)?\]"
+)
 _ANY_HEADING_RE = re.compile(r"^(#{1,6})\s")
 # An entry is a header carrying a tag, or a line that STARTS with the tag. A sentence that merely
 # mentions [AVOID] is not an entry.
@@ -180,19 +187,20 @@ def parse_entries(content: str) -> list[Lesson]:
         severity = _SEVERITY_RE.search(line)
         end = _block_end(lines, number, fenced)
         status = header_status(line)
-        if status == "checked" and not any(
-            _CHECK_LINE_RE.match(lines[body])
-            for body in range(number + 1, end)
-            if body not in fenced  # an example in a code block is not a record
-        ):
-            status = "unmarked"  # a bare tag is a claim
-        if status == "checked" and any(
-            tag.startswith((*_REFUTED_PREFIXES, "CONFLICTING"))
-            for body in range(number + 1, end)
-            if body not in fenced
-            for tag in _tag_words(lines[body])
-        ):
-            status = "doubtful"  # a later line contradicts the recorded check
+        if status == "checked":
+            # an example in a code block is not a record
+            body = [lines[n] for n in range(number + 1, end) if n not in fenced]
+            own = next((i for i, text in enumerate(body) if _OTHER_LESSON_RE.match(text)), None)
+            if not any(_CHECK_LINE_RE.match(text) for text in body):
+                status = "unmarked"  # a bare tag is a claim
+            elif any(
+                tag.startswith((*_REFUTED_PREFIXES, "CONFLICTING"))
+                for text in body
+                for tag in _tag_words(text)
+            ):
+                status = "doubtful"  # a later line contradicts the recorded check
+            elif not any(_CHECK_LINE_RE.match(text) for text in body[:own]):
+                status = "unmarked"  # the only check belongs to another lesson
         if number < refuted_until and status != "refuted":
             status = "doubtful"  # nothing under a refuted header is trusted on its own
         elif status == "refuted" and _HEADER_RE.match(line):
