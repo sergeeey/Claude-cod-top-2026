@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Windows install instructions
+- New `docs/windows-install.md`: the one tested path (`install.sh` from Git Bash into an empty
+  profile), first use, permissions, limits and rollback. The README now sends Windows users there
+  instead of `install.ps1`, which nests the skills and replaces existing settings.
+
 ### `full` profile no longer clones third-party code unasked
 - `install.sh --profile=full` cloned `last30days-skill` whatever the flag said. It now needs
   `--allow-external-skills`, or an explicit pick in the interactive menu, like the other profiles.
