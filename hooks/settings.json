@@ -166,11 +166,6 @@
           },
           {
             "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/commit_test_gate.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/checkpoint_guard.py",
             "timeout": 10
           },
@@ -277,11 +272,6 @@
             "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/iteration_guard.py",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/ace_reflector.py",
-            "timeout": 5
           }
         ]
       }
@@ -327,16 +317,6 @@
           },
           {
             "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/observation_capture.py",
-            "timeout": 3
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/activeContext_hygiene.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/moc_autolink.py",
             "timeout": 5
           },
@@ -347,53 +327,13 @@
           },
           {
             "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/claim_entropy_tracker.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/promotion_gate_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/reject_gate_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/submission_gate_guard.py",
             "timeout": 5
           },
           {
             "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/null_retroscan.py",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/hypothesis_router.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/goal_stub_detector.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/commit_test_gate.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/independence_scorer.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/mutation_tracker.py",
-            "timeout": 5
           },
           {
             "type": "command",
@@ -427,16 +367,6 @@
           },
           {
             "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/commit_test_gate.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/post_commit_memory.py",
-            "timeout": 15
-          },
-          {
-            "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/async_wrapper.py __PYTHON_CMD__ __CLAUDE_HOME__/hooks/gitnexus_reindex.py",
             "timeout": 5
           },
@@ -448,11 +378,6 @@
           {
             "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/learning_tracker.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/auto_capture.py",
             "timeout": 5
           }
         ]
@@ -474,58 +399,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/keyword_router.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/thinking_level.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/prompt_wiki_inject.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/mentor_nudge.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/rationalization_detector.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/goal_budget_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/null_results_pre_check.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/submission_gate_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/routing_floor_classifier.py",
             "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/resource_router.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/file_auto_parser.py",
-            "timeout": 10
           },
           {
             "type": "command",
@@ -539,11 +414,6 @@
       {
         "matcher": "*",
         "hooks": [
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/commit_test_gate.py",
-            "timeout": 5
-          },
           {
             "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/async_wrapper.py __PYTHON_CMD__ __CLAUDE_HOME__/hooks/session_save.py",
@@ -632,11 +502,6 @@
           {
             "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/subagent_verify.py",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/ace_reflector.py",
             "timeout": 10
           },
           {

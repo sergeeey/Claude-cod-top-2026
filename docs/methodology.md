@@ -2,6 +2,11 @@
 
 How this configuration works end-to-end: from installation to daily workflow.
 
+> **Defined is not wired.** Hooks the registry marks `class: dormant` (for example
+> `keyword_router`, `thinking_level`, `post_commit_memory`, `commit_test_gate`) are described
+> below but are not wired by the shipped `settings.json`; see
+> [`hook-control-matrix.md`](hook-control-matrix.md) for what runs.
+
 ## Architecture: 6 Loading Layers
 
 ```
