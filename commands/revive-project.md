@@ -148,8 +148,8 @@ what survives) and add the index line to `null_results/INDEX.md`. `PARK` →
 write `parked/<id>.md` with an explicit, measurable revival condition
 (Parked Pearl Rule fields if the project carries a transferable insight).
 - Uses: `templates/null_result_entry.yaml`, `null_results/`, `parked/`,
-  `hooks/reject_gate_guard.py`, `hooks/null_retroscan.py`,
-  `hooks/null_results_pre_check.py`.
+  `hooks/null_retroscan.py`.
+  Dormant hooks, not wired by default: `hooks/reject_gate_guard.py`, `hooks/null_results_pre_check.py`.
 
 ## Hard rules (the mode's invariants)
 

@@ -106,11 +106,6 @@
           },
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/commit_test_gate.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/checkpoint_guard.py; exit $LASTEXITCODE",
             "timeout": 10
           },
@@ -217,11 +212,6 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/iteration_guard.py; exit $LASTEXITCODE",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/ace_reflector.py; exit $LASTEXITCODE",
-            "timeout": 5
           }
         ]
       }
@@ -267,16 +257,6 @@
           },
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/observation_capture.py; exit $LASTEXITCODE",
-            "timeout": 3
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/activeContext_hygiene.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/moc_autolink.py; exit $LASTEXITCODE",
             "timeout": 5
           },
@@ -287,53 +267,13 @@
           },
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/claim_entropy_tracker.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/promotion_gate_guard.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/reject_gate_guard.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/submission_gate_guard.py; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/null_retroscan.py; exit $LASTEXITCODE",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/hypothesis_router.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/goal_stub_detector.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/commit_test_gate.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/independence_scorer.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/mutation_tracker.py; exit $LASTEXITCODE",
-            "timeout": 5
           },
           {
             "type": "command",
@@ -367,16 +307,6 @@
           },
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/commit_test_gate.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/post_commit_memory.py; exit $LASTEXITCODE",
-            "timeout": 15
-          },
-          {
-            "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/async_wrapper.py __python__ \"${CLAUDE_PLUGIN_ROOT}/hooks/gitnexus_reindex.py\"; exit $LASTEXITCODE",
             "timeout": 5
           },
@@ -388,11 +318,6 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/learning_tracker.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/auto_capture.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -414,58 +339,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/keyword_router.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/thinking_level.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/prompt_wiki_inject.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/mentor_nudge.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/rationalization_detector.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/goal_budget_guard.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/null_results_pre_check.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/submission_gate_guard.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/routing_floor_classifier.py; exit $LASTEXITCODE",
             "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/resource_router.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/file_auto_parser.py; exit $LASTEXITCODE",
-            "timeout": 10
           },
           {
             "type": "command",
@@ -479,11 +354,6 @@
       {
         "matcher": "*",
         "hooks": [
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/commit_test_gate.py; exit $LASTEXITCODE",
-            "timeout": 5
-          },
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/async_wrapper.py __python__ \"${CLAUDE_PLUGIN_ROOT}/hooks/session_save.py\"; exit $LASTEXITCODE",
@@ -572,11 +442,6 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/subagent_verify.py; exit $LASTEXITCODE",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/ace_reflector.py; exit $LASTEXITCODE",
             "timeout": 10
           },
           {

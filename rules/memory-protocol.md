@@ -47,8 +47,8 @@ Verified 2026-07-06 by reading hook source directly (not names alone).
 |---|---|---|---|
 | Recurring mistake / anti-pattern | `patterns.md` `[AVOID]` | `pattern_extractor.py`, `pattern_escalation_review.py` | commit `fix:` / pattern recurs |
 | Validated approach worth repeating | `patterns.md` `[REPEAT]` | `pattern_extractor.py` | commit, or `/error-to-lesson` |
-| Architectural / design decision | `decisions.md` | `post_commit_memory.py` | any commit |
-| Raw session observation (unsorted) | `_auto/raw/session-{date}.md` | `observation_capture.py` | session end |
+| Architectural / design decision | `decisions.md` | `post_commit_memory.py` (dormant: write it yourself or `/capture`) | manual |
+| Raw session observation (unsorted) | `_auto/raw/session-{date}.md` | `observation_capture.py` (dormant: nothing writes it by itself) | manual |
 | Cross-domain structural bridge | `cross_domain_insights.md` | `/cross-domain` skill | manual invocation |
 | Side-asset / harvestable value | `pearl_registry/INDEX.md` | `/harvest` skill | manual invocation |
 | Experiment REJECT / ARCHIVE verdict | `null_results/INDEX.md` (REJECT) or `parked/INDEX.md` (ARCHIVE) | `experiment_insight.py` | experiment `decision.md` written |
@@ -56,7 +56,7 @@ Verified 2026-07-06 by reading hook source directly (not names alone).
 
 **Read-only auto-outputs — NEVER hand-write, not valid capture targets:**
 - `learning_log.md` — pure commit↔tip-id correlation table (`learning_tracker.py`), tabular stats only
-- `playbook.md` — pure approach helpful/harmful counters (`ace_reflector.py`), file itself says "do not hand-edit"
+- `playbook.md` — pure approach helpful/harmful counters (`ace_reflector.py`, dormant: the file is no longer updated), file itself says "do not hand-edit"
 
 Corrected 2026-07-06: an earlier version of this table listed both as manual "concept learned"
 targets (including a since-removed "Reusable execution step (ACE) → playbook.md" row, which
@@ -100,7 +100,7 @@ reconstructed without the full transcript.**
 claim propagated unverified across 9+ sessions in this exact project's
 activeContext.md — a right-column failure (narrative without provenance carried
 forward as if it were left-column fact). `hooks/activeContext_hygiene.py`
-soft-nudges on this specific shape (approximate numeric claims / hedge verbs
+(dormant, not wired by default) soft-nudges on this specific shape (approximate numeric claims / hedge verbs
 without an evidence marker) — see its module docstring for the DDD skeptic
 verdict (BUILD_LIGHT) that scoped it.
 
