@@ -1630,6 +1630,12 @@ class TestCommitAfterBranchSwitch:
     command has to be seen in its text (found by an acceptance run, 2026-12-04:
     `git checkout main && git commit` from a feature branch was committed to main)."""
 
+    @pytest.fixture(autouse=True)
+    def _session_on_feature_branch(self, repo_on_fix, monkeypatch) -> None:
+        """These commands are typed from a feature branch. Without this the guard reads the
+        branch of whatever checkout pytest runs in: detached on a PR, `main` after a merge."""
+        monkeypatch.chdir(repo_on_fix)
+
     def run_guard(self, command, monkeypatch, capsys) -> str:
         monkeypatch.setattr("sys.stdin", make_stdin(make_bash_input(command)))
         import pre_commit_guard
@@ -1660,10 +1666,18 @@ class TestCommitAfterBranchSwitch:
         assert '"permissionDecision": "deny"' in out
         assert "switches to" in out
 
-    def test_denies_with_matching_dash_c(self, repo_on_fix, monkeypatch, capsys) -> None:
+    def test_denies_with_matching_dash_c(self, repo_on_fix, tmp_path, monkeypatch, capsys) -> None:
+        # The session sits in another repository, so honoring `-C` on only one of the two
+        # statements is detected; ignoring it on both is caught by
+        # test_switch_in_another_repo_is_not_attributed.
+        session = tmp_path / "session"
+        session.mkdir()
+        subprocess.run(["git", "-C", str(session), "init", "-q", "-b", "feat"], check=True)
+        monkeypatch.chdir(session)
         command = f'git -C "{repo_on_fix}" checkout main && git -C "{repo_on_fix}" commit -m x'
         out = self.run_guard(command, monkeypatch, capsys)
         assert '"permissionDecision": "deny"' in out
+        assert "switches to" in out
 
     @pytest.mark.parametrize(
         "tail",
@@ -1714,6 +1728,7 @@ class TestCommitAfterBranchSwitch:
         os.mkdir(os.path.join(repo_on_fix, "tests"))
         out = self.run_guard(f'cd "{repo_on_fix}" && {tail}', monkeypatch, capsys)
         assert '"permissionDecision": "deny"' in out
+        assert "switches to" in out
 
     @pytest.mark.parametrize(
         "tail",

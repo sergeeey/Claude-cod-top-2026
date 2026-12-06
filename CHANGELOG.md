@@ -10,12 +10,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   profile), first use, permissions, limits and rollback. The README now sends Windows users there
   instead of `install.ps1`, which nests the skills and replaces existing settings.
 
+### `full` profile no longer clones third-party code unasked
+- `install.sh --profile=full` cloned `last30days-skill` whatever the flag said. It now needs
+  `--allow-external-skills`, or an explicit pick in the interactive menu, like the other profiles.
+
 ### Commit guard: switch to main inside one command
 - `pre_commit_guard` now denies `git checkout main && git commit` and its `switch`, `-C` and
   `cd` forms. The branch was read before the command ran, so from a feature branch such a command
   committed to `main`. Text-level check: a switch inside `bash -c`, a subshell, an alias or a
   script is not seen. A branch named like an existing directory may be denied after `main`.
   Merges and pushes are not covered by this change.
+
+### Post-commit reindex no longer installs packages
+- `gitnexus_reindex` ran `npx gitnexus analyze` after each commit. With no terminal, npx installs
+  a missing package without asking. It now passes `--no-install`: nothing is downloaded, and
+  only an installed or already cached `gitnexus` runs.
 
 ### Retrieval of recorded lessons
 - Lessons written as `[AVOID×N]` were missing from the "top recurring" list: the reader matched
@@ -70,6 +79,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   reviewer cap still accept a statement as proof of recovery.
 - Deployment: copy `lib/lessons.py` first; `knowledge_librarian` does not start without the new
   one. `pattern_escalation_review` and `pattern_extractor` start but then ignore status.
+
+### Plugins in the settings template
+- `hooks/settings.json` no longer enables `skill-creator`, `hookify` and
+  `claude-md-management`, no longer lists two plugins as disabled, and no longer registers a
+  plugin marketplace. A new install does not choose plugins for you; add the ones you want from
+  `/plugin`.
+- **Reinstalling over your own `settings.json` can replace the whole file, plugin choices
+  included.** Before, a replacement wrote the template's own plugin entries back; now it
+  writes none. `install.ps1` (standard, full, `-Target hooks`) always overwrites, after copying
+  `~/.claude` to `~/.claude.backup.<time>`. `install.sh` keeps a differing file under
+  `--non-interactive`; it replaces it, with a backup beside it, if you press Enter or answer `r`
+  at the prompt, or run it with `--non-interactive --force-replace`. Afterwards take your
+  entries from the backup or add them again.
 
 ### Instructions against wiring
 - `live_drift_guard` warns when a live `CLAUDE.md`, rule, agent, command or `SKILL.md` line names

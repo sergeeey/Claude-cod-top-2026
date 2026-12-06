@@ -97,7 +97,7 @@ for arg in "$@"; do
             echo "                         --target run should never write to the real ~/.claude)"
             echo "  --allow-external-skills  Also clone the last30days-skill from an external, unpinned"
             echo "                         GitHub repo (mvanhorn/last30days-skill) during a"
-            echo "                         --non-interactive install. Off by default (external security"
+            echo "                         --non-interactive or full install. Off by default (security"
             echo "                         audit finding, 2026-07-07): a non-interactive install was"
             echo "                         silently cloning unpinned third-party code with no commit"
             echo "                         verification. Interactive installs can still opt in by"
@@ -1246,7 +1246,12 @@ case "$PROFILE" in
         install_commands
         install_core_skills
         install_extension_skills
-        install_last30days
+        # third-party code needs consent in this profile too; install.ps1 already asks for it
+        # No "skipped" message here: the menu above may already have cloned it on an
+        # explicit interactive pick, and it prints its own notice when it excludes it.
+        if [ "$ALLOW_EXTERNAL_SKILLS" = true ]; then
+            install_last30days
+        fi
         sync_global_skills
         install_agents
         install_mcp

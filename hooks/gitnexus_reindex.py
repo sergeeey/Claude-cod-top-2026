@@ -112,8 +112,11 @@ def main() -> None:
         ) as acquired:
             if not acquired:
                 return  # a reindex for this repo is already in flight -- skip, don't queue
+            # WHY --no-install: this runs in the background with no terminal, and
+            # there npx installs a missing package without asking. The hook must
+            # never download one; an installed or already cached copy still runs.
             subprocess.run(
-                ["npx", "gitnexus", "analyze"],
+                ["npx", "--no-install", "gitnexus", "analyze"],
                 cwd=target_dir,
                 timeout=_REINDEX_TIMEOUT_SECONDS,
                 capture_output=True,
