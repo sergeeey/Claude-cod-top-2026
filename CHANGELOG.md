@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### `full` profile no longer clones third-party code unasked
+- `install.sh --profile=full` cloned `last30days-skill` whatever the flag said. It now needs
+  `--allow-external-skills`, or an explicit pick in the interactive menu, like the other profiles.
+
 ### Commit guard: switch to main inside one command
 - `pre_commit_guard` now denies `git checkout main && git commit` and its `switch`, `-C` and
   `cd` forms. The branch was read before the command ran, so from a feature branch such a command

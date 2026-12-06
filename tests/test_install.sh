@@ -207,6 +207,50 @@ fi
 
 rm -rf "$TMP_HOME_EXT_OPT"
 
+# Test 11b: the "full" profile needs the same consent. It cloned last30days
+# unconditionally, whatever the flag said (found 2026-12-05).
+TMP_HOME_EXT_FULL=$(mktemp -d)
+OUTPUT_FULL=$(HOME="$TMP_HOME_EXT_FULL" bash "$SCRIPT_DIR/install.sh" --profile=full --non-interactive --dry-run 2>&1)
+
+if echo "$OUTPUT_FULL" | grep -q "would clone last30days"; then
+    red "--profile=full (no flag): would clone last30days without consent"
+else
+    green "--profile=full (no flag): last30days not cloned"
+fi
+
+OUTPUT_FULL_OPT=$(HOME="$TMP_HOME_EXT_FULL" bash "$SCRIPT_DIR/install.sh" --profile=full --non-interactive --allow-external-skills --dry-run 2>&1)
+
+if echo "$OUTPUT_FULL_OPT" | grep -q "would clone last30days"; then
+    green "--profile=full --allow-external-skills: last30days reached"
+else
+    red "--profile=full --allow-external-skills: last30days not reached"
+fi
+
+
+# Interactive "full": answering "a" without the flag must not clone; with the flag the
+# profile itself installs it even when the menu answer is "n" (the only case that
+# reaches the "full" branch's own call and not the menu's).
+OUTPUT_FULL_ALL=$(printf 'a\n' | HOME="$TMP_HOME_EXT_FULL" bash "$SCRIPT_DIR/install.sh" --profile=full --dry-run 2>&1)
+
+# The "Skipping" notice proves the answer was read: the default "n" would not clone either.
+if echo "$OUTPUT_FULL_ALL" | grep -q "would clone last30days"; then
+    red "interactive full, answer 'a', no flag: would clone last30days without consent"
+elif echo "$OUTPUT_FULL_ALL" | grep -q "Skipping last30days"; then
+    green "interactive full, answer 'a', no flag: last30days not cloned"
+else
+    red "interactive full, answer 'a', no flag: the answer was not read"
+fi
+
+OUTPUT_FULL_N=$(printf 'n\n' | HOME="$TMP_HOME_EXT_FULL" bash "$SCRIPT_DIR/install.sh" --profile=full --allow-external-skills --dry-run 2>&1)
+
+if echo "$OUTPUT_FULL_N" | grep -q "would clone last30days"; then
+    green "interactive full, answer 'n', with flag: last30days reached by the profile"
+else
+    red "interactive full, answer 'n', with flag: last30days not reached"
+fi
+
+rm -rf "$TMP_HOME_EXT_FULL"
+
 # Test 12: last30days-skill clone must be pinned to a reviewed commit SHA,
 # not left tracking whatever the remote's default branch currently is.
 # Regression (HIGH residual, external re-audit 2026-07-07): even after the
