@@ -70,7 +70,7 @@ testable-направлений при минимуме затрат. Домин
 | C2 | Маркировка: VERIFIED-tool / HYPOTHESIS / DISMISSED; scope = scope | `audit-verification-gate.md`, CLAUDE.md Claim Scope Discipline |
 | C3 | Классификация ошибок (4 типа, см. ниже) | этот файл § Классификатор |
 | C4 | Promotion gate: 5 условий Perelman, claim_entropy=0 | `perelman-audit.md`, `promotion_gate_guard.py` |
-| C4.5 | **NULL Exploitation Gate**: REJECT обязан содержать «что открывает» (Kill Analysis + Relaxation Map непустые) | ✅ `reject_gate_guard.py` (enforced) |
+| C4.5 | **NULL Exploitation Gate**: REJECT обязан содержать «что открывает» (Kill Analysis + Relaxation Map непустые) | `reject_gate_guard.py` (dormant: не подключён в шаблоне; проверка REJECT вручную) |
 | C5 | **NULL-ретроскан**: новый NULL → пройти ВСЕ активные PROMOTE на зависимость | ✅ `null_retroscan.py` (enforced) |
 
 ---
@@ -447,7 +447,7 @@ ARCHCODE). Цена ложного PROMOTE (месяцы на ложном сл�
 | **1. Символьная перегрузка** | один символ = два объекта в разных частях | реестр параметров: перед использованием символа — проверка что не занят | **gap #2** (вручную) |
 | **2. FITTED vs DERIVED** | параметр подобран обратно, подаётся как выведенный | явная метка статуса параметра (выведен/подобран/предположен) | ✅ CLAUDE.md Claim Scope Discipline + estimand-ops |
 | **3. Условие без условия** | результат верен при X, но X нигде не написан | формат «Если P, то X следует без доп. параметров» | ✅ claim.md § Counterfactual Frame + caveats |
-| **4. Лаг обновления** | новый NULL не применён к старым PROMOTE | NULL-ретроскан + Exploitation Gate | ✅ `null_retroscan.py` + `reject_gate_guard.py` (enforced) |
+| **4. Лаг обновления** | новый NULL не применён к старым PROMOTE | NULL-ретроскан + Exploitation Gate | ✅ `null_retroscan.py` (enforced); `reject_gate_guard.py` dormant (не подключён в шаблоне) |
 
 ---
 
@@ -456,14 +456,15 @@ ARCHCODE). Цена ложного PROMOTE (месяцы на ложном сл�
 Помимо research-контуров, FIX-петля (builder↔reviewer) защищена enforced-хуками.
 Gap-audit 2026-06-24 показал: из 8 предложенных хуков 5 уже существовали
 (`goal_stub_detector`, `pre_commit_guard`, `validation_theater_guard`,
-`subagent_verify`, `skeptic_auto_trigger`). Достроены 3. (Состояние на 2026-11-05:
-`validation_theater_guard` и `skeptic_auto_trigger` — `class: dormant`, не подключены к
-settings.json; список выше — каталог существующих, а не действующих хуков.)
+`subagent_verify`, `skeptic_auto_trigger`). Достроены 3. (Состояние на 2026-12-06:
+`validation_theater_guard`, `skeptic_auto_trigger`, `goal_stub_detector` и `commit_test_gate` —
+`class: dormant`, не подключены к settings.json; список выше — каталог существующих, а не
+действующих хуков.)
 
 | Хук | Что enforce | Событие |
 |-----|-------------|---------|
 | `weakened_test_guard.py` | тест ослаблен ради прохождения (drop assert / skip / `assert True`) | PreToolUse(Edit\|Write) на тесты (блокирует до записи) |
-| `commit_test_gate.py` | код изменён после последнего прогона тестов → коммит непроверенного | Pre/PostToolUse(Bash/Edit) |
+| `commit_test_gate.py` (dormant) | код изменён после последнего прогона тестов → коммит непроверенного | Pre/PostToolUse(Bash/Edit); Stop |
 | `iteration_guard.py` | Evaluator-Optimizer cap=3 (≥3 non-LGTM подряд → escalate) | SubagentStop |
 
 Все soft-nudge (additionalContext, не блокируют), симметрично promotion/reject gates.
@@ -497,7 +498,7 @@ settings.json; список выше — каталог существующих
 
 ## Gap-статус
 
-**gap #1 — механизм зарегистрирован в шаблоне репозитория** (`hooks/settings.json` и `hooks/hooks.json`, `reject_gate_guard` и `null_retroscan`; установщик берёт этот шаблон). **В живой установке владельца `reject_gate_guard` отключён** (`disabled_hooks.txt`, решение владельца): там проверка REJECT выполняется вручную до решения о реактивации.
+**gap #1 — `null_retroscan` зарегистрирован в шаблоне репозитория** (`hooks/settings.json` и `hooks/hooks.json`; установщик берёт этот шаблон). **`reject_gate_guard` — `class: dormant`** (с 2026-12-06 не подключён и в шаблоне, и в живой установке владельца, где он выключен через `disabled_hooks.txt`): проверка REJECT выполняется вручную, пока хук не подключён заново.
 - `reject_gate_guard.py` — PostToolUse на decision.md; блокирует* REJECT с пустым
   Kill Analysis / Relaxation Map / расплывчатой причиной. (*soft nudge через additionalContext)
 - `null_retroscan.py` — PostToolUse на null_results/INDEX.md; новый NULL → скан активных
