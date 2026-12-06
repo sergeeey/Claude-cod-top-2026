@@ -46,7 +46,7 @@ Loaded **every message**. Contains:
 | `memory-protocol.md` | Commit, session end | Project vs global memory, pattern tags, context overflow at 70% |
 | `context-loading.md` | Agent invocation | Agents read shared state (activeContext, decisions, patterns) before working; graceful degradation |
 | `permissions.md` | Permission decisions | Compound approval rules, deny patterns, auto-allow/deny/ask logic |
-| `mentor-protocol.md` | Educational content | Organic mode v2: mini-ПОЧЕМУ every 5-7 responses, woven into answer (no TIP/INSIGHT blocks) |
+| `mentor-protocol.md` | Educational content | Opt-in, off by default: TIP and УРОК blocks (in Russian) only when you ask for mentoring |
 
 ## Layer 3: Skills (core + extensions; current counts are in the README)
 

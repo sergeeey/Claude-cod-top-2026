@@ -28,7 +28,7 @@ Contains:
 | memory-protocol.md | 45 | Git commit, end of session, checkpoint |
 | context-loading.md | 74 | Agent invocation (shared state protocol) |
 | permissions.md | 34 | Permission decisions (auto-allow/deny/ask) |
-| mentor-protocol.md | 27 | Educational content (organic mode v2) |
+| mentor-protocol.md | 27 | Educational content (opt-in) |
 
 ### Layer 3: Skills (Green Zone)
 **Cost**: ~150 tokens per installed skill (name + description only; measured average of 621 characters over the 99 of 135 shipped SKILL.md files whose frontmatter parses as YAML, estimated as chars/4 — the loader may truncate long descriptions). SKILL.md is loaded on trigger.
