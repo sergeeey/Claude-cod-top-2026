@@ -108,7 +108,7 @@ Use: Skill("analyst", ...) / Skill("tracy", ...) — not Agent(subagent_type="an
 - `~/.claude/rules/memory-protocol.md` — memory, checkpoints
 - `~/.claude/rules/context-loading.md` — agent context protocol
 - `~/.claude/rules/permissions.md` — permission system and patterns
-- `~/.claude/rules/mentor-protocol.md` — educational tips (START TIP + END INSIGHT)
+- `~/.claude/rules/mentor-protocol.md` — educational tips (TIP + УРОК); opt-in, off unless you ask for it
 - `~/.claude/rules/rationalizations.md` — anti-excuse table (27 common rationalizations + counter-arguments) · **scope:** research files only (see the research stack below); in an ordinary coding chat its text is not loaded
 - `~/.claude/rules/doubt-driven-development.md` — adversarial review protocol (invoke skeptic before implementation)
 - `~/.claude/rules/audit-verification-gate.md` — sub-agent audit verification

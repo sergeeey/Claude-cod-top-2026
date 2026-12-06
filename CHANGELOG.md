@@ -130,6 +130,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   numbers about another project, the size figures, per-skill token estimates, usage percentages,
   and the counters inside the two images.
 
+### Mentor tips are opt-in
+- `rules/mentor-protocol.md` no longer asks for a 💡 TIP and a ⚡ УРОК block in every answer: the
+  mode is off unless you ask for it (for example "enable mentor mode"), turns off on request and
+  lasts to the end of the session. The blocks and their examples stay in Russian. The spinner
+  tips in `settings.json` are unchanged.
+- This depends on the change that unwires 22 hooks ("Hooks the template no longer wires"):
+  `hooks/mentor_nudge.py` tells the model on every third prompt to add both blocks, so while that
+  hook is wired the rule and the hook contradict each other.
+- `claude-md/CLAUDE.md`, `docs/methodology.md` and `docs/architecture.md` describe it as opt-in
+  (two of them had described an older "organic mode").
+- An already installed `~/.claude/rules/mentor-protocol.md` is not changed until you reinstall and
+  accept the replacement; until then the old copy still asks for the blocks.
+
 ### Security
 - Hooks no longer answer `allow` when they have nothing against a call. `input_guard.py` and
   `agent_tool_scope_guard.py` stay silent unless they deny, and `scripts/redact.py` rewrites the
