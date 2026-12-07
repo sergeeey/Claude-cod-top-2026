@@ -274,6 +274,25 @@ note_missing_protection() {
     REPLACED_PROTECTION+=("$note")
 }
 
+# A kept settings.json that differs from this release may not call the hooks installed beside it.
+# WHY (final-delivery check 2026-12-06): the run printed "Skipped: settings.json" and then
+# "Installation complete!", so a user could finish with hook files that protect nothing.
+# Two texts, because a differing file is not always an unwired one: an older install of this
+# project, or a deliberate edit, still calls hooks. "Protect nothing" is said only when the kept
+# file names no hook script at all (found in review, 2026-12-06).
+note_unwired_hooks() {
+    [ "$(basename "$1")" = "settings.json" ] && [ -f "$1" ] || return 0
+    cmp -s "$1" "$2" && return 0
+    local note
+    if grep -qE 'hooks[/\\]+[A-Za-z0-9_]+\.py' "$1" 2>/dev/null; then
+        note="WARNING: your settings.json differs from this release and was kept. It calls some hooks, but hooks added or changed in this release may not be wired. Compare it with hooks/settings.json, or run again with --force-replace (it leaves a copy of your file beside the new one)."
+    else
+        note="WARNING: your settings.json differs from this release and was kept. It calls none of the hook scripts that were installed, so they protect nothing. To wire them, run again with --force-replace (it leaves a copy of your file beside the new one)."
+    fi
+    warn "$note"
+    REPLACED_PROTECTION+=("$note")
+}
+
 # --- Handle file conflict ---
 # Returns: "replace", "skip", or "merge" (merge only for specific files)
 handle_conflict() {
@@ -560,6 +579,7 @@ safe_copy_template() {
             ;;
         skip)
             note_missing_protection "$dst"
+            note_unwired_hooks "$dst" "$tmp"
             SKIPPED_FILES=$((SKIPPED_FILES + 1))
             info "Skipped: $(basename "$dst")"
             ;;

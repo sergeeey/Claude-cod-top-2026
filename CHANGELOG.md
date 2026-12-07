@@ -5,6 +5,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Installer warns when a kept `settings.json` leaves the hooks unwired
+- When `~/.claude/settings.json` already exists and differs from the shipped one, `install.sh`
+  keeps it (always with `--non-interactive`, or when you answer `s` at the prompt), and the run only
+  said `Skipped: settings.json`. It now prints a `WARNING`, repeated in the
+  summary. If the kept file names no hook script at all, the warning says the installed hooks
+  protect nothing; if it still calls some hooks (an older install, or your own edit), it says hooks
+  added or changed in this release may not be wired. Both point to `--force-replace`, which leaves a
+  copy of the old file beside the new one. No warning when the files are identical or when
+  `settings.json` is replaced. The run still ends with `Installation complete!` and exit code 0.
+  `install.ps1` is not changed.
+
 ### `full` profile no longer clones third-party code unasked
 - `install.sh --profile=full` cloned `last30days-skill` whatever the flag said. It now needs
   `--allow-external-skills`, or an explicit pick in the interactive menu, like the other profiles.
