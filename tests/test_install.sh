@@ -306,12 +306,23 @@ TMP_HOME_CONFLICT=$(mktemp -d)
 mkdir -p "$TMP_HOME_CONFLICT/.claude"
 echo '{"_sentinel": "pre-existing user customization, must survive"}' > "$TMP_HOME_CONFLICT/.claude/settings.json"
 
-HOME="$TMP_HOME_CONFLICT" bash "$SCRIPT_DIR/install.sh" --profile=standard --non-interactive 2>/dev/null >/dev/null || true
+# 2>&1: the warning is printed during the run (stderr) and again in the summary (stdout).
+CONFLICT_OUT=$(HOME="$TMP_HOME_CONFLICT" bash "$SCRIPT_DIR/install.sh" --profile=standard --non-interactive 2>&1 || true)
 
 if grep -q "_sentinel" "$TMP_HOME_CONFLICT/.claude/settings.json" 2>/dev/null; then
     green "--non-interactive (no flag): existing settings.json conflict defaults to skip"
 else
     red "--non-interactive (no flag): existing settings.json was silently replaced (regression)"
+fi
+
+# WHY (final-delivery check 2026-12-06): the run said "Skipped: settings.json" and then
+# "Installation complete!", with no word that the hooks it had just installed were not wired.
+if [ "$(echo "$CONFLICT_OUT" | grep -c "your settings.json differs from this release and was kept")" -ge 2 ] \
+   && echo "$CONFLICT_OUT" | grep -q "calls none of the hook scripts that were installed" \
+   && echo "$CONFLICT_OUT" | grep -q -- "--force-replace"; then
+    green "kept settings.json with no hook calls: warned in the run and in the summary"
+else
+    red "kept settings.json with no hook calls: warning missing from the run or the summary"
 fi
 
 rm -rf "$TMP_HOME_CONFLICT"
@@ -320,12 +331,32 @@ TMP_HOME_FORCE=$(mktemp -d)
 mkdir -p "$TMP_HOME_FORCE/.claude"
 echo '{"_sentinel": "pre-existing user customization, must be replaced"}' > "$TMP_HOME_FORCE/.claude/settings.json"
 
-HOME="$TMP_HOME_FORCE" bash "$SCRIPT_DIR/install.sh" --profile=standard --non-interactive --force-replace 2>/dev/null >/dev/null || true
+FORCE_OUT=$(HOME="$TMP_HOME_FORCE" bash "$SCRIPT_DIR/install.sh" --profile=standard --non-interactive --force-replace 2>&1 || true)
 
 if ! grep -q "_sentinel" "$TMP_HOME_FORCE/.claude/settings.json" 2>/dev/null; then
     green "--force-replace: restores old replace-on-conflict behavior"
 else
     red "--force-replace: existing settings.json was NOT replaced despite explicit opt-in"
+fi
+
+# Negative control: once settings.json is replaced, the "kept" warning must not appear.
+if echo "$FORCE_OUT" | grep -q "differs from this release and was kept"; then
+    red "--force-replace: still warns that settings.json was kept"
+else
+    green "--force-replace: no 'kept settings.json' warning"
+fi
+
+# A differing settings.json that still calls the hooks (an older install, or a user edit) gets the
+# softer text, never "protect nothing". The file is the one just installed, plus one extra key.
+sed '1s/{/{"_user_key": 1,/' "$TMP_HOME_FORCE/.claude/settings.json" > "$TMP_HOME_FORCE/settings.edited" \
+    && mv "$TMP_HOME_FORCE/settings.edited" "$TMP_HOME_FORCE/.claude/settings.json"
+KEPT_WIRED_OUT=$(HOME="$TMP_HOME_FORCE" bash "$SCRIPT_DIR/install.sh" --profile=standard --non-interactive 2>&1 || true)
+if grep -q "_user_key" "$TMP_HOME_FORCE/.claude/settings.json" 2>/dev/null \
+   && echo "$KEPT_WIRED_OUT" | grep -q "It calls some hooks, but hooks added or changed in this release may not be wired" \
+   && ! echo "$KEPT_WIRED_OUT" | grep -q "protect nothing"; then
+    green "kept settings.json that still calls hooks: softer warning, no 'protect nothing'"
+else
+    red "kept settings.json that still calls hooks: wrong or missing warning"
 fi
 
 rm -rf "$TMP_HOME_FORCE"

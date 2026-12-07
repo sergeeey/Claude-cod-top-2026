@@ -10,6 +10,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   profile), first use, permissions, limits and rollback. The README now sends Windows users there
   instead of `install.ps1`, which nests the skills and replaces existing settings.
 
+### Installer warns when a kept `settings.json` leaves the hooks unwired
+- When `~/.claude/settings.json` already exists and differs from the shipped one, `install.sh`
+  keeps it (always with `--non-interactive`, or when you answer `s` at the prompt), and the run only
+  said `Skipped: settings.json`. It now prints a `WARNING`, repeated in the
+  summary. If the kept file names no hook script at all, the warning says the installed hooks
+  protect nothing; if it still calls some hooks (an older install, or your own edit), it says hooks
+  added or changed in this release may not be wired. Both point to `--force-replace`, which leaves a
+  copy of the old file beside the new one. No warning when the files are identical or when
+  `settings.json` is replaced. The run still ends with `Installation complete!` and exit code 0.
+  `install.ps1` is not changed.
+
 ### `full` profile no longer clones third-party code unasked
 - `install.sh --profile=full` cloned `last30days-skill` whatever the flag said. It now needs
   `--allow-external-skills`, or an explicit pick in the interactive menu, like the other profiles.
@@ -121,6 +132,32 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   **An upgrade that keeps your `settings.json` does not add the new matcher group: copy it from
   `hooks/settings.json`.**
 
+### Hooks the template no longer wires
+- 22 hooks are no longer wired by the shipped `hooks/settings.json` and `hooks/hooks.json`, and
+  the registry marks them `class: dormant`: `activeContext_hygiene`, `claim_entropy_tracker`,
+  `commit_test_gate`, `file_auto_parser`, `goal_budget_guard`, `goal_stub_detector`,
+  `hypothesis_router`, `independence_scorer`, `keyword_router`, `mentor_nudge`,
+  `mutation_tracker`, `null_results_pre_check`, `prompt_wiki_inject`, `rationalization_detector`,
+  `reject_gate_guard`, `resource_router`, `submission_gate_guard`, `thinking_level`,
+  `auto_capture`, `post_commit_memory`, `ace_reflector`, `observation_capture`. The owner already
+  runs without them; most were noisy.
+- None of them guards secrets or dangerous commands. All fail open, none is marked as a block in
+  the registry. Two can still stop or flag: `commit_test_gate` stops a turn that ends after code
+  changed without a test run (at most twice in a row), and `goal_stub_detector` flags `TODO`/stub
+  text after a write. A new install no longer gets those two either; to wire one, add it to your
+  `settings.json` (`hooks/registry.yaml` gives its event and matcher).
+- Side effects of unwiring: `iteration_guard` still runs, but its warning that an LGTM verdict
+  came after code changed without a test run reads state that only `commit_test_gate` writes, so
+  that warning no longer fires. `promotion_gate_guard` still imports `claim_entropy_tracker`; the
+  fallback state file it can read is no longer written.
+- The code stays. README, five docs, three rules, two commands and two skills
+  (`project-context`, `design-direction`) now say these hooks are dormant.
+  `docs/STACK_MATURITY.md` still lists them as active; it already says it was not re-audited. Counts: 66 wired, 31 dormant, 6 library (was 88, 9
+  and 6). The registry also had `rationalization_detector` twice; the stub that overrode the real
+  entry is removed.
+- This changes the template only. It does not edit a `settings.json` you already have, but an
+  installer run over one can replace the whole file.
+
 ### Documentation
 - README claims brought in line with the repository: test floor and coverage badges (CI on
   `4e74a68`: 5703 passed, 88%), always-on rule size, the PowerShell command (`install.ps1`), the MCP
@@ -134,6 +171,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   deny-rule list in `docs/methodology.md` is the one in `settings.json`. Removed: the comparison
   numbers about another project, the size figures, per-skill token estimates, usage percentages,
   and the counters inside the two images.
+
+### Mentor tips are opt-in
+- `rules/mentor-protocol.md` no longer asks for a 💡 TIP and a ⚡ УРОК block in every answer: the
+  mode is off unless you ask for it (for example "enable mentor mode"), turns off on request and
+  lasts to the end of the session. The blocks and their examples stay in Russian. The spinner
+  tips in `settings.json` are unchanged.
+- This depends on the change that unwires 22 hooks ("Hooks the template no longer wires"):
+  `hooks/mentor_nudge.py` tells the model on every third prompt to add both blocks, so while that
+  hook is wired the rule and the hook contradict each other.
+- `claude-md/CLAUDE.md`, `docs/methodology.md` and `docs/architecture.md` describe it as opt-in
+  (two of them had described an older "organic mode").
+- An already installed `~/.claude/rules/mentor-protocol.md` is not changed until you reinstall and
+  accept the replacement; until then the old copy still asks for the blocks.
 
 ### Security
 - Hooks no longer answer `allow` when they have nothing against a call. `input_guard.py` and

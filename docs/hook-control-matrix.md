@@ -12,25 +12,25 @@ protocol -- a bare `sys.exit(1)` does NOT block). Every other event can only
 inject `additionalContext` after the action already happened — advisory, not
 preventive, regardless of what its own `escalation:` field claims.
 
-**Totals:** 103 registry entries — 88 wired · 9 dormant · 6 library modules
+**Totals:** 103 registry entries — 66 wired · 31 dormant · 6 library modules
 
-**Real capability, wired hooks only:** 54 OBSERVE · 6 PREVENT · 2 PREVENT (on PreToolUse leg only) · 26 WARN
+**Real capability, wired hooks only:** 41 OBSERVE · 6 PREVENT · 2 PREVENT (on PreToolUse leg only) · 17 WARN
 
 | Hook | Wiring | Event | Escalation | Real capability |
 |------|--------|-------|------------|------------------|
-| `ace_reflector` | wired | SubagentStop | info | OBSERVE |
-| `activeContext_hygiene` | wired | PostToolUse | info | OBSERVE |
+| `ace_reflector` | dormant | SubagentStop | info | N/A |
+| `activeContext_hygiene` | dormant | PostToolUse | info | N/A |
 | `agent_context_filter` | dormant | - | - | N/A |
 | `agent_lifecycle` | wired | SubagentStart\|SubagentStop | info | OBSERVE |
 | `agent_tool_scope_guard` | wired | PreToolUse | block | PREVENT |
 | `artifact_schema_validator` | dormant | - | - | N/A |
 | `async_wrapper` | wired | * | info | OBSERVE |
-| `auto_capture` | wired | PostToolUse | info | OBSERVE |
+| `auto_capture` | dormant | PostToolUse | info | N/A |
 | `boyko_protocol_guard` | wired | SubagentStop | warn | WARN |
 | `checkpoint_guard` | wired | PreToolUse | warn | WARN |
-| `claim_entropy_tracker` | wired | PostToolUse | warn | WARN |
+| `claim_entropy_tracker` | dormant | PostToolUse | warn | N/A |
 | `cogniml_client` | library | - | - | N/A |
-| `commit_test_gate` | wired | PreToolUse\|PostToolUse\|Stop | warn | WARN |
+| `commit_test_gate` | dormant | PreToolUse\|PostToolUse\|Stop | warn | N/A |
 | `config_audit` | wired | ConfigChange | info | OBSERVE |
 | `direnv_loader` | wired | CwdChanged | info | OBSERVE |
 | `doc_bridge` | library | - | - | N/A |
@@ -42,18 +42,18 @@ preventive, regardless of what its own `escalation:` field claims.
 | `evidence_guard` | dormant | PostToolUse | warn | N/A |
 | `experiment_insight` | wired | PostToolUse | info | OBSERVE |
 | `expert_registry` | library | - | - | N/A |
-| `file_auto_parser` | wired | UserPromptSubmit | info | OBSERVE |
+| `file_auto_parser` | dormant | UserPromptSubmit | info | N/A |
 | `first_run_check` | wired | SessionStart | info | OBSERVE |
 | `gitnexus_reindex` | wired | PostToolUse | info | OBSERVE |
-| `goal_budget_guard` | wired | UserPromptSubmit | info | OBSERVE |
-| `goal_stub_detector` | wired | PostToolUse | warn | WARN |
+| `goal_budget_guard` | dormant | UserPromptSubmit | info | N/A |
+| `goal_stub_detector` | dormant | PostToolUse | warn | N/A |
 | `hook_observability` | dormant | ConfigChange\|CwdChanged\|Elicitation\|ElicitationResult\|FileChanged\|InstructionsLoaded\|Notification\|PostCompact\|PostModelSwitch\|PostToolUse\|PostToolUseFailure\|PreCompact\|PreToolUse\|SessionEnd\|SessionStart\|Stop\|StopFailure\|SubagentStart\|SubagentStop\|TaskCompleted\|TaskCreated\|TeammateIdle\|UserPromptSubmit | info | N/A |
-| `hypothesis_router` | wired | PostToolUse | info | OBSERVE |
-| `independence_scorer` | wired | PostToolUse | warn | WARN |
+| `hypothesis_router` | dormant | PostToolUse | info | N/A |
+| `independence_scorer` | dormant | PostToolUse | warn | N/A |
 | `input_guard` | wired | PreToolUse | block | PREVENT |
 | `instructions_audit` | wired | InstructionsLoaded | info | OBSERVE |
 | `iteration_guard` | wired | PreToolUse\|SubagentStop | block | PREVENT (on PreToolUse leg only) |
-| `keyword_router` | wired | UserPromptSubmit | info | OBSERVE |
+| `keyword_router` | dormant | UserPromptSubmit | info | N/A |
 | `knowledge_librarian` | wired | SessionStart | info | OBSERVE |
 | `learning_tips` | library | - | - | N/A |
 | `learning_tracker` | wired | PostToolUse | info | OBSERVE |
@@ -64,20 +64,20 @@ preventive, regardless of what its own `escalation:` field claims.
 | `mcp_locality_guard` | wired | PreToolUse | info | OBSERVE |
 | `mcp_response_guard` | wired | PostToolUse | warn | WARN |
 | `memory_guard` | wired | PostToolUse | warn | WARN |
-| `mentor_nudge` | wired | UserPromptSubmit | info | OBSERVE |
+| `mentor_nudge` | dormant | UserPromptSubmit | info | N/A |
 | `moc_autolink` | wired | PostToolUse | info | OBSERVE |
 | `model_switch_tracker` | wired | PostModelSwitch | info | OBSERVE |
 | `model_usage_tracker` | wired | PostToolUse | info | OBSERVE |
-| `mutation_tracker` | wired | PostToolUse | warn | WARN |
-| `null_results_pre_check` | wired | UserPromptSubmit | warn | WARN |
+| `mutation_tracker` | dormant | PostToolUse | warn | N/A |
+| `null_results_pre_check` | dormant | UserPromptSubmit | warn | N/A |
 | `null_retroscan` | wired | PostToolUse | warn | WARN |
-| `observation_capture` | wired | PostToolUse | info | OBSERVE |
+| `observation_capture` | dormant | PostToolUse | info | N/A |
 | `pattern_escalation_review` | wired | SessionStart | info | OBSERVE |
 | `pattern_extractor` | wired | PostToolUse | info | OBSERVE |
 | `peer_sessions` | wired | SessionStart\|UserPromptSubmit\|PostToolUse | info | OBSERVE |
 | `permission_policy` | wired | PreToolUse | block | PREVENT |
 | `plan_mode_guard` | wired | PostToolUse | warn | WARN |
-| `post_commit_memory` | wired | PostToolUse | info | OBSERVE |
+| `post_commit_memory` | dormant | PostToolUse | info | N/A |
 | `post_compact` | wired | PostCompact | info | OBSERVE |
 | `post_format` | wired | PostToolUse | info | OBSERVE |
 | `post_tool_failure` | wired | PostToolUseFailure | warn | WARN |
@@ -86,13 +86,13 @@ preventive, regardless of what its own `escalation:` field claims.
 | `pre_vault_write` | wired | PreToolUse | warn | WARN |
 | `project_classifier` | wired | SessionStart | info | OBSERVE |
 | `promotion_gate_guard` | wired | PreToolUse\|PostToolUse | block | PREVENT (on PreToolUse leg only) |
-| `prompt_wiki_inject` | wired | UserPromptSubmit | info | OBSERVE |
-| `rationalization_detector` | wired | UserPromptSubmit | warn | WARN |
+| `prompt_wiki_inject` | dormant | UserPromptSubmit | info | N/A |
+| `rationalization_detector` | dormant | UserPromptSubmit | warn | N/A |
 | `raw_to_wiki` | wired | Stop | info | OBSERVE |
 | `read_before_edit` | wired | PreToolUse | warn | WARN |
-| `reject_gate_guard` | wired | PostToolUse | warn | WARN |
+| `reject_gate_guard` | dormant | PostToolUse | warn | N/A |
 | `research_health_loop` | wired | SessionStart | info | OBSERVE |
-| `resource_router` | wired | UserPromptSubmit | info | OBSERVE |
+| `resource_router` | dormant | UserPromptSubmit | info | N/A |
 | `routing_floor_classifier` | wired | UserPromptSubmit | info | OBSERVE |
 | `sealed_holdout_guard` | wired | PreToolUse | block | PREVENT |
 | `security_verify` | wired | PreToolUse | warn | WARN |
@@ -106,12 +106,12 @@ preventive, regardless of what its own `escalation:` field claims.
 | `statusline` | wired | - | info | OBSERVE |
 | `stop_failure` | wired | StopFailure | warn | WARN |
 | `subagent_verify` | wired | SubagentStop | warn | WARN |
-| `submission_gate_guard` | wired | UserPromptSubmit\|PostToolUse | warn | WARN |
+| `submission_gate_guard` | dormant | UserPromptSubmit\|PostToolUse | warn | N/A |
 | `syntax_guard` | wired | PreToolUse | warn | WARN |
 | `task_audit` | wired | TaskCreated\|TaskCompleted | info | OBSERVE |
 | `team_rebalance` | wired | TeammateIdle | info | OBSERVE |
 | `thematic_index_router` | wired | Stop | info | OBSERVE |
-| `thinking_level` | wired | UserPromptSubmit | info | OBSERVE |
+| `thinking_level` | dormant | UserPromptSubmit | info | N/A |
 | `threads_center_session` | wired | SessionStart | info | OBSERVE |
 | `validation_theater_guard` | dormant | PostToolUse | warn | N/A |
 | `vector_store` | library | - | - | N/A |
