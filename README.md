@@ -148,7 +148,7 @@ git clone https://github.com/sergeeey/Claude-cod-top-2026.git && cd Claude-cod-t
 > **This is not the full configuration.** The plugin manifest declares hooks and skills. It does not
 > install `CLAUDE.md` or the rule files, which hold the working rules, nor the `permissions` and
 > `statusLine` settings of `hooks/settings.json`; `install.sh` does. The end-to-end check on Windows
-> ran `install.sh`, not the plugin.
+> ran `install.sh`, not the plugin: on Windows, prefer `install.sh` from Git Bash.
 >
 > **On Windows,** the plugin adds no `Bash(...)` deny rules, so the PowerShell tool can stay on, and
 > no plugin hook that checks shell commands matches it: commands run through PowerShell are not
