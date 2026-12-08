@@ -135,7 +135,7 @@ git clone https://github.com/sergeeey/Claude-cod-top-2026.git && cd Claude-cod-t
 > After install: quit Claude Code and start it again. Hooks are active only if the installer wrote
 > `settings.json`; an existing one that you keep does not get them.
 
-### Plugin Install (recommended — Claude Code v2.1.80+)
+### Plugin Install (hooks and skills only — Claude Code v2.1.80+)
 
 ```bash
 # Register this repo as a marketplace source (once per machine)
@@ -145,8 +145,14 @@ git clone https://github.com/sergeeey/Claude-cod-top-2026.git && cd Claude-cod-t
 /plugin install cod-top-2026@claude-cod-top-2026
 ```
 
-> The plugin manifest declares hooks and skills. It does not install `CLAUDE.md`, the rule files,
-> or the `permissions` and `statusLine` settings of `hooks/settings.json`; `install.sh` does.
+> **This is not the full configuration.** The plugin manifest declares hooks and skills. It does not
+> install `CLAUDE.md` or the rule files, which hold the working rules, nor the `permissions` and
+> `statusLine` settings of `hooks/settings.json`; `install.sh` does. The end-to-end check on Windows
+> ran `install.sh`, not the plugin.
+>
+> **On Windows,** the plugin adds no `Bash(...)` deny rules, so the PowerShell tool can stay on, and
+> no plugin hook that checks shell commands matches it: commands run through PowerShell are not
+> checked, the commit guard included.
 
 > **The plugin's hooks need** Python 3.11 or later on the `PATH` Claude Code starts with, and on
 > Windows also Git Bash. Without either, **no plugin hook runs, the protective ones included**;
