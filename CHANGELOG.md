@@ -10,6 +10,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   profile), first use, permissions, limits and rollback. The README now sends Windows users there
   instead of `install.ps1`, which nests the skills and replaces existing settings.
 
+### Memory hooks no longer download an embedding model unasked
+- With `chromadb` and `sentence-transformers` already installed, the wiki search in the memory
+  hooks downloaded `all-MiniLM-L6-v2` (about 90 MB) from Hugging Face on first use. The model is now
+  loaded only if it is already in the local Hugging Face cache (`SENTENCE_TRANSFORMERS_HOME` is
+  honoured); otherwise the search uses TF-IDF, as it does without those packages. To use the model,
+  load it once yourself, which downloads it:
+  `python -c "from sentence_transformers import SentenceTransformer as S; S('all-MiniLM-L6-v2')"`.
+  A copy cached only by `sentence-transformers` older than 2.3 (under `~/.cache/torch`) is not found,
+  so using the model needs 2.3 or later.
+
 ### Installer warns when a kept `settings.json` leaves the hooks unwired
 - When `~/.claude/settings.json` already exists and differs from the shipped one, `install.sh`
   keeps it (always with `--non-interactive`, or when you answer `s` at the prompt), and the run only
