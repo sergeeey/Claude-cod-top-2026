@@ -123,9 +123,9 @@ git clone https://github.com/sergeeey/Claude-cod-top-2026.git && cd Claude-cod-t
 ```
 
 > **Windows:** run `install.sh` from **Git Bash**, following
-> [docs/windows-install.md](docs/windows-install.md). It was tested into an empty profile; with the
-> command given there, an existing `settings.json` is kept and the hooks are **not** wired, without a
-> warning.
+> [docs/windows-install.md](docs/windows-install.md). With the command given there, an existing
+> `settings.json` is kept and the hooks are **not** wired: the installer prints a warning, but still
+> ends with `Installation complete!`.
 >
 > Do not use `install.ps1` for now: it copies the skills into `~/.claude/skills/core/` and
 > `.../extensions/`, one level deeper than `install.sh` places them, and this repository's

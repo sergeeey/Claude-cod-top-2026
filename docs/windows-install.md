@@ -2,14 +2,21 @@
 
 ## What was tested, and what was not
 
-Version: commit `621ef9e` (2026-12-05).
+Version: commit `24e7c9e` (2026-12-08).
 
-One path was tested: Windows 11, `install.sh` run from Git Bash, the `standard` profile, into an
-empty profile (no existing `~/.claude`). Python 3.13.2, Git 2.51.1, Claude Code 2.1.330. This was a
-single machine; the empty profile was a separate configuration and home folder on it, signed in to
-the same account.
+Tested on one Windows 11 machine with Python 3.13.2, Git 2.51.1 and Claude Code 2.1.330,
+`install.sh` run from Git Bash with the `standard` profile:
 
-Not tested: installing over existing settings, upgrading from an earlier version, macOS, Linux and
+- Install into an empty profile (a separate configuration and home folder, signed in to the same
+  account), then one task in a small throwaway project: the model fixed a failing test, committed on
+  a new branch, and its commit on `main` was refused by the hook. The task ran headless
+  (`claude -p`, default permission mode, `claude-haiku-5-5`) with the account's plugins and
+  connectors loaded. An interactive session was not tested.
+- Install over a small stand-in configuration of four files (own `CLAUDE.md`, `settings.json`, one
+  hook, one skill), then the rollback below: the four files were unchanged after the install and
+  matched by hash after the rollback. Claude Code was not started on that configuration.
+
+Not tested: upgrading from an earlier version, a real configuration of your own, macOS, Linux and
 the plugin install. Nothing here shows that this configuration does better than Claude Code without
 it.
 
@@ -30,8 +37,9 @@ Do not use `install.ps1` on Windows. It copies the skills into `skills/core/` an
 
 Stop here and read this first. The command below keeps your `CLAUDE.md`, your `settings.json` and
 other files of the same name (the exception is some protective hooks left by an earlier release of
-this project). As a result **the hooks are not wired**, and the installer does not warn you: it prints `File exists` and `Skipped: settings.json`, then `Installation complete!`. Hook
-files without entries in `settings.json` protect nothing.
+this project). As a result **the hooks are not wired**. The installer prints `Skipped: settings.json` and a
+`WARNING: your settings.json differs from this release and was kept` line, repeated in the summary, but it
+still ends with `Installation complete!`. Hook files without entries in `settings.json` protect nothing.
 
 To replace your files with the shipped ones instead, add `--force-replace` to the command. It
 replaces every differing file, `CLAUDE.md` and `settings.json` included, and leaves a copy beside
@@ -55,16 +63,17 @@ satisfied.
 
 ## Install (in a Git Bash window)
 
-Open Git Bash itself: `bash` typed in PowerShell may start WSL.
+Open Git Bash itself: `bash` typed in PowerShell may start WSL. Keep this page open in your browser:
+the version checked out below does not contain it, and its README still suggests `install.ps1`.
 
 ```bash
 git clone https://github.com/sergeeey/Claude-cod-top-2026.git
 cd Claude-cod-top-2026
-git checkout 621ef9e043d86e35aea3beaf6b6cb51d34ca300e
+git checkout 24e7c9ea5d7a372f78acec108f6c2e85e21bfa67
 bash install.sh --profile=standard --non-interactive
 ```
 
-It takes 3–4 minutes. In the test, a second run of the same version left the installed files with the
+It took about 4–5 minutes on the test machine. In the test, a second run of the same version left the installed files with the
 same content, although the summary still reported some files as installed.
 
 **This command does not upgrade an earlier installation.** A newer version run this way keeps every
@@ -87,15 +96,38 @@ commit, and ask for an empty commit directly on `main`. The refusal must come fr
 that this is a direct commit to `main`). A refusal in the model's own words does not show that the
 hooks are running.
 
+The hook reads the branch before a command runs. So while the repository is on `main`, one command
+that creates a branch and commits (`git checkout -b fix && git commit ...`) is refused as well.
+Create the branch in its own command, then commit.
+
+## What the install does and does not turn on
+
+- It does not enable any plugin and adds no plugin marketplace to your settings.
+- It does not clone `last30days` (an external, unpinned repository). The installer says so and shows
+  the flag, `--allow-external-skills`, that opts in.
+- The 💡 TIP and ⚡ УРОК blocks of the mentor rule are off until you ask for them.
+- The installer installs no Python packages. If the Python that runs the hooks already has
+  `chromadb` and `sentence-transformers` (2.3 or later), the memory search uses the
+  `all-MiniLM-L6-v2` model only when it is already in your Hugging Face cache; the hooks do not
+  download it. To use it, download it once yourself (about 90 MB):
+  `python -c "from sentence_transformers import SentenceTransformer as S; S('all-MiniLM-L6-v2')"`.
+- It wires the hooks listed in `docs/hook-control-matrix.md` as wired. Hooks listed there as dormant
+  have their files installed but are not called; wiring one is your own edit of `settings.json`.
+
 ## Permissions
 
 The shipped `settings.json` allows these without a prompt: `Bash(*)`, `Read`, `Write`, `Edit`,
 `NotebookEdit`, `Grep`, `Glob`, `Task`, `Skill`, `WebFetch` and `WebSearch`. Only the deny list and
 the hooks limit this: they deny listed dangerous commands and sending a secret-looking file to a
 network program, and ask before a direct read of such a file. This is not a sandbox. The checks read
-the command text, so a command inside a script, an alias or `bash -c` can get past them. If you do
+the command text, so a command inside a script, an alias, a subshell or `bash -c` can get past them. If you do
 not want shell commands to run without a prompt, remove `Bash(*)` from `permissions.allow`; the
 other entries stay.
+
+Claude Code on Windows also has a PowerShell tool. The shipped `Bash(...)` deny rules turn it off
+(seen on 2.1.330), so commands go through Git Bash. If you turn it back on, by setting
+`CLAUDE_CODE_USE_POWERSHELL_TOOL=1` or by adding a `PowerShell(...)` permission rule to a settings
+file, the shipped hooks and deny list do not check what runs there, the commit guard included.
 
 ## Roll back
 

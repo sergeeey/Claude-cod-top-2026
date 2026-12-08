@@ -6,9 +6,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Windows install instructions
-- New `docs/windows-install.md`: the one tested path (`install.sh` from Git Bash into an empty
-  profile), first use, permissions, limits and rollback. The README now sends Windows users there
-  instead of `install.ps1`, which nests the skills and replaces existing settings.
+- New `docs/windows-install.md`: the one tested path (`install.sh` from Git Bash), first use,
+  permissions, limits and rollback. The README now sends Windows users there instead of
+  `install.ps1`, which nests the skills and replaces existing settings.
 
 ### Memory hooks no longer download an embedding model unasked
 - With `chromadb` and `sentence-transformers` already installed, the wiki search in the memory
