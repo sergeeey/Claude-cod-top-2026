@@ -103,7 +103,7 @@ time bash install.sh --profile=minimal --non-interactive
 # Expected: < 5 min on standard connection
 ```
 
-**Caveat:** `--profile=full` with `last30days` git clone may exceed 5 min on slow connections.
+**Caveat:** `--profile=full --allow-external-skills` (adds the `last30days` git clone) may exceed 5 min on slow connections.
 
 ---
 

@@ -99,8 +99,8 @@ data caps the claim at `[VERIFIED-SYNTHETIC]` — never a validation of the inte
 Every killed or weakened variant is written to `null_results/<id>.md` with a Kill
 Analysis (what died, what mechanism survives). Future runs scan it first so the
 same dead branch is never re-evolved blindly.
-- Uses: `null_results/`, `hooks/reject_gate_guard.py`, `hooks/null_retroscan.py`,
-  `hooks/null_results_pre_check.py`.
+- Uses: `null_results/`, `hooks/null_retroscan.py`.
+  Dormant hooks, not wired by default: `hooks/reject_gate_guard.py`, `hooks/null_results_pre_check.py`.
 
 ## Hard rules (the mode's invariants)
 

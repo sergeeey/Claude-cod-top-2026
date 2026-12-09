@@ -122,19 +122,20 @@ fits alongside tools like memory layers, skill catalogs, and multi-agent framewo
 git clone https://github.com/sergeeey/Claude-cod-top-2026.git && cd Claude-cod-top-2026 && bash install.sh --profile=standard --non-interactive
 ```
 
-> **Windows (PowerShell):** `git clone https://github.com/sergeeey/Claude-cod-top-2026.git; cd Claude-cod-top-2026; .\install.ps1 -InstallProfile standard`
-> An existing `~/.claude` is copied to `~/.claude.backup.<time>` first. CI runs this installer with
-> PowerShell 7; Windows PowerShell 5.1 is not tested. If PowerShell refuses to run scripts, read
-> `install.ps1` and see `Get-Help about_Execution_Policies`.
+> **Windows:** run `install.sh` from **Git Bash**, following
+> [docs/windows-install.md](docs/windows-install.md). With the command given there, an existing
+> `settings.json` is kept and the hooks are **not** wired: the installer prints a warning, but still
+> ends with `Installation complete!`.
 >
-> `install.ps1` copies the skills into `~/.claude/skills/core/` and `.../extensions/`, one level
-> deeper than `install.sh` places them, and this repository's installer test treats that nested
-> layout as not discovered. `install.sh`, run from Git Bash, places them flat (CI runs it on
-> Linux only).
+> Do not use `install.ps1` for now: it copies the skills into `~/.claude/skills/core/` and
+> `.../extensions/`, one level deeper than `install.sh` places them, and this repository's
+> installer test treats that nested layout as not discovered. It also replaces your
+> `settings.json` and `CLAUDE.md` (the old folder is copied to `~/.claude.backup.<time>` first).
 >
-> After install: restart Claude Code (`/clear` or new session) — hooks activate automatically.
+> After install: quit Claude Code and start it again. Hooks are active only if the installer wrote
+> `settings.json`; an existing one that you keep does not get them.
 
-### Plugin Install (recommended — Claude Code v2.1.80+)
+### Plugin Install (hooks and skills only — Claude Code v2.1.80+)
 
 ```bash
 # Register this repo as a marketplace source (once per machine)
@@ -144,8 +145,14 @@ git clone https://github.com/sergeeey/Claude-cod-top-2026.git && cd Claude-cod-t
 /plugin install cod-top-2026@claude-cod-top-2026
 ```
 
-> The plugin manifest declares hooks and skills. It does not install `CLAUDE.md`, the rule files,
-> or the `permissions` and `statusLine` settings of `hooks/settings.json`; `install.sh` does.
+> **This is not the full configuration.** The plugin manifest declares hooks and skills. It does not
+> install `CLAUDE.md` or the rule files, which hold the working rules, nor the `permissions` and
+> `statusLine` settings of `hooks/settings.json`; `install.sh` does. The end-to-end check on Windows
+> ran `install.sh`, not the plugin: on Windows, prefer `install.sh` from Git Bash.
+>
+> **On Windows,** the plugin adds no `Bash(...)` deny rules, so the PowerShell tool can stay on, and
+> no plugin hook that checks shell commands matches it: commands run through PowerShell are not
+> checked, the commit guard included.
 
 > **The plugin's hooks need** Python 3.11 or later on the `PATH` Claude Code starts with, and on
 > Windows also Git Bash. Without either, **no plugin hook runs, the protective ones included**;
@@ -269,7 +276,7 @@ How this differs from a setup that is one `CLAUDE.md` file:
 ## 103 Hooks — 23 Events
 
 > Wired hooks run **deterministically** on their registered event — Python hooks, not
-> probabilistic instructions. 88 of the 103 are wired; 9 are dormant (defined, not yet
+> probabilistic instructions. 66 of the 103 are wired; 31 are dormant (defined, not yet
 > triggered) and 6 are internal library modules other hooks import. A `PreToolUse` hook
 > can stop a tool call before it runs; a hook that runs after the call cannot undo it.
 > Full generated breakdown: [Hook Control Matrix](docs/hook-control-matrix.md).
@@ -298,11 +305,11 @@ How this differs from a setup that is one `CLAUDE.md` file:
 | `mcp_circuit_breaker_post` | Records MCP failures for recovery |
 | `post_format` | Unformatted code (ruff / prettier) |
 | `memory_guard` | Forgotten memory update after commit |
-| `post_commit_memory` | Context loss after commits |
+| `post_commit_memory` (dormant) | Context loss after commits |
 | `pattern_extractor` | Lost lessons from `fix:` commits |
 | `drift_guard` | Scope creep (NOT NOW keywords) |
 | `moc_autolink` | Notes written without Obsidian MOC links |
-| `observation_capture` | Observations lost after file edits |
+| `observation_capture` (dormant) | Observations lost after file edits |
 | `plan_mode_guard` | Warns when 3+ files were edited without a plan |
 
 </details>
@@ -317,8 +324,8 @@ How this differs from a setup that is one `CLAUDE.md` file:
 | `session_save` | Stop (async) | State persistence on exit |
 | `post_compact` | PostCompact | Context reminder after compaction |
 | `pre_compact` | PreCompact | Data preservation |
-| `keyword_router` | UserPromptSubmit | Auto-trigger skills + power modes |
-| `thinking_level` | UserPromptSubmit | Boost thinking for complex tasks |
+| `keyword_router` (dormant) | UserPromptSubmit | Auto-trigger skills + power modes |
+| `thinking_level` (dormant) | UserPromptSubmit | Boost thinking for complex tasks |
 | `statusline` | `statusLine` setting | Live bar: model · context% · cost |
 | `agent_lifecycle` | SubagentStart/Stop | Context in agent handoffs |
 | `subagent_verify` | SubagentStop | Verify agent output quality |
@@ -572,5 +579,5 @@ checked from this repository:
 <p align="center">
   <img src="https://img.shields.io/badge/Built_with-Evidence%2C_not_hope-00f5ff?style=for-the-badge&labelColor=02020f" alt="Built with Evidence"/>
   &nbsp;&nbsp;
-  <img src="https://img.shields.io/badge/103_hooks-defined-ff2d78?style=for-the-badge&labelColor=02020f" alt="103 hooks defined" title="88 wired, 9 dormant, 6 internal library modules — see docs/hook-control-matrix.md"/>
+  <img src="https://img.shields.io/badge/103_hooks-defined-ff2d78?style=for-the-badge&labelColor=02020f" alt="103 hooks defined" title="66 wired, 31 dormant, 6 internal library modules — see docs/hook-control-matrix.md"/>
 </p>

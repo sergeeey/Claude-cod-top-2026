@@ -78,6 +78,7 @@ def test_a_link_to_a_missing_file_is_kept(tmp_path, copier, force):
             "is_protective",
             "note_replaced_protection",
             "note_missing_protection",
+            "note_unwired_hooks",
             copier,
         )
     )
@@ -272,6 +273,7 @@ def test_a_kept_dangling_guard_is_named_in_the_summary(tmp_path, copier):
             "is_protective",
             "note_replaced_protection",
             "note_missing_protection",
+            "note_unwired_hooks",
             copier,
         )
     )

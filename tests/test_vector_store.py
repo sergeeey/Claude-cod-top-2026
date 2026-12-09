@@ -2,6 +2,7 @@
 
 import os
 import sys
+import types
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "hooks"))
@@ -1385,3 +1386,66 @@ class TestRealTfidf:
         third = vector_store.rebuild_index(wiki)
         assert third.changed is True
         assert vector_store._load_idf()  # a real idf exists again
+
+
+class TestEmbedderNeverDownloads:
+    """The model is used only if it is already in the local cache.
+
+    WHY: these hooks run unattended at session start and stop. Loading by model name made
+    sentence-transformers fetch about 90 MB from Hugging Face without the user asking.
+    """
+
+    @staticmethod
+    def _fake_libraries(monkeypatch, cached_dir):
+        calls: dict = {"resolve": [], "load": []}
+
+        def snapshot_download(repo_id, **kwargs):
+            calls["resolve"].append((repo_id, kwargs))
+            if cached_dir is None:
+                raise FileNotFoundError("not in the local cache")
+            return cached_dir
+
+        def sentence_transformer(name_or_path, **_kwargs):
+            calls["load"].append(name_or_path)
+            return object()
+
+        hub = types.ModuleType("huggingface_hub")
+        hub.snapshot_download = snapshot_download
+        library = types.ModuleType("sentence_transformers")
+        library.SentenceTransformer = sentence_transformer
+        monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
+        monkeypatch.setitem(sys.modules, "sentence_transformers", library)
+        return calls
+
+    def test_model_not_cached_means_no_embedder_and_no_load(self, monkeypatch):
+        calls = self._fake_libraries(monkeypatch, cached_dir=None)
+
+        assert vector_store._get_embedder() is None
+        assert calls["load"] == []
+
+    def test_cached_model_is_loaded_from_its_folder(self, monkeypatch):
+        monkeypatch.delenv("SENTENCE_TRANSFORMERS_HOME", raising=False)
+        calls = self._fake_libraries(monkeypatch, cached_dir="/cache/snapshot")
+
+        assert vector_store._get_embedder() is not None
+        assert calls["load"] == ["/cache/snapshot"]
+        assert calls["resolve"] == [
+            (
+                "sentence-transformers/all-MiniLM-L6-v2",
+                {
+                    "local_files_only": True,
+                    "cache_dir": None,
+                    # Without it huggingface_hub 1.22+ rejects a cache that holds only
+                    # the files a normal load fetches.
+                    "allow_patterns": ["modules.json"],
+                },
+            )
+        ]
+
+    def test_custom_cache_folder_is_honoured(self, monkeypatch):
+        monkeypatch.setenv("SENTENCE_TRANSFORMERS_HOME", "/my/models")
+        calls = self._fake_libraries(monkeypatch, cached_dir="/my/models/snapshot")
+
+        vector_store._get_embedder()
+
+        assert calls["resolve"][0][1]["cache_dir"] == "/my/models"

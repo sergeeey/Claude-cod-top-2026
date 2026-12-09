@@ -97,7 +97,7 @@ for arg in "$@"; do
             echo "                         --target run should never write to the real ~/.claude)"
             echo "  --allow-external-skills  Also clone the last30days-skill from an external, unpinned"
             echo "                         GitHub repo (mvanhorn/last30days-skill) during a"
-            echo "                         --non-interactive install. Off by default (external security"
+            echo "                         --non-interactive or full install. Off by default (security"
             echo "                         audit finding, 2026-07-07): a non-interactive install was"
             echo "                         silently cloning unpinned third-party code with no commit"
             echo "                         verification. Interactive installs can still opt in by"
@@ -270,6 +270,25 @@ note_missing_protection() {
     is_protective "$1" && [ -L "$1" ] && [ ! -e "$1" ] || return 0
     local note
     note="SECURITY: $(basename "$1") is a link to a missing file and was kept. If settings.json calls it, those calls are blocked until the link is fixed."
+    warn "$note"
+    REPLACED_PROTECTION+=("$note")
+}
+
+# A kept settings.json that differs from this release may not call the hooks installed beside it.
+# WHY (final-delivery check 2026-12-06): the run printed "Skipped: settings.json" and then
+# "Installation complete!", so a user could finish with hook files that protect nothing.
+# Two texts, because a differing file is not always an unwired one: an older install of this
+# project, or a deliberate edit, still calls hooks. "Protect nothing" is said only when the kept
+# file names no hook script at all (found in review, 2026-12-06).
+note_unwired_hooks() {
+    [ "$(basename "$1")" = "settings.json" ] && [ -f "$1" ] || return 0
+    cmp -s "$1" "$2" && return 0
+    local note
+    if grep -qE 'hooks[/\\]+[A-Za-z0-9_]+\.py' "$1" 2>/dev/null; then
+        note="WARNING: your settings.json differs from this release and was kept. It calls some hooks, but hooks added or changed in this release may not be wired. Compare it with hooks/settings.json, or run again with --force-replace (it leaves a copy of your file beside the new one)."
+    else
+        note="WARNING: your settings.json differs from this release and was kept. It calls none of the hook scripts that were installed, so they protect nothing. To wire them, run again with --force-replace (it leaves a copy of your file beside the new one)."
+    fi
     warn "$note"
     REPLACED_PROTECTION+=("$note")
 }
@@ -560,6 +579,7 @@ safe_copy_template() {
             ;;
         skip)
             note_missing_protection "$dst"
+            note_unwired_hooks "$dst" "$tmp"
             SKIPPED_FILES=$((SKIPPED_FILES + 1))
             info "Skipped: $(basename "$dst")"
             ;;
@@ -1246,7 +1266,12 @@ case "$PROFILE" in
         install_commands
         install_core_skills
         install_extension_skills
-        install_last30days
+        # third-party code needs consent in this profile too; install.ps1 already asks for it
+        # No "skipped" message here: the menu above may already have cloned it on an
+        # explicit interactive pick, and it prints its own notice when it excludes it.
+        if [ "$ALLOW_EXTERNAL_SKILLS" = true ]; then
+            install_last30days
+        fi
         sync_global_skills
         install_agents
         install_mcp
