@@ -122,19 +122,20 @@ fits alongside tools like memory layers, skill catalogs, and multi-agent framewo
 git clone https://github.com/sergeeey/Claude-cod-top-2026.git && cd Claude-cod-top-2026 && bash install.sh --profile=standard --non-interactive
 ```
 
-> **Windows (PowerShell):** `git clone https://github.com/sergeeey/Claude-cod-top-2026.git; cd Claude-cod-top-2026; .\install.ps1 -InstallProfile standard`
-> An existing `~/.claude` is copied to `~/.claude.backup.<time>` first. CI runs this installer with
-> PowerShell 7; Windows PowerShell 5.1 is not tested. If PowerShell refuses to run scripts, read
-> `install.ps1` and see `Get-Help about_Execution_Policies`.
+> **Windows:** run `install.sh` from **Git Bash**, following
+> [docs/windows-install.md](docs/windows-install.md). With the command given there, an existing
+> `settings.json` is kept and the hooks are **not** wired: the installer prints a warning, but still
+> ends with `Installation complete!`.
 >
-> `install.ps1` copies the skills into `~/.claude/skills/core/` and `.../extensions/`, one level
-> deeper than `install.sh` places them, and this repository's installer test treats that nested
-> layout as not discovered. `install.sh`, run from Git Bash, places them flat (CI runs it on
-> Linux only).
+> Do not use `install.ps1` for now: it copies the skills into `~/.claude/skills/core/` and
+> `.../extensions/`, one level deeper than `install.sh` places them, and this repository's
+> installer test treats that nested layout as not discovered. It also replaces your
+> `settings.json` and `CLAUDE.md` (the old folder is copied to `~/.claude.backup.<time>` first).
 >
-> After install: restart Claude Code (`/clear` or new session) — hooks activate automatically.
+> After install: quit Claude Code and start it again. Hooks are active only if the installer wrote
+> `settings.json`; an existing one that you keep does not get them.
 
-### Plugin Install (recommended — Claude Code v2.1.80+)
+### Plugin Install (hooks and skills only — Claude Code v2.1.80+)
 
 ```bash
 # Register this repo as a marketplace source (once per machine)
@@ -144,8 +145,14 @@ git clone https://github.com/sergeeey/Claude-cod-top-2026.git && cd Claude-cod-t
 /plugin install cod-top-2026@claude-cod-top-2026
 ```
 
-> The plugin manifest declares hooks and skills. It does not install `CLAUDE.md`, the rule files,
-> or the `permissions` and `statusLine` settings of `hooks/settings.json`; `install.sh` does.
+> **This is not the full configuration.** The plugin manifest declares hooks and skills. It does not
+> install `CLAUDE.md` or the rule files, which hold the working rules, nor the `permissions` and
+> `statusLine` settings of `hooks/settings.json`; `install.sh` does. The end-to-end check on Windows
+> ran `install.sh`, not the plugin: on Windows, prefer `install.sh` from Git Bash.
+>
+> **On Windows,** the plugin adds no `Bash(...)` deny rules, so the PowerShell tool can stay on, and
+> no plugin hook that checks shell commands matches it: commands run through PowerShell are not
+> checked, the commit guard included.
 
 > **The plugin's hooks need** Python 3.11 or later on the `PATH` Claude Code starts with, and on
 > Windows also Git Bash. Without either, **no plugin hook runs, the protective ones included**;
