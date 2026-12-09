@@ -39,6 +39,13 @@ coverage.json
 # Runtime locks (created by scheduled task runner)
 .claude/scheduled_tasks.lock
 
+# The maintainer's own working notes: session memory, checkpoints, audit reports.
+# Local only -- never published. Copies committed earlier remain in git history.
+# **/ because hooks started from a subfolder can create these there too.
+**/.claude/memory/
+**/.claude/checkpoints/
+.claude/AUDIT_REPORT*.md
+
 # Auto-generated per-machine state (written by SessionStart hooks)
 # project_profile.md is machine/cwd-specific — regenerated each session by
 # project_classifier.py. last_pattern_escalation.txt is the weekly-review timer.

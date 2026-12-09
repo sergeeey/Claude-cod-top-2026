@@ -72,6 +72,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - `pattern_extractor` and `pre_compact` read the fused counter form too.
 - The live `~/.claude` hooks are not changed by this entry.
 
+### Maintainer working notes are no longer part of the repository
+- `.claude/memory/`, `.claude/checkpoints/` and an audit report are now untracked and ignored.
+  Copies committed earlier remain in git history.
+- If you work in a clone of this repository, copy `.claude/memory/` and `.claude/checkpoints/`
+  out of it before pulling. The pull deletes unchanged tracked files there and refuses to run if
+  you edited one.
+- Afterwards the folders are ignored: checking out an older branch or commit that still tracks
+  them overwrites your local files without warning, and switching back removes them.
+  `git checkout --no-overwrite-ignore` refuses instead.
+
 ### Lesson status
 - A whole lesson is `checked` (a `[VERIFIED]`/`[CONFIRMED]` tag that opens the line **and** a
   `Verified-by:` / `Проверено:` line), `refuted`, `doubtful` or `unmarked`; older entries stay
