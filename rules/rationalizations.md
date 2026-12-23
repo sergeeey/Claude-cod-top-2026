@@ -1,3 +1,21 @@
+---
+# Path-scoped by owner decision 2026-11-17 (same trade-off and globs as falsification-ladder.md, decision 2026-09-25).
+# Claude Code loads a `paths:` rule when Claude READS a matching file. Accepted trade-off: a chat-only discussion
+# that opens no matching file does not receive this rule's body; hooks/routing_floor_classifier.py still injects the
+# short directive, and global CLAUDE.md keeps the pointer. If the YAML below fails to parse, Claude Code loads the
+# rule unconditionally (safe failure). Rollback: delete this block.
+paths:
+  - "experiments/**"
+  - "null_results/**"
+  - "parked/**"
+  - "pearl_registry/**"
+  - "**/claim.md"
+  - "**/decision.md"
+  - "**/estimand.md"
+  - "**/controls.md"
+  - "**/experiment.yaml"
+  - "**/result_summary.md"
+---
 # Rationalizations Table — Anti-Excuse Protocol
 
 ## Purpose

@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Install Claude Code Configuration on Windows.
 .DESCRIPTION
@@ -17,6 +17,9 @@
     .\install.ps1 -Target skills
     .\install.ps1 -Link
 #>
+# WHY (sweep 2026-11-29): without this, a mistyped or foreign argument (--dry-run, -WhatIf,
+# --profile=minimal) was ignored and a standard install ran.
+[CmdletBinding()]
 param(
     [ValidateSet("minimal", "standard", "full")]
     # WHY: Alias keeps backward compat with test_install.ps1 which uses -Profile "full"
@@ -65,6 +68,38 @@ function Get-PythonCommand {
 }
 
 $PythonCmdForward = Get-PythonCommand
+# WHY (acceptance 2026-11-27): hook commands are not quoted, so a space splits the path and a
+# protective hook that cannot start blocks the call. Prefer PATH resolution over a spaced
+# interpreter path; a spaced install path is refused below, before anything is written.
+if ($PythonCmdForward -match ' ') {
+    $PythonCmdForward = "python"
+}
+# -Target installs its component whatever the profile says.
+$WritesSettings = ($Target -eq "hooks") -or ((-not $Target) -and ($InstallProfile -ne "minimal"))
+if ($WritesSettings -and ($ClaudeDirForward -match ' ')) {
+    Write-Host "ERROR: the install path contains a space: $ClaudeDirForward. Hooks would not start. Use -InstallProfile minimal, or a profile directory without spaces." -ForegroundColor Red
+    exit 1
+}
+
+# WHY (security review 2026-11-28): the hooks need Python 3.11. With an older one, or none that
+# runs, they cannot start, and the protective hooks then block every call they are wired to. The
+# command that is checked is the one written into settings.json. Exit code 3 means "too old".
+if ($WritesSettings) {
+    $PythonExit = $null
+    try {
+        & $PythonCmdForward -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 3)"
+        $PythonExit = $LASTEXITCODE
+    } catch {
+    }
+    if ($PythonExit -eq 3) {
+        Write-Host "ERROR: the hooks need Python 3.11 or later; $PythonCmdForward is older. Put a 3.11 or later 'python' first on PATH. Nothing was changed." -ForegroundColor Red
+        exit 1
+    }
+    if ($PythonExit -ne 0) {
+        Write-Host "ERROR: no working Python was found ($PythonCmdForward does not run). The hooks could not start. Put Python 3.11 or later on PATH, or use -InstallProfile minimal. Nothing was changed." -ForegroundColor Red
+        exit 1
+    }
+}
 
 # Optional interpreter flags for every hook command, e.g. $env:CLAUDE_HOOKS_PYTHON_FLAGS = "-S"
 # (skips site-packages and .pth processing; off by default, see docs/perf/REPORT.md).
@@ -108,6 +143,30 @@ if (Test-Path $ClaudeDir) {
 
 Ensure-Directory $ClaudeDir
 
+# WHY (acceptance of 1646c55): a replacement dropped a stricter permission policy without a
+# word. This installer replaces every file; for the protective ones it says so.
+$ProtectiveNames = @(
+    "permission_policy.py", "input_guard.py", "agent_tool_scope_guard.py", "redact.py",
+    "settings.json"
+)
+
+function Write-ReplacedProtection {
+    param([string]$Path)
+    $Name = Split-Path -Leaf $Path
+    if ($ProtectiveNames -contains $Name) {
+        $Where = if ($BackupDir) { "the previous file is in $BackupDir" } else { "no backup" }
+        Write-Host "  SECURITY: replaced $Name, which differed from this release ($Where). It may have blocked or asked where the new one does not." -ForegroundColor Yellow
+    }
+}
+
+function Test-FileDiffers {
+    param([string]$From, [string]$To)
+    if (-not (Test-Path -LiteralPath $To -PathType Leaf)) {
+        return $false
+    }
+    return (Get-FileHash -LiteralPath $From).Hash -ne (Get-FileHash -LiteralPath $To).Hash
+}
+
 function Install-Files {
     param(
         [string]$Source,
@@ -127,6 +186,9 @@ function Install-Files {
 
     foreach ($File in $Files) {
         $Target = Join-Path $DestPath $File.Name
+        if (Test-FileDiffers $File.FullName $Target) {
+            Write-ReplacedProtection $Target
+        }
         if ($Link) {
             if (Test-Path $Target) {
                 Remove-Item $Target -Force
@@ -149,6 +211,9 @@ function Install-FlatFile {
     $SourcePath = Join-Path $ScriptDir $Source
     $DestPath = Join-Path $ClaudeDir $Dest
     Ensure-Directory (Split-Path -Parent $DestPath)
+    if (Test-FileDiffers $SourcePath $DestPath) {
+        Write-ReplacedProtection $DestPath
+    }
 
     if ($Link) {
         if (Test-Path $DestPath) {
@@ -176,6 +241,10 @@ function Install-TemplatedFile {
     $Content = $Content.Replace("__USER_HOME__", $UserHomeForward)
     $Content = $Content.Replace("__CLAUDE_HOME__", $ClaudeDirForward)
     $Content = $Content.Replace("__PYTHON_CMD__", $PythonCmdForward)
+    if ((Test-Path -LiteralPath $DestPath -PathType Leaf) -and
+        ((Get-Content -LiteralPath $DestPath -Raw) -cne $Content)) {
+        Write-ReplacedProtection $DestPath
+    }
     Set-Content -Path $DestPath -Value $Content -NoNewline
 
     Write-Host "  $Source -> $Dest (templated)" -ForegroundColor Green
@@ -274,6 +343,18 @@ function Install-MemoryTemplates {
     Write-Host "  memory/templates -> memory ($Count files)" -ForegroundColor Green
 }
 
+# Every file settings.json runs, then settings.json itself.
+# WHY (found 2026-12-01): hooks/lib was never copied, so the hooks that import it crashed, and
+# redact.py was wired by the standard profile and -Target hooks without being installed. With
+# onFailure: "block" those crashes block each call. The library goes first, the wiring last.
+function Install-HookFiles {
+    Install-Files "hooks\lib" "hooks\lib" "*.py"
+    Install-Files "hooks" "hooks" "*.py"
+    Install-FlatFile "hooks\statusline.py" "statusline.py"
+    Install-Files "scripts" "scripts" "redact.py"
+    Install-TemplatedFile "hooks\settings.json" "settings.json"
+}
+
 # -Target: install only a single component and exit
 if ($Target) {
     switch ($Target) {
@@ -281,9 +362,7 @@ if ($Target) {
         "rules"   { Write-Host "Installing rules..." -ForegroundColor White; Install-Files "rules" "rules" "*.md" }
         "hooks"   {
             Write-Host "Installing hooks..." -ForegroundColor White
-            Install-Files "hooks" "hooks" "*.py"
-            Install-FlatFile "hooks\statusline.py" "statusline.py"
-            Install-TemplatedFile "hooks\settings.json" "settings.json"
+            Install-HookFiles
         }
         "agents"  { Write-Host "Installing agents..." -ForegroundColor White; Install-Files "agents" "agents" "*.md" }
         "scripts" { Write-Host "Installing scripts..." -ForegroundColor White; Install-Files "scripts" "scripts" "*.py" }
@@ -309,9 +388,7 @@ Write-Host "Installing rules..." -ForegroundColor White
 Install-Files "rules" "rules" "*.md"
 
 Write-Host "Installing hooks..." -ForegroundColor White
-Install-Files "hooks" "hooks" "*.py"
-Install-FlatFile "hooks\statusline.py" "statusline.py"
-Install-TemplatedFile "hooks\settings.json" "settings.json"
+Install-HookFiles
 
 # WHY: learning hooks WRITE to memory\. Without the dir + anchor files the
 # writes fail silently and the learning loop never closes. Seed idempotently.

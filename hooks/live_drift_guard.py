@@ -2,7 +2,8 @@
 """SessionStart hook: warn when the LIVE ~/.claude install has drifted
 away from what this repo actually ships -- hooks/ (content + event
 wiring), rules/ (content + files that exist only in the personal
-install), and agents/ + commands/ + skills/ (content of what is shipped).
+install), agents/ + commands/ + skills/ (content of what is shipped), and the TEXT of live
+instructions against the hooks declared off (find_unwired_hook_mentions, M7 2026-12-02).
 
 WHY (2026-09-01, Tracy strategic pass -> Critical Path item #1): this repo's
 own CLAUDE.md documents the gap in prose ("a hook fixed here isn't live
@@ -403,6 +404,192 @@ def find_dangling_hook_registrations(live_settings: Path) -> list[str]:
     return findings
 
 
+# WHY a same-line status word and not "somewhere near" (measured 2026-12-02 on the live
+# install with a read-only prototype): a +-3 line window accepted `memory-protocol.md` lines
+# that name `observation_capture` as a working writer only because the word "legacy" sat
+# nearby, describing a PATH. Same-line is stricter and still cheap to satisfy: put the word
+# in the line that names the hook.
+#
+# WHY a short list of whole words (independent review of the first version, 2026-12-02): the
+# first list also had `history`, `removed` and `incident`, and a line such as "archives to
+# history/commits.md after every commit" counted as acknowledged. Only words that say the hook
+# is OFF are status words. English ones need a word boundary; Russian ones are stems.
+_STATUS_RE = re.compile(
+    r"\b(?:dormant|disabled|not wired|retired|deprecated|decommissioned|historical)\b|"
+    r"выключен|отключ|не подключ|не включ|исторически",
+    re.IGNORECASE,
+)
+# a mention that only lists the hook as something a command may use is not a promise.
+# `see` is NOT here: "updates decisions.md automatically (see below)" is still a promise.
+_OPTIONAL_RE = re.compile(r"\buses:|optional|опциональн|if available|если есть", re.IGNORECASE)
+# a mention that makes the hook the thing that DOES the work
+_REQUIRED_RE = re.compile(
+    r"enforced|automatically|автоматическ|при каждом|owning hook|triggers?\b|блокирует|blocks|✅",
+    re.IGNORECASE,
+)
+# a fence line: indentation, then a run of 3+ backticks or tildes
+_FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
+# WHY a byte cap (review 2026-12-02: a 109 MB rules file took 2.3 s to read): instruction files
+# are a few KB; anything this large is not one, and the guard has an 8 s budget in total.
+_MAX_INSTRUCTION_BYTES = 1_000_000
+_PRUNED_DIRS = frozenset({"node_modules", "__pycache__", ".venv", "venv"})
+# WHY a directory cap too: directory links are followed, so a link can lead into any tree, and
+# the file cap does not stop a walk that finds no instruction files.
+_MAX_DIRS = 5_000
+
+
+def _instruction_files(claude_home: Path, notes: list[str] | None = None) -> list[Path]:
+    """The live files that instruct the model: CLAUDE.md, rules, agents, commands, skills.
+
+    Skills contribute only their SKILL.md: a live skills/ tree also holds eval workspaces and
+    reference dumps (583 files against 135 shipped) that quote old output, not instructions.
+    Dot-directories, `*-workspace` directories and vendored trees are pruned DURING the walk
+    (review 2026-12-02: sorting a full `rglob` first walked 30,000 directories before the cap
+    could apply). Bounded by _MAX_FILES and _MAX_DIRS; reaching a bound is reported through
+    `notes`.
+
+    Directory links are followed (Codex review of PR 587: `install.sh --link` links skill
+    directories, and a linked skill was silently not checked). A set of real paths per tree
+    stops link loops, as in scripts/snapshot_state.py::skill_files.
+    """
+    files: list[Path] = []
+    walked = 0
+    top = claude_home / "CLAUDE.md"
+    if top.is_file():
+        files.append(top)
+    for sub, wanted in (
+        ("rules", lambda n: n.endswith(".md")),
+        ("agents", lambda n: n.endswith(".md")),
+        ("commands", lambda n: n.endswith(".md")),
+        ("skills", lambda n: n == "SKILL.md"),
+    ):
+        base = claude_home / sub
+        if not base.is_dir():
+            continue
+        seen: set[str] = set()
+        for root, dirs, names in os.walk(base, followlinks=True):
+            real = os.path.realpath(root)
+            if real in seen:
+                dirs[:] = []
+                continue
+            seen.add(real)
+            walked += 1
+            if walked > _MAX_DIRS:
+                if notes is not None:
+                    notes.append(
+                        f"scan stopped after {_MAX_DIRS} directories; later files were not checked"
+                    )
+                return files
+            dirs[:] = sorted(
+                d
+                for d in dirs
+                if not d.startswith(".") and not d.endswith("-workspace") and d not in _PRUNED_DIRS
+            )
+            for name in sorted(names):
+                if not wanted(name):
+                    continue
+                if len(files) >= _MAX_FILES:
+                    if notes is not None:
+                        notes.append(
+                            f"scan stopped at {_MAX_FILES} instruction files; later files "
+                            "were not checked"
+                        )
+                    return files
+                files.append(Path(root) / name)
+    return files
+
+
+def _lines_outside_fences(text: str, unclosed: list[int] | None = None):
+    """Yield (number, line) for lines that are not inside a code fence.
+
+    A fence opens on a run of 3+ backticks or tildes and closes on a run of the same character
+    at least as long and nothing else on the line (CommonMark). A backtick run followed by
+    another backtick on the same line ("```x``` note", "``` a`b") is inline code, not a fence;
+    a tilde fence may carry tildes in its info string, so a tilde run always opens one. A fence
+    that never closes hides the rest of the file, as CommonMark has it; its opening line number
+    is appended to `unclosed` so the caller can say so.
+    """
+    marker = ""
+    opened_at = 0
+    for number, raw in enumerate(text.lstrip("﻿").splitlines(), 1):
+        match = _FENCE_RE.match(raw)
+        if marker:
+            if match and match.group(1)[0] == marker[0] and len(match.group(1)) >= len(marker):
+                if not match.group(2).strip():
+                    marker = ""
+            continue
+        if match:
+            run, rest = match.group(1), match.group(2)
+            if run[0] == "`" and "`" in rest:  # inline code, not a fence
+                yield number, raw
+                continue
+            marker = run
+            opened_at = number
+            continue
+        yield number, raw
+    if marker and unclosed is not None:
+        unclosed.append(opened_at)
+
+
+def find_unwired_hook_mentions(
+    claude_home: Path,
+    disabled_hooks: set[str],
+    wired_basenames: set[str],
+    notes: list[str] | None = None,
+) -> list[str]:
+    """Live instruction lines that name a hook the owner switched off without saying so.
+
+    WHY (M7, 2026-12-02): rules and skills kept describing hooks as the thing that does the
+    work (`post_commit_memory` "makes decisions.md current after any commit") after
+    `disabled_hooks.txt` declared them off, so a model following the text expects a writer that
+    does not exist. The same family as "a gate describes itself as wider than it works"
+    (patterns.md, [AVOID x4]). Disabling a hook is the owner's call and is NOT the defect; the
+    defect is text that still presents it as active.
+
+    Only hooks declared in `disabled_hooks.txt` AND not still wired live are checked: the
+    declaration is the owner's own list, so there is no guessing which hooks are "meant" to
+    be off. A line is skipped when it is inside a code fence (example), carries a status word
+    on the same line (acknowledged or historical), or only offers the hook as an optional
+    extra. What remains is reported as `required` (the text makes the hook responsible for
+    something) or `mention`, the `required` ones first. Warning only; it never blocks anything.
+    `notes` receives a line for each bound that was hit (file cap, oversized file), so a clipped
+    scan is never mistaken for a clean one.
+
+    Known limit: a line-oriented text match. It does not prove that a hook which IS wired does
+    what the text says; that needs a behaviour test.
+    """
+    off = {h.removesuffix(".py") for h in disabled_hooks - wired_basenames}
+    if not off:
+        return []
+    name_re = re.compile(r"\b(" + "|".join(re.escape(n) for n in sorted(off)) + r")\b")
+    required: list[str] = []
+    mentions: list[str] = []
+    for path in _instruction_files(claude_home, notes):
+        rel = path.relative_to(claude_home).as_posix()
+        try:
+            if path.stat().st_size > _MAX_INSTRUCTION_BYTES:
+                if notes is not None:
+                    notes.append(f"{rel} skipped: larger than {_MAX_INSTRUCTION_BYTES} bytes")
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        unclosed: list[int] = []
+        for number, line in _lines_outside_fences(text, unclosed):
+            hits = sorted(set(name_re.findall(line)))
+            if not hits or _STATUS_RE.search(line) or _OPTIONAL_RE.search(line):
+                continue
+            kind = "required" if _REQUIRED_RE.search(line) else "mention"
+            entry = f"{rel}:{number} [{kind}] {', '.join(hits)}"
+            (required if kind == "required" else mentions).append(entry)
+        if unclosed and notes is not None:
+            notes.append(
+                f"{rel}:{unclosed[0]} a code fence never closes; "
+                "the rest of the file was not checked"
+            )
+    return required + mentions
+
+
 def _live_rule_files(live_rules: Path) -> list[Path]:
     """Every *.md under the live rules/ tree, dot-directories excluded.
 
@@ -771,6 +958,35 @@ def main() -> None:
                         "at once, every time:",
                         dangling,
                     )
+                )
+        # WHY a check of TEXT against wiring (M7, 2026-12-02): everything above compares files
+        # and registrations. None of it notices a rule or skill that still describes a hook the
+        # owner declared off as the thing that does the work. Warning only, silent when the
+        # declaration file is absent or names nothing.
+        if disabled_hooks:
+            # own try: a failure here must not hide the rules and artifact checks below
+            try:
+                scan_notes: list[str] = []
+                stale_text = find_unwired_hook_mentions(
+                    claude_home, disabled_hooks, still_wired, scan_notes
+                )
+                if stale_text:
+                    print(
+                        _format_findings(
+                            "[live-drift-guard] "
+                            f"{len(stale_text)} live instruction line(s) name a hook declared "
+                            f"disabled in {DISABLED_HOOKS_FILE} without saying it is off -- the "
+                            "text promises work no hook does (warning only; add a word like "
+                            "'disabled' on that line, or fix the text):",
+                            stale_text,
+                        )
+                    )
+                for note in scan_notes:
+                    print(f"[live-drift-guard] instruction-text scan: {note}")
+            except Exception as e:
+                print(
+                    f"[live-drift-guard] instruction-text scan skipped ({type(e).__name__})",
+                    file=sys.stderr,
                 )
         # WHY a third check, on a different directory: the first two ask
         # whether a hook's CODE and its WIRING made it out of the repo. This

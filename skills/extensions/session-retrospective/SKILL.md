@@ -1,10 +1,3 @@
-<!-- BSV — Brief Skill View | поиск: BSV
-Скил   : session-retrospective
-TL;DR  : Ретро сессии: решения / сработало / нет / дальше
-Вызов  : `/retro`, `retro:`
-НЕ для : Mid-session, живое кодирование
--->
-
 ---
 name: session-retrospective
 description: >
@@ -13,9 +6,15 @@ description: >
   what didn't, and captures next steps into activeContext.md.
   Triggers: /retro, retro:, session review, what did we do, wrap up session,
   session summary, end of session.
-effort: minimal
 tokens: ~800
 ---
+
+<!-- BSV — Brief Skill View | поиск: BSV
+Скил   : session-retrospective
+TL;DR  : Ретро сессии: решения / сработало / нет / дальше
+Вызов  : `/retro`, `retro:`
+НЕ для : Mid-session, живое кодирование
+-->
 
 # Session Retrospective
 

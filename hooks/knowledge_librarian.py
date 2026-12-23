@@ -21,6 +21,17 @@ from pathlib import Path
 import cogniml_client
 import vector_store
 from lib.discovery import find_project_memory
+from lib.lessons import ASSIGNMENT_SECRET_RE as _LESSON_ASSIGNMENT_SECRET_RE
+from lib.lessons import (
+    first_tag,
+    header_status,
+    is_unconfirmed,
+    line_date,
+    parse_entries,
+    playbook_is_stale,
+    severity_weight,
+    status_note,
+)
 from lib.runtime import emit_hook_result, hook_main, parse_stdin
 from lib.security import redact_secrets
 from lib.wiki_types import SearchHit, WikiRef
@@ -167,7 +178,8 @@ def _read_index_topics() -> str:
         # Match "### topic (N)" lines
         m = re.match(r"^###\s+(\S+)\s+\((\d+)\)", line)
         if m:
-            topics.append(f"{m.group(1)}({m.group(2)})")
+            # WHY: the topic is a heading typed by hand; scrub it like a lesson.
+            topics.append(f"{_scrub_lesson(m.group(1))}({m.group(2)})")
     return " · ".join(topics[:10]) if topics else ""
 
 
@@ -349,6 +361,10 @@ def _query_wiki_raw_titles(
     return result
 
 
+def _scrub_lesson(text: str) -> str:
+    return redact_secrets(_LESSON_ASSIGNMENT_SECRET_RE.sub(r"\1=[REDACTED]", text))
+
+
 def _query_patterns(keywords: list[str]) -> list[str]:
     """Return [AVOID] pattern lines matching any keyword, filtered by severity.
 
@@ -363,41 +379,86 @@ def _query_patterns(keywords: list[str]) -> list[str]:
     except OSError:
         return []
 
-    critical: list[str] = []
-    high: list[str] = []
-    low: list[str] = []
+    # (sort key, rendered line): doubtful last, checked first, then newest.
+    critical: list[tuple[tuple[bool, bool, str], str]] = []
+    high: list[tuple[tuple[bool, bool, str], str]] = []
+    low: list[tuple[tuple[bool, bool, str], str]] = []
+    # Status belongs to the whole entry, so a line takes it from the block it sits in.
+    entries = parse_entries(content)
+    status_of = {n: e.status for e in entries for n in range(e.start, e.end)}
+    starts = {e.start for e in entries}
 
-    for line in content.splitlines():
+    for number, line in enumerate(content.splitlines()):
+        status = status_of.get(number, "unmarked")
+        own = header_status(line)  # a list item can carry its own tags
+        if "refuted" in (status, own):
+            continue
+        if status == "checked" and number not in starts:
+            status = "unmarked"  # the recorded check covers the entry's claim, not every line
         # WHY: match both [AVOID] (old format) and [AVOID×N] (new severity format)
         if "AVOID" not in line and "[×" not in line:
             continue
+        if first_tag(line) == "REPEAT":  # listed by _query_repeat_patterns
+            continue
         if not any(kw in line.lower() for kw in keywords):
             continue
-        clean = line.strip().lstrip("- ").strip()
+        # WHY: redact before truncation, so no secret value reaches the injected context.
+        clean = _scrub_lesson(line.strip().lstrip("- ").strip())
+        unconfirmed = "doubtful" in (status, own) or is_unconfirmed(line)
+        note = status_note("doubtful" if unconfirmed else status)
+        key = (not unconfirmed, status == "checked", line_date(line))
         if "[CRITICAL]" in line:
-            critical.append(f"  ⚠ [CRITICAL] {clean[:120]}")
+            critical.append((key, f"  ⚠ {note}[CRITICAL] {clean[:120]}"))
         elif "[HIGH]" in line:
-            high.append(f"  ⚠ [HIGH] {clean[:120]}")
+            high.append((key, f"  ⚠ {note}[HIGH] {clean[:120]}"))
         else:
-            low.append(f"  ⚠ {clean[:120]}")
+            low.append((key, f"  ⚠ {note}{clean[:120]}"))
+
+    def newest(bucket: list[tuple[tuple[bool, bool, str], str]]) -> list[str]:
+        return [text for _, text in sorted(bucket, key=lambda item: item[0], reverse=True)]
 
     # WHY: show highest severity first; fall back to low only if nothing else found
-    results = critical + high
+    results = newest(critical) + newest(high)
     if not results:
-        results = low
+        results = newest(low)
     return results[:3]
+
+
+def _query_repeat_patterns(keywords: list[str], limit: int = 2) -> list[str]:
+    """Return matching [REPEAT] entries, newest first.
+
+    WHY: only [AVOID] lines were ever read, so a recorded working approach never reached a
+    session, and an [AVOID]/[REPEAT] contradiction on one topic stayed invisible.
+    """
+    if not PATTERNS_PATH.exists() or not keywords:
+        return []
+    try:
+        content = PATTERNS_PATH.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return []
+
+    matched = [
+        entry
+        for entry in parse_entries(content)
+        if entry.kind == "REPEAT"
+        and entry.status != "refuted"
+        and any(kw in entry.title.lower() for kw in keywords)
+    ]
+    matched.sort(key=lambda e: (not e.unconfirmed, e.status == "checked", e.date), reverse=True)
+    return [f"  ✓ {status_note(e.status)}{_scrub_lesson(e.title)[:120]}" for e in matched[:limit]]
 
 
 def _top_avoid_patterns(limit: int = 5) -> list[str]:
     """Return top-N [AVOID] patterns sorted by severity then recurrence.
+
+    Both [AVOID] and the fused [AVOID×N] form are read; at an equal score the newer entry wins,
+    and entries marked unconfirmed go last.
 
     WHY: [CRITICAL] patterns always surface first regardless of count.
     Previously sorted only by [×N] count — a [CRITICAL] pattern with
     [×1] was buried below [LOW] patterns with [×3]. Severity now takes
     priority: CRITICAL(1000) > HIGH(100) > no-tag(1) + count.
     """
-    _SEVERITY_WEIGHT = {"CRITICAL": 1000, "HIGH": 100}
-
     if not PATTERNS_PATH.exists():
         return []
     try:
@@ -405,26 +466,25 @@ def _top_avoid_patterns(limit: int = 5) -> list[str]:
     except OSError:
         return []
 
-    scored: list[tuple[int, str]] = []
-    for line in content.splitlines():
-        if "[AVOID]" not in line:
-            continue
-        m = re.search(r"\[×(\d+)\]", line)
-        count = int(m.group(1)) if m else 1
-
-        severity = "LOW"
-        if "[CRITICAL]" in line:
-            severity = "CRITICAL"
-        elif "[HIGH]" in line:
-            severity = "HIGH"
-
-        score = _SEVERITY_WEIGHT.get(severity, 1) + count
-        prefix = f"[{severity}] " if severity != "LOW" else ""
-        clean = line.strip().lstrip("- #").strip()[:120]
-        scored.append((score, f"  ⚠ {prefix}[×{count}] {clean}"))
-
-    scored.sort(key=lambda x: x[0], reverse=True)
-    return [text for _, text in scored[:limit]]
+    avoid = [e for e in parse_entries(content) if e.kind == "AVOID" and e.status != "refuted"]
+    avoid.sort(
+        key=lambda e: (
+            not e.unconfirmed,
+            severity_weight(e.severity),
+            e.status == "checked",
+            e.times,
+            e.date,
+        ),
+        reverse=True,
+    )
+    out: list[str] = []
+    for entry in avoid[:limit]:
+        prefix = f"[{entry.severity}] " if entry.severity else ""
+        note = status_note(entry.status)
+        # WHY: redact before truncation, so no secret value reaches the injected context.
+        clean = _scrub_lesson(entry.title)[:120]
+        out.append(f"  ⚠ {note}{prefix}[×{entry.times}] {clean}")
+    return out
 
 
 # --- HOT/WARM/COLD attention decay layer -----------------------------------
@@ -755,8 +815,9 @@ def _best_approach() -> str:
 
     WHY: playbook.md is sorted by net score (helpful - harmful).
     The first ### entry is always the most proven approach.
+    A file that is no longer being regenerated is not reported at all.
     """
-    if not PLAYBOOK_PATH.exists():
+    if not PLAYBOOK_PATH.exists() or playbook_is_stale(PLAYBOOK_PATH):
         return ""
     try:
         content = PLAYBOOK_PATH.read_text(encoding="utf-8", errors="ignore")
@@ -765,7 +826,7 @@ def _best_approach() -> str:
 
     for line in content.splitlines():
         if line.startswith("### "):
-            return line[4:].strip()
+            return _scrub_lesson(line[4:].strip())
     return ""
 
 
@@ -803,6 +864,7 @@ def main() -> None:
     hot_lines, warm_lines = _classify_and_render_wiki(candidate_hits, keywords)
 
     keyword_patterns = _query_patterns(keywords)
+    repeat_patterns = _query_repeat_patterns(keywords)
     top_avoids = _top_avoid_patterns(5)
     best = _best_approach()
     index_topics = _read_index_topics()
@@ -822,14 +884,23 @@ def main() -> None:
         # Semantic fallback only when no keyword-matched entries surfaced at all.
         cogniml_answer = cogniml_client.advise(focus[:300], top_k=2)
         if cogniml_answer:
-            parts.append(f"🔍 CogniML insight: {cogniml_answer[:400]}")
+            # WHY: the answer comes from an external service and may echo a secret from the focus.
+            parts.append(f"🔍 CogniML insight: {_scrub_lesson(cogniml_answer)[:400]}")
     # WHY: keyword-matched patterns are task-specific (may be empty if keywords
     # don't overlap). Top avoids are unconditional — always show the most
     # repeated mistakes so they stay top-of-mind every session.
     if keyword_patterns:
         parts.append("⚠️ Known issues for this area:\n" + "\n".join(keyword_patterns))
+    if repeat_patterns:
+        parts.append(
+            "☑ Recorded approaches for this area (compare with the issues above):\n"
+            + "\n".join(repeat_patterns)
+        )
     if top_avoids:
-        parts.append("🔴 Top recurring mistakes (всегда помнить):\n" + "\n".join(top_avoids))
+        parts.append(
+            "🔴 Top recurring mistakes (past records, not verified facts):\n"
+            + "\n".join(top_avoids)
+        )
     if best:
         parts.append(f"✅ Best approach (ACE playbook): {best}")
 

@@ -28,7 +28,7 @@ cleanup done 2026-07-16/17) finds it, often months later.
 
 | Mechanism | Scope | Autonomy | Rewrites SKILL.md? |
 |---|---|---|---|
-| `hooks/ace_reflector.py` (SubagentStop) | Generic approach effectiveness, all agent runs | Fully automatic, infers success/failure from output | No — writes to shared `playbook.md` |
+| `hooks/ace_reflector.py` (SubagentStop; dormant, not wired by default) | Generic approach effectiveness, all agent runs | Fully automatic once wired, infers success/failure from output | No — writes to shared `playbook.md` |
 | `hooks/pattern_extractor.py` | Generic patterns, triggered on `fix:` commits | Automatic | No — writes to `patterns.md` |
 | `/self-improve skill <path>` | Per-skill, on demand | Manual trigger | Yes, interactively |
 | `skill-creator`'s eval loop | Per-skill, during development | Human reviews each iteration | Yes, with human in the loop |

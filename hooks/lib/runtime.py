@@ -224,6 +224,17 @@ def emit_hook_result(event_name: str, context: str) -> None:
     print(json.dumps(result))
 
 
+def emit_updated_input(updated_input: dict) -> None:
+    """Rewrite the tool input and leave the permission question to Claude Code.
+
+    WHY (B2, 2026-11-27): a hook that answers "allow" skips the permission prompt and, in auto
+    mode, the safety classifier. `updatedInput` without a decision is applied while the native
+    flow still decides (observed on Claude Code 2.1.330, tests/permission_probe).
+    """
+    output = {"hookEventName": "PreToolUse", "updatedInput": updated_input}
+    print(json.dumps({"hookSpecificOutput": output}))
+
+
 def emit_permission_decision(
     decision: str,
     reason: str = "",
@@ -243,7 +254,9 @@ def emit_permission_decision(
     ----------
     decision : str
         "allow" | "deny" | "ask"
-        - "allow"  → proceed (optionally with updated_input), no user prompt
+        - "allow"  → proceed with no user prompt and no auto-mode classifier. Only for an
+          explicit rule of the owner. Finding nothing wrong is not such a rule: stay silent,
+          or use emit_updated_input() to rewrite the input.
         - "deny"   → block tool execution (replaces sys.exit(2))
         - "ask"    → prompt user to allow/deny before proceeding
     reason : str

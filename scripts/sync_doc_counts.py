@@ -205,20 +205,19 @@ _ANCHORS: list[tuple[str, str, tuple[str | None, ...]]] = [
     ),
     (
         "README.md",
-        r"(\d+)( agents \+ 3 squads · )(\d+)( skills · )(\d+)( hooks · ~10 MB)",
-        ("agents", None, "skills", None, "hooks", None),
+        r"(\+ )(\d+)( hooks \+ )(\d+)( agents \+ all )(\d+)( skills)",
+        (None, "hooks", None, "agents", None, "skills", None),
     ),
     (
         "README.md",
-        r"(\+ )(\d+)( hooks \+ )(\d+)( agents \+ all )(\d+)( skills)",
-        (None, "hooks", None, "agents", None, "skills", None),
+        r"(\d+)( agents \+ 3 squads · )(\d+)( skills · )(\d+)( hooks \|)",
+        ("agents", None, "skills", None, "hooks", None),
     ),
     (
         "README.md",
         r"(├── hooks/\s+)(\d+)( hooks \+ utils\.py)",
         (None, "hooks", None),
     ),
-    ("README.md", r"(All )(\d+)( hooks with examples)", (None, "hooks", None)),
     # WHY "defined" not "always_on" (external audit 2026-08-14, caught via
     # docs/hook-control-matrix.md): of these 95, 6 are `class: dormant` and
     # 6 are `class: library` (imported by other hooks, never themselves

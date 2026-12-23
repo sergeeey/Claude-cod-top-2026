@@ -1,0 +1,206 @@
+{
+  "ab-test": {
+    "effort": "medium"
+  },
+  "ai-hyp-gate": {
+    "effort": "medium"
+  },
+  "analyst": {
+    "allowed-tools": "Read, WebSearch, WebFetch, Bash(git log:*), Bash(pytest:*)"
+  },
+  "atomize": {
+    "effort": "medium"
+  },
+  "boyko-epistemic-audit": {
+    "allowed-tools": "Read, Grep, Glob"
+  },
+  "boyko-goal-expansion-100": {
+    "allowed-tools": "Read, Grep, Glob, WebSearch, WebFetch, Bash",
+    "effort": "high"
+  },
+  "boyko-leverage-map": {
+    "effort": "high"
+  },
+  "boyko-method": {
+    "allowed-tools": "Read, Grep, Glob, Bash(git log:*), WebSearch"
+  },
+  "boyko-preflight": {
+    "effort": "low"
+  },
+  "boyko-project-radar": {
+    "effort": "high"
+  },
+  "boyko-specialist": {
+    "allowed-tools": "Read, Grep, Glob, WebSearch, WebFetch, Skill",
+    "effort": "medium"
+  },
+  "boyko-toolcheck": {
+    "effort": "low"
+  },
+  "boyko-triangle-audit": {
+    "allowed-tools": "Read, Grep, Glob"
+  },
+  "boyko-why-ladder": {
+    "allowed-tools": "Read, Grep, Glob"
+  },
+  "browser-act": {
+    "allowed-tools": "Bash(browser-act:*)"
+  },
+  "build-auto": {
+    "effort": "high"
+  },
+  "code-materiality": {
+    "effort": "medium"
+  },
+  "combinatorial-creativity": {
+    "allowed-tools": [
+      "Read",
+      "Bash",
+      "Glob",
+      "Grep"
+    ],
+    "effort": "medium"
+  },
+  "construct-measurement-gate": {
+    "effort": "medium"
+  },
+  "convert": {
+    "effort": "minimal"
+  },
+  "cross-domain": {
+    "allowed-tools": "Read, Grep, Glob, WebSearch"
+  },
+  "decision-gate": {
+    "effort": "medium"
+  },
+  "dispatcher": {
+    "allowed-tools": "Read, Glob, Grep"
+  },
+  "estimand-bridge": {
+    "allowed-tools": "Read, Grep, Glob"
+  },
+  "estimand-l0-gate": {
+    "allowed-tools": "Read, Write, Glob"
+  },
+  "github-showcase-architect": {
+    "effort": "medium"
+  },
+  "harvest": {
+    "effort": "medium"
+  },
+  "humanizer": {
+    "allowed-tools": [
+      "Read",
+      "Write",
+      "Edit",
+      "Grep",
+      "Glob",
+      "AskUserQuestion"
+    ]
+  },
+  "hypothesis-arbiter": {
+    "effort": "high"
+  },
+  "hypothesis-revival": {
+    "allowed-tools": "Read, Grep, Glob, WebSearch, Bash, Agent"
+  },
+  "intended-vs-implemented": {
+    "effort": "medium"
+  },
+  "multi-lens": {
+    "allowed-tools": "Read, Grep, Glob, WebSearch"
+  },
+  "neo4j-schema": {
+    "allowed-tools": "Read, Bash(cypher-shell:*), Bash(python:*)"
+  },
+  "orient": {
+    "effort": "minimal"
+  },
+  "pareto-leverage-scan": {
+    "effort": "low"
+  },
+  "pre-mortem": {
+    "effort": "low"
+  },
+  "project-context": {
+    "effort": "low"
+  },
+  "research-audit": {
+    "effort": "high"
+  },
+  "research-strategist": {
+    "allowed-tools": "Read, Grep, Glob, WebSearch, WebFetch",
+    "effort": "high"
+  },
+  "ru-writing-standard": {
+    "effort": "low"
+  },
+  "sci-code-audit": {
+    "effort": "high"
+  },
+  "self-improve": {
+    "effort": "medium"
+  },
+  "skeptic": {
+    "allowed-tools": "WebSearch, WebFetch, Read, Bash(git log:*), Bash(git diff:*), Bash(pytest:*)"
+  },
+  "skill-self-update": {
+    "effort": "medium"
+  },
+  "source-to-goals": {
+    "allowed-tools": "Read, Grep, Bash(git log:*), Bash(cat:*)"
+  },
+  "source-to-prompts": {
+    "effort": "medium"
+  },
+  "status": {
+    "effort": "minimal"
+  },
+  "strategic-analysis": {
+    "allowed-tools": "Read, Bash(git log:*), Bash(git status:*)"
+  },
+  "suggest": {
+    "effort": "minimal"
+  },
+  "thomas": {
+    "effort": "low"
+  },
+  "tracy": {
+    "allowed-tools": "Read, Bash(git log:*), Bash(git diff:*), Bash(git status:*)"
+  },
+  "universal-atomizer": {
+    "effort": "high"
+  },
+  "vault-briefing": {
+    "allowed-tools": [
+      "Read",
+      "Bash",
+      "Glob",
+      "Grep"
+    ],
+    "effort": "medium"
+  },
+  "vault-health": {
+    "allowed-tools": [
+      "Read",
+      "Write",
+      "Edit",
+      "Bash",
+      "Glob",
+      "Grep",
+      "mcp__obsidian-vault__search_notes",
+      "mcp__obsidian-vault__read_note",
+      "mcp__obsidian-vault__write_note",
+      "mcp__obsidian-vault__list_directory",
+      "mcp__obsidian-vault__get_vault_stats",
+      "mcp__obsidian-vault__list_all_tags",
+      "mcp__obsidian-vault__update_frontmatter",
+      "mcp__obsidian-vault__patch_note",
+      "mcp__obsidian-vault__get_notes_info",
+      "mcp__obsidian-vault__get_frontmatter"
+    ]
+  },
+  "wealth-protocol": {
+    "allowed-tools": "Read Grep Glob"
+  }
+}

@@ -84,7 +84,8 @@ class TestMainEndToEnd:
         calls = self._run(monkeypatch, payload)
         assert len(calls) == 1
         args, kwargs = calls[0]
-        assert args[0] == ["npx", "gitnexus", "analyze"]
+        # --no-install: a missing gitnexus must never be downloaded behind the user's back
+        assert args[0] == ["npx", "--no-install", "gitnexus", "analyze"]
         assert kwargs["timeout"] == 120
 
     def test_failed_commit_does_not_invoke_gitnexus(self, monkeypatch, tmp_path):

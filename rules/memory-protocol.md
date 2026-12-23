@@ -47,8 +47,8 @@ Verified 2026-07-06 by reading hook source directly (not names alone).
 |---|---|---|---|
 | Recurring mistake / anti-pattern | `patterns.md` `[AVOID]` | `pattern_extractor.py`, `pattern_escalation_review.py` | commit `fix:` / pattern recurs |
 | Validated approach worth repeating | `patterns.md` `[REPEAT]` | `pattern_extractor.py` | commit, or `/error-to-lesson` |
-| Architectural / design decision | `decisions.md` | `post_commit_memory.py` | any commit |
-| Raw session observation (unsorted) | `_auto/raw/session-{date}.md` | `observation_capture.py` | session end |
+| Architectural / design decision | `decisions.md` | `post_commit_memory.py` (dormant: write it yourself or `/capture`) | manual |
+| Raw session observation (unsorted) | `_auto/raw/session-{date}.md` | `observation_capture.py` (dormant: nothing writes it by itself) | manual |
 | Cross-domain structural bridge | `cross_domain_insights.md` | `/cross-domain` skill | manual invocation |
 | Side-asset / harvestable value | `pearl_registry/INDEX.md` | `/harvest` skill | manual invocation |
 | Experiment REJECT / ARCHIVE verdict | `null_results/INDEX.md` (REJECT) or `parked/INDEX.md` (ARCHIVE) | `experiment_insight.py` | experiment `decision.md` written |
@@ -56,7 +56,7 @@ Verified 2026-07-06 by reading hook source directly (not names alone).
 
 **Read-only auto-outputs — NEVER hand-write, not valid capture targets:**
 - `learning_log.md` — pure commit↔tip-id correlation table (`learning_tracker.py`), tabular stats only
-- `playbook.md` — pure approach helpful/harmful counters (`ace_reflector.py`), file itself says "do not hand-edit"
+- `playbook.md` — pure approach helpful/harmful counters (`ace_reflector.py`, dormant: the file is no longer updated), file itself says "do not hand-edit"
 
 Corrected 2026-07-06: an earlier version of this table listed both as manual "concept learned"
 targets (including a since-removed "Reusable execution step (ACE) → playbook.md" row, which
@@ -100,15 +100,41 @@ reconstructed without the full transcript.**
 claim propagated unverified across 9+ sessions in this exact project's
 activeContext.md — a right-column failure (narrative without provenance carried
 forward as if it were left-column fact). `hooks/activeContext_hygiene.py`
-soft-nudges on this specific shape (approximate numeric claims / hedge verbs
+(dormant, not wired by default) soft-nudges on this specific shape (approximate numeric claims / hedge verbs
 without an evidence marker) — see its module docstring for the DDD skeptic
 verdict (BUILD_LIGHT) that scoped it.
 
 ## Pattern tags in patterns.md
 - `[REPEAT]` — proven approach, use again in similar situations
 - `[AVOID]` — mistake or anti-pattern, do not repeat
-- `[×N]` — occurrence counter. [×3] = seen 3 times, treat as hard rule
+- `[×N]` — occurrence counter: how often it was noticed. It is not verification. At [×3] run
+  the check; a repeated lesson becomes a rule only after it has the status "checked" below
 - When a known pattern recurs: increment counter [×N] → [×N+1], add "- Recurrence [date]: ..."
+
+### Lesson status (whole entry, read by `hooks/lib/lessons.py`)
+
+| Status | How it is written | Effect |
+|---|---|---|
+| checked | `[VERIFIED]` or `[CONFIRMED]` among the tags that open the entry line, **and** a `- Verified-by: <YYYY-MM-DD, command or artifact, result>` line (or `Проверено:`) outside code blocks | ranked above unchecked entries of equal severity, shown as checked, may be proposed as a rule |
+| refuted | `[FALSIFIED]`, `[REFUTED]`, `[RETRACTED]`, `[SUPERSEDED]` or `[DISMISSED]` among those tags | no longer offered to a session; the entry stays in the file |
+| doubtful | `[HYPOTHESIS]`, `[UNKNOWN]`, `[WEAK]`, `[UNVERIFIED]`, `[CONFLICTING]` or `[SPECULATIVE]` on the entry line | ranked last, shown as unconfirmed |
+| unmarked | anything else, including every older entry | neither confirmed nor wrong; shown as a past record |
+
+Status tags are uppercase and open the entry line. A refutation tag at the end of that line
+reads as doubtful, and one anywhere on the line stops an entry from counting as checked. A list
+entry under a refuted header reads as doubtful. A refutation or `[CONFLICTING]` tag written in
+the body of a checked entry makes it doubtful: to refute it, change the entry line. A lowercase tag such as `[refuted]`, or an
+uppercase one in the middle of an unchecked entry's title, is **not read**: the lesson is offered
+as if it had no status.
+
+- **Raising a status** happens only where the check is run: the one who writes `[VERIFIED]` runs
+  the check first and records it. A tag without that line stays "unmarked". A marker inside the
+  body never raises an entry's status; a refutation or conflict there only revokes "checked".
+- **Revising** when new evidence contradicts an entry: add `[CONFLICTING]` to its tags; after a
+  check decides, replace it with `[FALSIFIED]` plus what refuted it, or keep `[VERIFIED]` with a
+  new `Verified-by:` line. Never delete the entry and never reclassify older entries in bulk.
+- **Limit:** nothing re-runs the recorded check. "checked" means a check was written down.
+  It covers the entry's opening line, not other lines inside the entry.
 
 **Cross-project transfer step (added 2026-08-16):** lessons captured in `patterns.md`
 stay scoped to the project that wrote them — nothing propagates them to a sibling

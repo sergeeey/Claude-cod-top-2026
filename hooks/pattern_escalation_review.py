@@ -2,14 +2,13 @@
 """SessionStart hook: weekly review of recurring [×N] patterns.
 
 WHY: patterns.md accumulates entries tagged [×N] indicating how often the
-mistake recurred. After [×3] the user's own protocol says "treat as hard
-rule" — but the escalation is passive: no surface forces a review.
+mistake was noticed, and no surface forced a review of the repeated ones.
 This hook fires the review on SessionStart, but only once per week,
-listing all [×3+] patterns NOT already promoted to a [CRITICAL] tag,
-so the user can decide whether to:
-  - promote into ~/.claude/rules/*.md (hard rule)
-  - add [CRITICAL] severity tag (recognised severity)
-  - leave passive (counter keeps climbing)
+listing all [×3+] patterns NOT already promoted to a [CRITICAL] tag.
+The counter is not verification: only an entry with a recorded check
+(lib/lessons.py status "checked") is offered for promotion to a rule or
+to [CRITICAL]; the others are listed as needing that check first, and
+refuted entries are not listed.
 
 The week timer lives in ~/.claude/state/last_pattern_escalation.txt
 to avoid surfacing the same list on every session start.
@@ -26,6 +25,17 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from lib.runtime import emit_hook_result, parse_stdin
+
+try:
+    from lib.lessons import _fenced_lines, parse_entries
+except ImportError:  # partial redeploy: no status is known, so nothing is offered as checked
+
+    def _fenced_lines(lines):  # type: ignore[misc]
+        return set()
+
+    def parse_entries(content):  # type: ignore[misc]
+        return []
+
 
 # WHY: same resolution as knowledge_librarian — check canonical path
 # first, fall back to _auto/. See rules/memory-protocol.md.
@@ -99,15 +109,39 @@ def _is_review_due(today: date) -> bool:
     return today - last >= timedelta(days=_REVIEW_INTERVAL_DAYS)
 
 
+def _clean_title(title: str) -> str:
+    """Drop the count markers (the count is shown separately), keep the other tags."""
+    clean = _TAIL_COUNT.sub("", title)
+    clean = _FUSED_COUNT.sub(lambda m: m.group(0).split("×")[0] + "]", clean)
+    return clean.strip()
+
+
+def _checked_titles(text: str) -> frozenset[str]:
+    """Cleaned titles whose every entry carries a recorded check."""
+    entries = parse_entries(text)
+    # getattr: an older lib/lessons.py has entries without a status.
+    states = [(_clean_title(e.title), getattr(e, "status", "unmarked")) for e in entries]
+    checked = {title for title, status in states if status == "checked"}
+    unchecked = {title for title, status in states if status != "checked"}
+    return frozenset(checked - unchecked)
+
+
 def _extract_escalation_candidates(text: str) -> list[tuple[str, int]]:
     """Parse patterns.md text and return [(title, count), ...].
 
     Only entries with count >= _ESCALATION_THRESHOLD AND not already
     tagged [CRITICAL]/[HARD-RULE]/[RULE-PROMOTED] are returned.
+    Refuted entries are never candidates.
     """
     lines = text.splitlines()
+    # Fenced lines are templates and examples; refuted entries are not offered.
+    skipped = _fenced_lines(lines) | {
+        e.start for e in parse_entries(text) if getattr(e, "status", "") == "refuted"
+    }
     candidates: list[tuple[str, int]] = []
-    for line in lines:
+    for number, line in enumerate(lines):
+        if number in skipped:
+            continue
         header = _HEADER_LINE.match(line)
         if not header:
             continue
@@ -129,18 +163,15 @@ def _extract_escalation_candidates(text: str) -> list[tuple[str, int]]:
             continue
         if _ALREADY_ESCALATED.search(title):
             continue
-        # Strip the count markers from the displayed title for cleanliness —
-        # the count is shown separately. Preserves [AVOID]/[REPEAT]/category tags.
-        clean_title = _TAIL_COUNT.sub("", title)
-        clean_title = _FUSED_COUNT.sub(lambda m: m.group(0).split("×")[0] + "]", clean_title)
-        clean_title = clean_title.strip().rstrip()
-        candidates.append((clean_title, count))
+        candidates.append((_clean_title(title), count))
     # WHY: sort by count desc — highest pain first.
     candidates.sort(key=lambda x: -x[1])
     return candidates
 
 
-def _format_message(candidates: list[tuple[str, int]]) -> str:
+def _format_message(
+    candidates: list[tuple[str, int]], checked: frozenset[str] = frozenset()
+) -> str:
     """Render the escalation suggestion block for emit_hook_result."""
     if not candidates:
         return (
@@ -151,18 +182,27 @@ def _format_message(candidates: list[tuple[str, int]]) -> str:
     lines = [
         "[pattern-escalation] Weekly review — these patterns recurred "
         f"≥{_ESCALATION_THRESHOLD} times without escalation. "
-        "Consider promoting each to a hard rule (~/.claude/rules/*.md) "
-        "or adding a [CRITICAL] severity tag in patterns.md:",
+        "Repetition is not verification and does not make a lesson a rule.",
     ]
-    # WHY: cap at 10 — past that the user stops reading.
-    for title, count in candidates[:10]:
-        lines.append(f"  • [×{count}] {title}")
+    # WHY: cap at 10 — past that the user stops reading. Checked ones are listed first, so the
+    # cap cannot drop the only entries that may be promoted.
+    shown = sorted(candidates, key=lambda c: c[0] not in checked)[:10]
+    ready = [c for c in shown if c[0] in checked]
+    if ready:
+        lines.append(
+            "Checked (a check is recorded): may be promoted to a hard rule "
+            "(~/.claude/rules/*.md) or tagged [CRITICAL] after you re-read that check."
+        )
+        lines.extend(f"  • [×{count}] {title}" for title, count in ready)
+    pending = [c for c in shown if c[0] not in checked]
+    if pending:
+        lines.append(
+            "Not verified: run the check first, then record it as a 'Verified-by: YYYY-MM-DD ...' "
+            "line and tag [VERIFIED]; if it fails, tag [FALSIFIED]. Do not promote these yet."
+        )
+        lines.extend(f"  • [×{count}] {title}" for title, count in pending)
     if len(candidates) > 10:
         lines.append(f"  ... and {len(candidates) - 10} more.")
-    lines.append(
-        "Suggested action: open patterns.md, pick the top 1, decide:"
-        " promote-to-rule / mark [CRITICAL] / accept-as-known."
-    )
     return "\n".join(lines)
 
 
@@ -186,7 +226,7 @@ def main() -> None:
         sys.exit(0)
 
     candidates = _extract_escalation_candidates(text)
-    message = _format_message(candidates)
+    message = _format_message(candidates, _checked_titles(text))
     emit_hook_result("SessionStart", message)
     _record_review_now()
 

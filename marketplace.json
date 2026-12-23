@@ -3,7 +3,7 @@
   "description": "Evidence-aware Goal Operating Layer for Claude Code — goal to plan to verified result; evidence gates + validation-theater detection as the control system.",
   "plugins": [
     {
-      "name": "claude-cod-top-2026",
+      "name": "cod-top-2026",
       "description": "103 hooks, 13 agents, 158 skills, 22 rules. Second Brain wiki pipeline, recursion guard, security audit, code review squads, statusline with rate limits.",
       "path": "."
     }

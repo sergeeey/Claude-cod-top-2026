@@ -121,3 +121,18 @@ def test_rules_that_name_a_dormant_hook_say_it_is_dormant() -> None:
         if named and "dormant" not in text.lower():
             stale.append((rule.name, named))
     assert stale == []
+
+
+def test_commands_that_name_a_dormant_hook_say_so_next_to_it() -> None:
+    """H5 for commands. A "Uses:" list naming a dormant hook reads as if it runs by itself, so
+    the word must sit on the same line or the next one, not merely somewhere in the file."""
+    dormant = [n for n, f in _registry().items() if f.get("class") == "dormant"]
+    stale = []
+    for command in sorted((ROOT / "commands").glob("*.md")):
+        lines = command.read_text(encoding="utf-8").splitlines()
+        for i, line in enumerate(lines):
+            for name in dormant:
+                if re.search(rf"\b{re.escape(name)}\b", line):
+                    if "dormant" not in " ".join(lines[i : i + 2]).lower():
+                        stale.append((command.name, i + 1, name))
+    assert stale == []

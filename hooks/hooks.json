@@ -6,42 +6,42 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/first_run_check.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/first_run_check.py; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/session_start.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/session_start.py  # sh was not found: on Windows install Git for Windows. Without it no hook of this plugin runs, the protective ones included",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/knowledge_librarian.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/knowledge_librarian.py; exit $LASTEXITCODE",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/pattern_escalation_review.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/pattern_escalation_review.py; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/research_health_loop.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/research_health_loop.py; exit $LASTEXITCODE",
             "timeout": 8
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/threads_center_session.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/threads_center_session.py; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/smart_model_router.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/smart_model_router.py; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/peer_sessions.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/peer_sessions.py; exit $LASTEXITCODE",
             "timeout": 8
           }
         ]
@@ -50,7 +50,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/project_classifier.py"
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/project_classifier.py; exit $LASTEXITCODE"
           }
         ]
       },
@@ -58,7 +58,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/estimand_guard.py"
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/estimand_guard.py; exit $LASTEXITCODE"
           }
         ]
       },
@@ -66,7 +66,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/live_drift_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/live_drift_guard.py; exit $LASTEXITCODE",
             "timeout": 8
           }
         ]
@@ -78,7 +78,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/pre_compact.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/pre_compact.py; exit $LASTEXITCODE",
             "timeout": 10
           }
         ]
@@ -90,8 +90,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/permission_policy.py",
-            "timeout": 5
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/permission_policy.py; exit $LASTEXITCODE",
+            "timeout": 5,
+            "onFailure": "block"
           }
         ]
       },
@@ -100,27 +101,23 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/pre_commit_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/pre_commit_guard.py; exit $LASTEXITCODE",
             "timeout": 15
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/commit_test_gate.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/checkpoint_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/checkpoint_guard.py; exit $LASTEXITCODE",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/agent_tool_scope_guard.py",
-            "timeout": 5
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/agent_tool_scope_guard.py; exit $LASTEXITCODE",
+            "timeout": 5,
+            "onFailure": "block"
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/security_verify.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/security_verify.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -130,42 +127,53 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/agent_tool_scope_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/agent_tool_scope_guard.py; exit $LASTEXITCODE",
+            "timeout": 5,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/read_before_edit.py; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/read_before_edit.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/security_verify.py; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/security_verify.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/syntax_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/syntax_guard.py; exit $LASTEXITCODE",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/weakened_test_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/weakened_test_guard.py; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/promotion_gate_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/promotion_gate_guard.py; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/sealed_holdout_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/sealed_holdout_guard.py; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/pre_vault_write.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/pre_vault_write.py; exit $LASTEXITCODE",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "MultiEdit|mcp__obsidian(-vault)?__(write_note|patch_note|update_frontmatter|move_note|move_file|manage_tags|delete_note)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/pre_vault_write.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -175,23 +183,25 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/input_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/input_guard.py; exit $LASTEXITCODE",
+            "timeout": 5,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/mcp_circuit_breaker.py; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/mcp_circuit_breaker.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/mcp_locality_guard.py; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/mcp_locality_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/scripts/redact.py",
-            "timeout": 10
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" scripts/redact.py; exit $LASTEXITCODE",
+            "timeout": 10,
+            "onFailure": "block"
           }
         ]
       },
@@ -200,13 +210,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/iteration_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/iteration_guard.py; exit $LASTEXITCODE",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/ace_reflector.py",
-            "timeout": 5
           }
         ]
       }
@@ -217,12 +222,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/mcp_circuit_breaker_post.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/mcp_circuit_breaker_post.py; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/mcp_response_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/mcp_response_guard.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -232,7 +237,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/web_response_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/web_response_guard.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -242,87 +247,37 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/async_wrapper.py python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/post_format.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/async_wrapper.py __python__ \"${CLAUDE_PLUGIN_ROOT}/hooks/post_format.py\"; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/plan_mode_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/plan_mode_guard.py; exit $LASTEXITCODE",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/observation_capture.py",
-            "timeout": 3
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/activeContext_hygiene.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/moc_autolink.py; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/moc_autolink.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/experiment_insight.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/experiment_insight.py; exit $LASTEXITCODE",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/claim_entropy_tracker.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/promotion_gate_guard.py; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/promotion_gate_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/reject_gate_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/submission_gate_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/null_retroscan.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/null_retroscan.py; exit $LASTEXITCODE",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/hypothesis_router.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/goal_stub_detector.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/commit_test_gate.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/independence_scorer.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/mutation_tracker.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/peer_sessions.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/peer_sessions.py; exit $LASTEXITCODE",
             "timeout": 8
           }
         ]
@@ -332,12 +287,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/drift_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/drift_guard.py; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/spot_check_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/spot_check_guard.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -347,37 +302,22 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/memory_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/memory_guard.py; exit $LASTEXITCODE",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/commit_test_gate.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/async_wrapper.py __python__ \"${CLAUDE_PLUGIN_ROOT}/hooks/gitnexus_reindex.py\"; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/post_commit_memory.py",
-            "timeout": 15
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/async_wrapper.py python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/gitnexus_reindex.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/pattern_extractor.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/pattern_extractor.py; exit $LASTEXITCODE",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/learning_tracker.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/auto_capture.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/learning_tracker.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -387,7 +327,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/model_usage_tracker.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/model_usage_tracker.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -399,62 +339,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/keyword_router.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/routing_floor_classifier.py; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/thinking_level.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/prompt_wiki_inject.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/mentor_nudge.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/rationalization_detector.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/goal_budget_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/null_results_pre_check.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/submission_gate_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/routing_floor_classifier.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/resource_router.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/file_auto_parser.py",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/peer_sessions.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/peer_sessions.py; exit $LASTEXITCODE",
             "timeout": 8
           }
         ]
@@ -466,32 +356,27 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/commit_test_gate.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/async_wrapper.py __python__ \"${CLAUDE_PLUGIN_ROOT}/hooks/session_save.py\"; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/async_wrapper.py python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/session_save.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/async_wrapper.py __python__ \"${CLAUDE_PLUGIN_ROOT}/hooks/raw_to_wiki.py\"; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/async_wrapper.py python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/raw_to_wiki.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/async_wrapper.py __python__ \"${CLAUDE_PLUGIN_ROOT}/hooks/webhook_notify.py\"; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/async_wrapper.py python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/webhook_notify.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/wiki_reminder.py; exit $LASTEXITCODE",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/wiki_reminder.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/thematic_index_router.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/thematic_index_router.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -515,7 +400,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/env_reload.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/env_reload.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -527,7 +412,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/direnv_loader.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/direnv_loader.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -539,7 +424,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/agent_lifecycle.py --start",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/agent_lifecycle.py --start; exit $LASTEXITCODE",
             "timeout": 10
           }
         ]
@@ -551,32 +436,27 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/agent_lifecycle.py --stop",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/agent_lifecycle.py --stop; exit $LASTEXITCODE",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/subagent_verify.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/subagent_verify.py; exit $LASTEXITCODE",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/ace_reflector.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/iteration_guard.py; exit $LASTEXITCODE",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/iteration_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/verdict_logger.py; exit $LASTEXITCODE",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/verdict_logger.py",
-            "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/boyko_protocol_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/boyko_protocol_guard.py; exit $LASTEXITCODE",
             "timeout": 10
           }
         ]
@@ -588,7 +468,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/config_audit.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/config_audit.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -600,7 +480,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/team_rebalance.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/team_rebalance.py; exit $LASTEXITCODE",
             "timeout": 10
           }
         ]
@@ -612,7 +492,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/post_tool_failure.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/post_tool_failure.py; exit $LASTEXITCODE",
             "timeout": 10
           }
         ]
@@ -622,7 +502,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/mcp_circuit_breaker_post.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/mcp_circuit_breaker_post.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -634,7 +514,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/stop_failure.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/stop_failure.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -646,7 +526,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/session_end.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/session_end.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -658,31 +538,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/post_compact.py",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "WorktreeCreate": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/worktree_lifecycle.py",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "WorktreeRemove": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/worktree_lifecycle.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/post_compact.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -694,7 +550,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/task_audit.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/task_audit.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -706,7 +562,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/task_audit.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/task_audit.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -718,7 +574,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/instructions_audit.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/instructions_audit.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -730,7 +586,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/elicitation_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/elicitation_guard.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -742,7 +598,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/elicitation_guard.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/elicitation_guard.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]
@@ -754,7 +610,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/hooks/model_switch_tracker.py",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/model_switch_tracker.py; exit $LASTEXITCODE",
             "timeout": 5
           }
         ]

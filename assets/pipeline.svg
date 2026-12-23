@@ -75,9 +75,6 @@
   <text x="24" y="65" font-family="'Courier New', Courier, monospace" font-size="9" fill="rgba(0,245,255,0.5)" letter-spacing="1">ENTRY</text>
   <text x="103" y="88" font-family="'Courier New', Courier, monospace" font-size="13" font-weight="700" fill="#00f5ff" text-anchor="middle">UserPrompt</text>
   <text x="103" y="104" font-family="'Courier New', Courier, monospace" font-size="13" font-weight="700" fill="#00f5ff" text-anchor="middle">Submit</text>
-  <!-- count badge -->
-  <circle cx="175" cy="52" r="11" fill="#02020f" stroke="rgba(0,245,255,0.5)" stroke-width="1"/>
-  <text x="175" y="56" font-family="'Courier New', Courier, monospace" font-size="9" font-weight="700" fill="#00f5ff" text-anchor="middle">3</text>
 </g>
 
 <!-- Node 2: PreToolUse (purple) -->
@@ -86,8 +83,6 @@
   <text x="236" y="65" font-family="'Courier New', Courier, monospace" font-size="9" fill="rgba(191,95,255,0.5)" letter-spacing="1">GUARD</text>
   <text x="301" y="88" font-family="'Courier New', Courier, monospace" font-size="13" font-weight="700" fill="#bf5fff" text-anchor="middle">PreTool</text>
   <text x="301" y="104" font-family="'Courier New', Courier, monospace" font-size="13" font-weight="700" fill="#bf5fff" text-anchor="middle">Use</text>
-  <circle cx="359" cy="52" r="11" fill="#02020f" stroke="rgba(191,95,255,0.5)" stroke-width="1"/>
-  <text x="359" y="56" font-family="'Courier New', Courier, monospace" font-size="9" font-weight="700" fill="#bf5fff" text-anchor="middle">12</text>
 </g>
 
 <!-- Node 3: Tool Execution (dim) -->
@@ -104,8 +99,6 @@
   <text x="604" y="65" font-family="'Courier New', Courier, monospace" font-size="9" fill="rgba(255,45,120,0.5)" letter-spacing="1">AUDIT</text>
   <text x="669" y="88" font-family="'Courier New', Courier, monospace" font-size="13" font-weight="700" fill="#ff2d78" text-anchor="middle">PostTool</text>
   <text x="669" y="104" font-family="'Courier New', Courier, monospace" font-size="13" font-weight="700" fill="#ff2d78" text-anchor="middle">Use</text>
-  <circle cx="727" cy="52" r="11" fill="#02020f" stroke="rgba(255,45,120,0.5)" stroke-width="1"/>
-  <text x="727" y="56" font-family="'Courier New', Courier, monospace" font-size="9" font-weight="700" fill="#ff2d78" text-anchor="middle">9</text>
 </g>
 
 <!-- Node 5: Stop/SubAgent (green) -->
@@ -114,8 +107,6 @@
   <text x="788" y="65" font-family="'Courier New', Courier, monospace" font-size="9" fill="rgba(0,255,159,0.5)" letter-spacing="1">LIFECYCLE</text>
   <text x="853" y="88" font-family="'Courier New', Courier, monospace" font-size="13" font-weight="700" fill="#00ff9f" text-anchor="middle">Stop /</text>
   <text x="853" y="104" font-family="'Courier New', Courier, monospace" font-size="13" font-weight="700" fill="#00ff9f" text-anchor="middle">SubAgent</text>
-  <circle cx="911" cy="52" r="11" fill="#02020f" stroke="rgba(0,255,159,0.5)" stroke-width="1"/>
-  <text x="911" y="56" font-family="'Courier New', Courier, monospace" font-size="9" font-weight="700" fill="#00ff9f" text-anchor="middle">7</text>
 </g>
 
 <!-- Node 6: Session (cyan dim) -->
@@ -124,16 +115,14 @@
   <text x="972" y="65" font-family="'Courier New', Courier, monospace" font-size="9" fill="rgba(0,245,255,0.35)" letter-spacing="1">MEMORY</text>
   <text x="1074" y="88" font-family="'Courier New', Courier, monospace" font-size="13" font-weight="700" fill="rgba(0,245,255,0.75)" text-anchor="middle">Session</text>
   <text x="1074" y="104" font-family="'Courier New', Courier, monospace" font-size="13" font-weight="700" fill="rgba(0,245,255,0.75)" text-anchor="middle">Start / End</text>
-  <circle cx="1167" cy="52" r="11" fill="#02020f" stroke="rgba(0,245,255,0.35)" stroke-width="1"/>
-  <text x="1167" y="56" font-family="'Courier New', Courier, monospace" font-size="9" font-weight="700" fill="rgba(0,245,255,0.7)" text-anchor="middle">4</text>
 </g>
 
 <!-- Bottom labels -->
 <text x="103" y="135" font-family="'Courier New', Courier, monospace" font-size="10" fill="rgba(224,224,255,0.3)" text-anchor="middle">thinking_level</text>
-<text x="301" y="135" font-family="'Courier New', Courier, monospace" font-size="10" fill="rgba(224,224,255,0.3)" text-anchor="middle">security · plan · read</text>
+<text x="301" y="135" font-family="'Courier New', Courier, monospace" font-size="10" fill="rgba(224,224,255,0.3)" text-anchor="middle">security · read</text>
 <text x="485" y="135" font-family="'Courier New', Courier, monospace" font-size="10" fill="rgba(224,224,255,0.2)" text-anchor="middle">claude core</text>
 <text x="669" y="135" font-family="'Courier New', Courier, monospace" font-size="10" fill="rgba(224,224,255,0.3)" text-anchor="middle">audit · format · memory</text>
-<text x="853" y="135" font-family="'Courier New', Courier, monospace" font-size="10" fill="rgba(224,224,255,0.3)" text-anchor="middle">agent · worktree · task</text>
+<text x="853" y="135" font-family="'Courier New', Courier, monospace" font-size="10" fill="rgba(224,224,255,0.3)" text-anchor="middle">agent · task</text>
 <text x="1074" y="135" font-family="'Courier New', Courier, monospace" font-size="10" fill="rgba(224,224,255,0.25)" text-anchor="middle">compact · statusline</text>
 
 </svg>

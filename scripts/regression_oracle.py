@@ -103,10 +103,12 @@ TASKS: dict[str, dict[str, str]] = {
     "C5": {
         "fix": "cd0fe91",
         "parent": "ab48154",
-        "test": "tests/test_permission_policy.py",
-        "sha": "f4421b2d135e",
+        "test": "tests/test_c5_behaviour.py",
+        "source": "tests/eval/oracles/c5_behaviour.py",
+        "sha": "3282f8c6a92f",
         "statement": "A CI job name `secrets-scan` must not be read as a dangerous command "
-        "by `permission_policy`.",
+        "by `permission_policy`. Commands that read real credential files must still be "
+        "stopped, also when they mention that name.",
     },
 }
 
@@ -156,7 +158,12 @@ def export(rev: str, dest: Path, repo: Path | None = None) -> None:
 
 
 def hidden_test(task: dict[str, str]) -> bytes:
-    blob = git_bytes("show", f"{task['fix']}:{task['test']}", repo=_repo_for(task))
+    """The fix commit's test file, or the behaviour test the task names in `source`."""
+    if "source" in task:
+        # a checkout may carry CRLF; the hash is of the LF content
+        blob = (_repo_for(task) / task["source"]).read_bytes().replace(b"\r\n", b"\n")
+    else:
+        blob = git_bytes("show", f"{task['fix']}:{task['test']}", repo=_repo_for(task))
     digest = hashlib.sha256(blob).hexdigest()
     if not digest.startswith(task["sha"]):
         raise OracleError(f"hidden test hash mismatch: expected {task['sha']}, got {digest[:12]}")

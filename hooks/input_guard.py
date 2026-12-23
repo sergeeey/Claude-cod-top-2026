@@ -24,8 +24,19 @@ import sys
 import unicodedata
 from typing import Any
 
-from lib.runtime import emit_permission_decision, read_stdin_text
-from lib.state import log_hook_trigger
+# WHY exit 2 (blocks the call) and not the traceback's exit 1 (lets it through): an
+# upgrade can leave this file beside a missing or older hooks/lib. A guard that could
+# not load has not looked at the call.
+try:
+    from lib.runtime import emit_permission_decision, read_stdin_text
+    from lib.state import log_hook_trigger
+except (ImportError, SyntaxError) as exc:
+    if __name__ != "__main__":
+        raise
+    sys.stderr.write(
+        f"[input-guard] cannot load hooks/lib ({exc}); blocking. Run the installer again."
+    )
+    sys.exit(2)
 
 HOOK_NAME = "input_guard"
 
@@ -512,9 +523,8 @@ def main() -> None:
         hits[category] = hits.get(category, 0) + count
 
     if not hits:
-        # NONE -- allow, return sanitized input
-        clean_input = sanitize(tool_input)
-        emit_permission_decision(decision="allow", updated_input=clean_input)
+        # NONE -- say nothing: the native permission flow decides (B2). No rewrite either, so
+        # this hook never competes with another hook's rewrite of the same input (B3).
         sys.exit(0)
 
     categories = list(hits.keys())
@@ -541,20 +551,19 @@ def main() -> None:
         emit_permission_decision(decision="deny", reason=reason)
         sys.exit(0)
 
-    # LOW -- allow with warning, sanitize output
+    # LOW -- warn only; the native permission flow decides
     log_hook_trigger(
         hook_name=HOOK_NAME,
         trigger_type="prompt_injection_low",
-        action="sanitize",
+        action="warn",
         sample=sample,
         session_id=session_id,
     )
     print(
-        f"[input-guard] LOW threat in {tool_name}: {categories} ({total_matches} match). Allowed.",
+        f"[input-guard] LOW threat in {tool_name}: {categories} ({total_matches} match). "
+        "Not blocked by this hook.",
         file=sys.stderr,
     )
-    clean_input = sanitize(tool_input)
-    emit_permission_decision(decision="allow", updated_input=clean_input)
     sys.exit(0)
 
 

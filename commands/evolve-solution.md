@@ -58,8 +58,8 @@ Fill `templates/oracle_audit.yaml` and run the **Oracle-Adequacy Gate**
 positive+negative control pair) → ADEQUATE / WEAK / INADEQUATE / INCONCLUSIVE.
 **INADEQUATE → STOP and fix the oracle before any variant runs. INCONCLUSIVE →
 STOP and fix the substrate — not the same thing, see the canonical doc.**
-- Uses: `docs/oracle-adequacy-gate.md`, `hooks/validation_theater_guard.py`,
-  `rules/audit-verification-gate.md`.
+- Uses: `docs/oracle-adequacy-gate.md`, `rules/audit-verification-gate.md`;
+  `hooks/validation_theater_guard.py` (dormant — not wired, nothing runs it for you).
 
 ### 3 — Falsification Contract  ·  *what would prove each variant wrong?*
 For every variant that will enter the tournament, fill
@@ -80,16 +80,16 @@ success metric; break ties by simplicity, then reversibility.
 Hand the winning variant + its falsification contract — **and nothing else** — to
 an independent skeptic (context asymmetry). It tries to break the claim, not
 confirm it.
-- Uses: `/skeptic`, `/codex-skeptic`, `rules/doubt-driven-development.md`,
-  `hooks/skeptic_auto_trigger.py`.
+- Uses: `/skeptic`, `/codex-skeptic`, `rules/doubt-driven-development.md`.
+  `hooks/skeptic_auto_trigger.py` (dormant — not wired, nothing runs it for you): call the skeptic yourself.
 
 ### 6 — Evidence Gate  ·  *no win without proof*
 A variant may be called a win only with: a baseline, a passing positive control, a
 failing negative control, a real-data measurement, and an evidence marker. Synthetic
 data caps the claim at `[VERIFIED-SYNTHETIC]` — never a validation of the intent.
 - Uses: `rules/integrity.md` markers, `hooks/promotion_gate_guard.py`,
-  `hooks/validation_theater_guard.py`, `/tester`, `/verifier`, `/reviewer`,
-  `/sec-auditor` (run for security-touching variants).
+  `/tester`, `/verifier`, `/reviewer`, `/sec-auditor` (run for security-touching
+  variants). `hooks/validation_theater_guard.py` (dormant — not wired, nothing runs it for you).
 - Optional, for runs that did heavy adaptive search against stage 2's oracle:
   a sealed `experiments/<id>/sealed_holdout.yaml`, opened once here, closes
   the gap between "the oracle we tuned against" and "a provably untouched
@@ -99,8 +99,8 @@ data caps the claim at `[VERIFIED-SYNTHETIC]` — never a validation of the inte
 Every killed or weakened variant is written to `null_results/<id>.md` with a Kill
 Analysis (what died, what mechanism survives). Future runs scan it first so the
 same dead branch is never re-evolved blindly.
-- Uses: `null_results/`, `hooks/reject_gate_guard.py`, `hooks/null_retroscan.py`,
-  `hooks/null_results_pre_check.py`.
+- Uses: `null_results/`, `hooks/null_retroscan.py`.
+  Dormant hooks, not wired by default: `hooks/reject_gate_guard.py`, `hooks/null_results_pre_check.py`.
 
 ## Hard rules (the mode's invariants)
 

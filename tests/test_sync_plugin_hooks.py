@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
 
+import pytest
 import sync_plugin_hooks
 from sync_plugin_hooks import _substitute, generate, main
 
@@ -35,17 +36,31 @@ SAMPLE_SETTINGS = {
 
 
 class TestSubstitute:
-    def test_replaces_python_cmd_placeholder_in_string(self):
-        assert _substitute("__PYTHON_CMD__ foo.py") == "python3 foo.py"
+    def test_a_hook_command_goes_through_the_launcher(self):
+        result = _substitute("__PYTHON_CMD__ __CLAUDE_HOME__/hooks/x.py --start")
+        assert result == (
+            'sh "${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh" hooks/x.py --start'
+            "; exit $LASTEXITCODE"
+        )
+
+    def test_a_second_script_keeps_the_chosen_interpreter(self):
+        result = _substitute(
+            "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/wrap.py __PYTHON_CMD__ __CLAUDE_HOME__/hooks/x.py"
+        )
+        assert 'hooks/wrap.py __python__ "${CLAUDE_PLUGIN_ROOT}/hooks/x.py"; exit' in result
+
+    def test_a_command_of_an_unknown_shape_is_refused(self):
+        with pytest.raises(ValueError, match="cannot run"):
+            _substitute("env X=1 __PYTHON_CMD__ __CLAUDE_HOME__/hooks/x.py")
 
     def test_replaces_claude_home_placeholder_in_string(self):
         result = _substitute("__CLAUDE_HOME__/hooks/x.py")
         assert result == '"${CLAUDE_PLUGIN_ROOT}"/hooks/x.py'
 
     def test_recurses_into_nested_dicts_and_lists(self):
-        data = {"a": [{"b": "__PYTHON_CMD__"}, "__CLAUDE_HOME__"]}
+        data = {"a": [{"b": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/x.py"}, "__CLAUDE_HOME__"]}
         result = _substitute(data)
-        assert result["a"][0]["b"] == "python3"
+        assert result["a"][0]["b"].startswith('sh "${CLAUDE_PLUGIN_ROOT}/scripts/')
         assert result["a"][1] == '"${CLAUDE_PLUGIN_ROOT}"'
 
     def test_leaves_non_placeholder_values_untouched(self):
@@ -69,7 +84,10 @@ class TestGenerate:
         assert "hooks" in parsed
         assert "matcher" not in parsed  # only the "hooks" sub-object is kept
         cmd = parsed["hooks"]["PostToolUse"][0]["hooks"][0]["command"]
-        assert cmd == 'python3 "${CLAUDE_PLUGIN_ROOT}"/hooks/example.py'
+        assert cmd == (
+            'sh "${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh" hooks/example.py'
+            "; exit $LASTEXITCODE"
+        )
 
     def test_ends_with_trailing_newline(self, tmp_path, monkeypatch):
         settings_path = tmp_path / "settings.json"

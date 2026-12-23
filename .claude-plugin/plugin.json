@@ -1,5 +1,5 @@
 {
-  "name": "claude-cod-top-2026",
+  "name": "cod-top-2026",
   "version": "3.10.0",
   "description": "Evidence-aware Goal Operating Layer for Claude Code — goal to explainable plan to verified result, with evidence gates + validation-theater detection as the control system. 103 hooks · 13 agents · 158 skills · 22 rules. Single-developer dogfood; not a production-ready claim.",
   "author": {

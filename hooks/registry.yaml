@@ -103,10 +103,11 @@ hooks:
   agent_tool_scope_guard:
     class: security
     # WHY fail_mode: open, not closed (deliberate, matches input_guard.py's
-    # precedent above): this hook is an additive scope check on top of
-    # whatever the platform already grants -- if IT crashes/times out,
-    # falling back to pre-this-hook behavior is safer than blocking every
-    # Edit/Write call in the session on the guard's own failure.
+    # precedent above): an agent whose definition cannot be found is left to
+    # the platform's own permissions. A crash or an overrun of the hook itself
+    # is the other path and blocks a subagent's call (hook_main(fail_closed=True)
+    # and onFailure: block in settings.json, owner decision 2026-11-30); the
+    # main session returns before any analysis.
     fail_mode: open
     event: PreToolUse
     matcher: "Edit|Write"
@@ -120,7 +121,8 @@ hooks:
       self-implemented despite its own Context Boundary and a declared
       tools: line excluding Edit/Write). Resolves agent_type from PreToolUse's
       common input fields (present inside any subagent call per Claude Code's
-      hooks docs) against the invoking agent's own <name>.md frontmatter.
+      hooks docs) against the definition in force: the project's
+      .claude/agents/ (up to the repository root), then the user's agents/.
       Fails open on unknown agents or unparsable frontmatter -- only denies
       when it can positively confirm the tool is out of the agent's declared
       scope.
@@ -218,7 +220,8 @@ hooks:
       skill / hd-mavp-router Locality Triage. Soft, once-per-file, never blocks.
 
   activeContext_hygiene:
-    class: quality
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: PostToolUse
     matcher: "Edit|Write"
@@ -244,7 +247,8 @@ hooks:
       suggests /skeptic invocation for independent falsification. Does not block.
 
   rationalization_detector:
-    class: quality
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: UserPromptSubmit
     matcher: "*"
@@ -468,14 +472,18 @@ hooks:
       specific recovery instructions instead of raw error output.
 
   worktree_lifecycle:
-    class: observability
+    # WHY class: dormant (2026-12-01): a WorktreeCreate hook replaces Claude Code's own git
+    # worktree creation and must print the new path. This one only logs, so every agent with
+    # `isolation: worktree` and `--worktree` failed ("returned no worktree path"). Keep it
+    # unwired.
+    class: dormant
     fail_mode: open
     event: "WorktreeCreate|WorktreeRemove"
     matcher: "*"
     escalation: info
     description: >
-      Tracks worktree creation and removal for experiment traceability.
-      Logs lifecycle events to ~/.claude/logs/worktrees.jsonl.
+      Logs worktree creation and removal to ~/.claude/logs/worktrees.jsonl. Not wired: see
+      the note above.
 
   pre_compact:
     class: observability
@@ -499,7 +507,8 @@ hooks:
       activeContext.md and CLAUDE.md since compaction may have removed them.
 
   post_commit_memory:
-    class: observability
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: PostToolUse
     matcher: Bash
@@ -542,7 +551,8 @@ hooks:
       in patterns.md. Highest-value learning hook — bugs are the best teacher.
 
   observation_capture:
-    class: observability
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: PostToolUse
     matcher: "Edit|Write"
@@ -552,7 +562,8 @@ hooks:
       ~/.claude/memory/raw/session-YYYY-MM-DD.md for session_save processing.
 
   auto_capture:
-    class: observability
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: PostToolUse
     matcher: Bash
@@ -572,7 +583,8 @@ hooks:
       the learning catalog. Logs to learning_log.md and injects context nudge.
 
   ace_reflector:
-    class: observability
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: SubagentStop
     matcher: "*"
@@ -638,7 +650,7 @@ hooks:
     matcher: "*"
     escalation: info
     description: >
-      Compares this repo against the live installed ~/.claude on three axes
+      Compares this repo against the live installed ~/.claude on four axes
       and warns on divergence. (1) hooks/ content by hash -- a hook fixed
       and merged here isn't live until reinstalled/redeployed (documented
       gap in this repo's own root CLAUDE.md, confirmed concretely
@@ -652,13 +664,18 @@ hooks:
       pearl_registry/INDEX) had to be found by hand -- a fifth
       (rationalizations.md) landed the same day, and this check's first
       real run surfaced a sixth (artifact-provenance-gates.md) plus two
-      content divergences, one in each direction. No-op outside this
-      repo's own checkout, no-op for a --link install (symlinked, can't
+      content divergences, one in each direction.
+      (4) instruction TEXT against wiring (M7, 2026-12-02) -- live rules, agents,
+      commands and SKILL.md lines that still name a hook declared off in
+      ~/.claude/disabled_hooks.txt without saying it is off; warning only,
+      same-line status word, code fences and optional mentions skipped.
+      No-op outside this repo's own checkout, no-op for a --link install (symlinked, can't
       drift), and no-op when there is no personal install at all -- the
       ordinary case on a clean CI runner, not a failure.
 
   prompt_wiki_inject:
-    class: observability
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: UserPromptSubmit
     matcher: "*"
@@ -668,7 +685,8 @@ hooks:
       topic changes mid-session. Ensures relevant context for every prompt.
 
   keyword_router:
-    class: observability
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: UserPromptSubmit
     matcher: "*"
@@ -711,7 +729,8 @@ hooks:
       never blocks (the tool-level gates remain the hard enforcement).
 
   resource_router:
-    class: quality
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: UserPromptSubmit
     matcher: "*"
@@ -725,19 +744,12 @@ hooks:
       recommendation, since PreToolUse(Agent) silently rewriting the model field is
       unverified in this environment (plan partitioned-tumbling-minsky.md, Phase B1).
 
-  rationalization_detector:
-    # NOTE: also listed under quality — dual-class: detects quality issues
-    # via UserPromptSubmit which is also an observability event.
-    # Registry entry is under quality above; duplicate omitted here.
-    class: quality
-    fail_mode: open
-    event: UserPromptSubmit
-    matcher: "*"
-    escalation: warn
-    description: "See quality section above."
+  # rationalization_detector has one entry, in the quality section above. A second stub entry
+  # with the same key stood here; YAML keeps only the last duplicate, so it overrode the real one.
 
   thinking_level:
-    class: observability
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: UserPromptSubmit
     matcher: "*"
@@ -747,7 +759,8 @@ hooks:
       thinking level (/think, /think harder, /ultrathink). Never blocks.
 
   mentor_nudge:
-    class: observability
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: UserPromptSubmit
     matcher: "*"
@@ -945,7 +958,8 @@ hooks:
 # not a registry-documentation fix).
 
   claim_entropy_tracker:
-    class: quality
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: PostToolUse
     matcher: "Edit|Write"
@@ -955,7 +969,8 @@ hooks:
       claim_entropy must strictly decrease with each valid research step.
 
   commit_test_gate:
-    class: quality
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: "PreToolUse|PostToolUse|Stop"
     matcher: "Bash|Edit|Write"
@@ -984,7 +999,8 @@ hooks:
       negative/archived experiments for reuse on other problems.
 
   goal_budget_guard:
-    class: quality
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: UserPromptSubmit
     matcher: "*"
@@ -994,7 +1010,8 @@ hooks:
       /goal mode is used without one. Never blocks (exit 0 always).
 
   goal_stub_detector:
-    class: quality
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: PostToolUse
     matcher: "Edit|Write"
@@ -1004,7 +1021,8 @@ hooks:
       in Python files written/edited by Claude.
 
   hypothesis_router:
-    class: observability
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: PostToolUse
     matcher: "Edit|Write"
@@ -1056,7 +1074,8 @@ hooks:
       working); recognizes the stop by message content, not subagent_type.
 
   null_results_pre_check:
-    class: quality
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: UserPromptSubmit
     matcher: "*"
@@ -1079,11 +1098,15 @@ hooks:
     class: quality
     fail_mode: open
     event: PreToolUse
-    matcher: "Edit|Write"
+    matcher: "Edit|Write|MultiEdit|mcp__obsidian(-vault)?__(write_note|patch_note|update_frontmatter|move_note|move_file|manage_tags|delete_note)"
     escalation: warn
     description: >
       Enforces Obsidian vault structure rules (personal projects out of
-      repo-intel, metadata requires Path, docs in the right location).
+      repo-intel, metadata requires Path, docs in the right location, _auto/
+      read-only) for
+      Write/Edit/MultiEdit and for seven write tools of an MCP server named
+      obsidian or obsidian-vault (modelled on mcpvault 0.18.9). Other write
+      routes, including Bash, are not checked.
 
   promotion_gate_guard:
     class: quality
@@ -1113,7 +1136,8 @@ hooks:
       instead of test assertions.
 
   reject_gate_guard:
-    class: quality
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: PostToolUse
     matcher: "Edit|Write"
@@ -1133,7 +1157,8 @@ hooks:
       no decision) and other silent research drift at session start.
 
   submission_gate_guard:
-    class: quality
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: "UserPromptSubmit|PostToolUse"
     matcher: "Edit|Write"
@@ -1217,7 +1242,8 @@ hooks:
       intended event PostToolUse(Write|Edit). Not currently registered.
 
   file_auto_parser:
-    class: automation
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: UserPromptSubmit
     matcher: ""
@@ -1258,7 +1284,7 @@ hooks:
     # (see hook_triggers.jsonl). The code stays; re-enabling is a separate decision.
     class: dormant
     fail_mode: open
-    event: ConfigChange|CwdChanged|Elicitation|ElicitationResult|FileChanged|InstructionsLoaded|Notification|PostCompact|PostModelSwitch|PostToolUse|PostToolUseFailure|PreCompact|PreToolUse|SessionEnd|SessionStart|Stop|StopFailure|SubagentStart|SubagentStop|TaskCompleted|TaskCreated|TeammateIdle|UserPromptSubmit|WorktreeCreate|WorktreeRemove
+    event: ConfigChange|CwdChanged|Elicitation|ElicitationResult|FileChanged|InstructionsLoaded|Notification|PostCompact|PostModelSwitch|PostToolUse|PostToolUseFailure|PreCompact|PreToolUse|SessionEnd|SessionStart|Stop|StopFailure|SubagentStart|SubagentStop|TaskCompleted|TaskCreated|TeammateIdle|UserPromptSubmit
     matcher: ""
     escalation: info
     description: >
@@ -1341,7 +1367,8 @@ hooks:
       registered it, this field was never updated).
 
   independence_scorer:
-    class: research
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: "PostToolUse"
     matcher: "Write|Edit"
@@ -1359,7 +1386,8 @@ hooks:
       Wired 2026-08-23; UNKNOWN tier added 2026-09-19.
 
   mutation_tracker:
-    class: research
+    # dormant (2026-12-06, owner decision): not wired in the shipped settings template; the code stays, wiring it is opt-in.
+    class: dormant
     fail_mode: open
     event: "PostToolUse"
     matcher: "Write|Edit"

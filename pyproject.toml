@@ -93,3 +93,11 @@ omit = [
     "scripts/check_architecture.py",
     "scripts/resolve_route.py",
 ]
+
+[tool.coverage.report]
+# WHY: a test that runs a child Python process from tmp_path (tests/test_eval_oracles.py)
+# makes pytest-cov record a file under pytest's temporary directory. Once pytest prunes
+# that directory, `coverage report` fails with "No source for code" (exit 1), and the
+# README-metrics CI step -- which pipes `coverage report` under pipefail -- aborts with
+# no error message. `**` is needed: in coverage globs a single `*` does not cross `/`.
+omit = ["**/pytest-of-*/**"]
