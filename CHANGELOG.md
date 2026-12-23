@@ -5,6 +5,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Template `claude-md/CLAUDE.md`
+- Fabrication is banned outright; it no longer sits in the "needs confirmation" list.
+- New precedence rule (the stricter rule wins unless the user says otherwise) and a "Scout First"
+  rule: check whether the work already exists before starting it.
+- Pre-commit checks follow the repository's own linter and tests; a check that did not run is
+  reported as NOT RUN.
+- Stuck Detection allows 3 attempts in total, not 3 per tier.
+- The research gate is described by meaning, not by a keyword list. The routing hook is unchanged.
+- Delegation has a cost threshold: up to 3 tool calls, no subagent.
+
 ### Windows install instructions
 - New `docs/windows-install.md`: the one tested path (`install.sh` from Git Bash), first use,
   permissions, limits and rollback. The README now sends Windows users there instead of

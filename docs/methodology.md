@@ -29,7 +29,7 @@ Loaded **every message**. Contains:
 - **Identity**: Senior technical mentor, English language, English code/terms
 - **80/20 filter**: "Which 20% of work delivers 80% of results?" — checked before every action
 - **Plan-First**: 3+ files = mandatory EnterPlanMode
-- **Stuck Detection**: 4-tier recovery (quick retry → context refresh → strategy switch → human escalation, max depth 3 per tier)
+- **Stuck Detection**: 4-tier recovery (quick retry → context refresh → strategy switch → human escalation, 3 attempts in total)
 - **Evidence Policy**: Every factual claim tagged with confidence markers
 - **Self-Review**: 4-point checklist for plans and 1-2 file changes (30 sec vs 25 min full review)
 - **Agent table**: agents and 3 teams with model/memory/isolation assignments

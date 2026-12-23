@@ -59,8 +59,9 @@ def main() -> None:
                 {
                     "result": "info",
                     "message": f"[error-recovery] Tool '{tool_name}' failed {recent_count}x. "
-                    "4-tier recovery: T1 re-read error, T2 refresh context, "
-                    "T3 different approach, T4 STOP and report to user.",
+                    "4-tier recovery, 3 attempts per problem: T1 re-read error, T2 refresh "
+                    "context, T3 different approach. If these were one problem, T4: STOP and "
+                    "report to user.",
                 }
             )
         )

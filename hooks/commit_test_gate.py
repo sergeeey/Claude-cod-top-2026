@@ -39,7 +39,7 @@ was found in the fetched schema) -- an unconditional block risks an infinite
 loop if a change genuinely doesn't need re-testing (e.g. `_is_source_py`'s
 own definition is a heuristic, not a proof). Capped at 2 consecutive blocks
 per this repo's existing "Stuck Detection" convention (CLAUDE.md's 4-tier
-recovery, max depth 3 attempts per tier) -- fail OPEN (let the stop proceed)
+recovery, 3 attempts in total) -- fail OPEN (let the stop proceed)
 after the cap, never fail closed into an unbreakable loop. The PreToolUse
 commit-time warning remains as an independent, unrelated backstop.
 
