@@ -9,6 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
@@ -579,3 +581,176 @@ def test_markdown_has_an_outcome_column_and_flags_unread_files(tmp_path):
         for line in jl.read_text(encoding="utf-8").splitlines()
     }
     assert rows["20260301-neg"]["outcome"] == "NEGATIVE"
+
+
+@pytest.mark.parametrize(
+    "verdict",
+    [
+        "NOT_CONFIRMED",
+        "UNCONFIRMED",
+        "UNSUPPORTED",
+        "NOT_SUPPORTED",
+        "NOT_ROBUST",
+        "NO_BYPASS",
+        "NOT_FALSIFIED",
+        "NOT_YET_REJECTED",
+        "IMPASSE",
+        "ADOPT_AS_SKILL",
+    ],
+)
+def test_a_negated_or_embedded_stem_is_not_an_outcome(verdict):
+    assert brc.outcome_class(verdict) == "OTHER"
+
+
+@pytest.mark.parametrize(
+    ("verdict", "outcome"),
+    [
+        ("NOT_REPLICATED", "NEGATIVE"),
+        ("SURVIVED", "POSITIVE"),
+        ("PARTIALLY_CONFIRMED", "POSITIVE"),
+        ("ILL_POSED", "INCONCLUSIVE"),
+        ("WEAKENED", "INCONCLUSIVE"),
+        ("CONFIRMED_BUT_NOT_NOVEL", "POSITIVE"),
+    ],
+)
+def test_stems_at_the_start_of_a_word_still_count(verdict, outcome):
+    assert brc.outcome_class(verdict) == outcome
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Decision rule: PROMOTE if the effect holds, REJECT otherwise.",
+        "Kill criterion: FAIL if AUC is below 0.6",
+        "Expected result: CONFIRMED",
+        "Success criterion - none yet. Possible outcomes: CONFIRMED or REFUTED.",
+        "Possible outcome labels: PASS / FAIL / INCONCLUSIVE",
+        "We will report the claim is FALSIFIED only if the gap closes.",
+        "Harness self-check result: PASS",
+        "Criterion: FAIL, если точность ниже порога - FAIL если нет эффекта.",
+        "H2 FAIL-safe mode was used in the run",
+        "G1 PASS\nG2 PASS\nG3 FAIL",
+    ],
+)
+def test_closed_vocab_tier_does_not_read_rules_plans_or_mixed_results(line):
+    assert brc.parse_verdict(f"# d\n\n{line}\n") == "UNKNOWN"
+
+
+def _committed_repo(tmp_path, files):
+    repo = tmp_path / "repo"
+    for rel, verdict in files.items():
+        (repo / rel).mkdir(parents=True)
+        (repo / rel / "decision.md").write_text(f"# d\n\n- [x] {verdict}\n", encoding="utf-8")
+
+    def git(*args):
+        subprocess.run(["git", "-C", str(repo), *args], capture_output=True, check=True)
+
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "t@example.com")
+    git("config", "user.name", "t")
+    git("add", ".")
+    git("commit", "-qm", "base")
+    return repo, git
+
+
+def test_a_copy_folder_on_a_branch_is_not_a_second_study(tmp_path):
+    repo, _git_cmd = _committed_repo(
+        tmp_path,
+        {"experiments/20260201-a": "PROMOTE", "snapshot/experiments/20260201-a": "REJECT"},
+    )
+    assert [r["verdict"] for r in brc.build([repo])] == ["PROMOTE"]
+
+
+def test_a_moved_study_is_not_revived_from_a_merged_branch(tmp_path):
+    repo, git = _committed_repo(tmp_path, {"experiments/20260202-m": "REPEAT"})
+    git("branch", "old")
+    (repo / "research").mkdir()
+    git("mv", "experiments", "research/experiments")
+    moved = repo / "research" / "experiments" / "20260202-m" / "decision.md"
+    moved.write_text("# d\n\n- [x] REJECT\n", encoding="utf-8")
+    git("commit", "-qam", "move and reject")
+    assert [r["verdict"] for r in brc.build([repo])] == ["REJECT"]
+
+
+@pytest.mark.parametrize(
+    "next_line", ["| metric | value |", "If anything changes, rerun.", "/tmp notes"]
+)
+def test_the_condition_check_does_not_look_at_the_next_line(next_line):
+    text = f"# d\n\n## Outcome by the pre-registered rule: **FAIL**\n\n{next_line}\n"
+    assert brc.parse_verdict(text) == "FAIL"
+
+
+_MARKER_NAMES = ["20260301-db-backup-restore", "20260302-snapshot-ensembles", "20260303-phase4-x"]
+
+
+@pytest.mark.parametrize("on_disk", [True, False])
+def test_a_study_whose_name_contains_a_copy_marker_is_kept(tmp_path, on_disk):
+    repo, git = _committed_repo(tmp_path, {"experiments/20260300-base": "PROMOTE"})
+    git("checkout", "-qb", "side")
+    for name in _MARKER_NAMES:
+        (repo / "experiments" / name).mkdir()
+        decision = repo / "experiments" / name / "decision.md"
+        decision.write_text(f"# {name}\n\n- [x] REPEAT\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-qm", "side studies")
+    if not on_disk:
+        git("checkout", "-q", "main")
+    found = {r["research_id"] for r in brc.build([repo])}
+    assert found == {"20260300-base", *_MARKER_NAMES}
+
+
+@pytest.mark.parametrize(
+    "primary",
+    [
+        "Unexpected result: FAIL",
+        "Even if we relax it, primary result: FAIL",
+        "Primary result: FAIL | see table",
+        "Primary outcome: FAIL, when measured on the holdout.",
+    ],
+)
+def test_a_doubtful_line_never_leaves_the_verdict_to_another_line(primary):
+    text = f"# d\n\n{primary}\nSecondary result: PASS\n"
+    assert brc.parse_verdict(text) == "UNKNOWN"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Planned outcome: CONFIRMED",
+        "Expected result:\n**CONFIRMED**",
+        "Primary criterion: PASS requires a gain of five points.",
+        "Stop rule: KILL after two null seeds.",
+    ],
+)
+def test_more_plans_and_rules_are_not_results(line):
+    assert brc.parse_verdict(f"# d\n\n{line}\n") == "UNKNOWN"
+
+
+@pytest.mark.parametrize("verdict", ["NEVER_CONFIRMED", "NON_CONFIRMED", "NOT_YET_FULLY_CONFIRMED"])
+def test_more_negations(verdict):
+    assert brc.outcome_class(verdict) == "OTHER"
+
+
+def test_the_default_branch_is_scanned_before_an_old_one(tmp_path):
+    repo, git = _committed_repo(tmp_path, {"experiments/20260304-m": "REPEAT"})
+    git("branch", "a-old")
+    decision = repo / "experiments" / "20260304-m" / "decision.md"
+    decision.write_text("# d\n\n- [x] REJECT\n", encoding="utf-8")
+    git("commit", "-qam", "reject")
+    git("checkout", "-q", "--orphan", "wip")
+    git("rm", "-rqf", ".")
+    git("commit", "-qm", "empty", "--allow-empty")
+    assert [(r["research_id"], r["verdict"]) for r in brc.build([repo])] == [
+        ("20260304-m", "REJECT")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("verdict", "outcome"),
+    [
+        ("SIGNAL_NOT_NOISE__CHECK_CONFIRMED", "POSITIVE"),
+        ("EFFECT_NOT_LARGE__CLEAN_NULL", "NEGATIVE"),
+    ],
+)
+def test_a_negation_does_not_reach_into_the_next_clause(verdict, outcome):
+    assert brc.outcome_class(verdict) == outcome

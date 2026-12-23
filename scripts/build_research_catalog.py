@@ -226,23 +226,51 @@ _CLOSED_TIERS = (
     ),
 )
 _CLOSED_HEAD_LINES = 120
+# Two kinds of lines around an outcome word, read from the same line only.
+# A rule or a plan ("Expected result", "FAIL if ...", "self-check") is not a result: ignored.
+_RULE_LABEL = re.compile(
+    r"\b(?:expected|possible|planned|stop rule|self-?check|smoke|sanity|harness)\b|"
+    r"\bожидаем|\bвозможн",
+    re.IGNORECASE,
+)
+_RULE_AFTER = re.compile(
+    r"-|[*`_]*[ \t]*,?[ \t]*(?:(?:only[ \t]+)?if\b|если\b|requires?\b)", re.IGNORECASE
+)
+# A doubtful line may be the real result or not. It never supplies the verdict, but it stops
+# another line from supplying a different one.
+_DOUBT_LABEL = re.compile(r"\b(?:if|will|если)\b", re.IGNORECASE)
+_DOUBT_AFTER = re.compile(r"[*`_]*[ \t]*,?[ \t]*(?:or\b|/|\||unless\b|when\b|или\b)", re.IGNORECASE)
 
 
 def _closed_vocab_verdict(text: str) -> str | None:
     head = "\n".join(text.splitlines()[:_CLOSED_HEAD_LINES])
-    best: tuple[int, str] | None = None
+    found: list[tuple[int, str]] = []
+    doubtful: list[str] = []
     for rx in _CLOSED_TIERS:
-        m = rx.search(head)
-        if m and (best is None or m.start() < best[0]):
-            best = (m.start(), m.group(1).upper().replace(" ", "_").replace("-", "_"))
-    return best[1] if best else None
+        for m in rx.finditer(head):
+            # from the line where the match starts: a label and its word can sit on two lines
+            before = head[head.rfind("\n", 0, m.start()) + 1 : m.start(1)]
+            word = m.group(1).upper().replace(" ", "_").replace("-", "_")
+            if _RULE_LABEL.search(before) or _RULE_AFTER.match(head, m.end(1)):
+                continue
+            if _DOUBT_LABEL.search(before) or _DOUBT_AFTER.match(head, m.end(1)):
+                doubtful.append(word)
+            else:
+                found.append((m.start(), word))
+    classes = {outcome_class(word) for word in doubtful + [w for _pos, w in found]}
+    if not found or len(classes) > 1:
+        return None  # nothing sure, or lines that disagree: leave it to a reader
+    return min(found)[1]
 
 
 # Normalised outcome class of a verdict word (the verdict stays as written). Free-form tokens
 # are mapped only when they contain a known stem; anything else is OTHER, never guessed.
-_NEG = re.compile(r"REJECT|KILL|FALSIF|REFUT|NOT[_-]?REPLICATED|NULL|FAIL|DEAD|NEGATIVE")
+_NEG = re.compile(r"REJECT|KILL|FALSIF|REFUT|NULL|FAIL|DEAD|NEGATIVE")
 _POS = re.compile(r"PROMOTE|CONFIRM|PASS|SUCCESS|SUPPORT|SURVIV|ROBUST|POSITIVE")
-_INC = re.compile(r"INCONCLUSIVE|UNDERPOWERED|UNRESOLVED|MARGINAL|WEAK|ILL[_-]?POSED|INCOMPLETE")
+_INC = re.compile(r"INCONCLUSIVE|UNDERPOWERED|UNRESOLVED|MARGINAL|WEAK|INCOMPLETE")
+_NEGATORS = {"NOT", "NO", "NEVER", "NON"}
+_NOT_REPLICATED = re.compile(r"NOT[_ -]?REPLICATED")
+_ILL_POSED = re.compile(r"ILL[_ -]?POSED")
 
 
 def outcome_class(verdict: str) -> str:
@@ -252,11 +280,25 @@ def outcome_class(verdict: str) -> str:
         return "UNKNOWN"
     if v.startswith("NEEDS"):
         return "NEEDS_HUMAN"
+    # "__" and punctuation separate clauses of a free-form verdict: a negation stays in its own
+    clauses = [
+        [w for w in re.split(r"[_\s-]+", part) if w]
+        for part in re.split(r"_{2,}|[./;,]+", _NOT_REPLICATED.sub("REFUTED", v))
+    ]
+    words = [w for clause in clauses for w in clause]
+    for clause in clauses:
+        for i, word in enumerate(clause):
+            if (_NEG.match(word) or _POS.match(word)) and _NEGATORS & set(
+                clause[max(0, i - 3) : i]
+            ):
+                return "OTHER"  # "NOT_CONFIRMED" is neither confirmed nor, safely, rejected
     if "BLOCK" in v:
         return "BLOCKED"
     if v.startswith(("ARCHIV", "PARK")):
         return "ARCHIVE_PARK"
-    neg, pos, inc = bool(_NEG.search(v)), bool(_POS.search(v)), bool(_INC.search(v))
+    neg = any(_NEG.match(w) for w in words)
+    pos = any(_POS.match(w) for w in words)
+    inc = any(_INC.match(w) for w in words) or bool(_ILL_POSED.search(v))
     if neg and pos:
         return "MIXED"
     if neg:
@@ -369,7 +411,7 @@ def _find_experiment_dirs(roots: list[Path]) -> list[Path]:
                 continue
             if any(DECISION.match(f) for f in files):
                 dirs[:] = []  # an experiment folder; do not descend into its stand/ data
-                if not _is_copy(os.path.relpath(d, root)):
+                if not _is_copy(os.path.dirname(os.path.relpath(d, root))):
                     found.setdefault(os.path.normcase(str(Path(d).resolve())), Path(d))
     return list(found.values())
 
@@ -481,18 +523,31 @@ def _branch_only_records(repo: Path, known: dict[str, list[tuple[str, str]]]) ->
     out: list[dict] = []
     rkey = _repo_key(repo)
     refs = _git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads")
+    default = _default_ref(repo)
     rx = re.compile(r"(?:^|/)experiments/([^/]+)/(decision[^/]*\.md)$", re.IGNORECASE)
-    for branch in (refs or "").split():
+    local_default = default.removeprefix("origin/") if default else ""
+    for branch in sorted((refs or "").split(), key=lambda name: name != local_default):
+        # A branch already merged into the default one holds only history: a path of a known
+        # study that is gone from the default branch was moved, not forked.
+        merged = (
+            default is not None
+            and branch != local_default
+            and _git(repo, "merge-base", "--is-ancestor", branch, default) is not None
+        )
         files = _git(repo, "ls-tree", "-r", "--name-only", branch, timeout=40)
         for path in (files or "").splitlines():
             m = rx.search(path)
             if not m or FIXTURE.match(m.group(1)):
                 continue
             rel_dir = path.rsplit("/", 1)[0]
+            if _is_copy(rel_dir.rpartition("/")[0].replace("/", os.sep)):
+                continue
             uid = _uid(rkey, rel_dir)
             seen = known.setdefault(m.group(1).lower(), [])
             if any(u == uid for u, _h in seen):
                 continue  # the same study is already known: no need to read this branch copy
+            if merged and seen:
+                continue
             text = _git(repo, "show", f"{branch}:{path}") or ""
             chash = _content_hash(text)
             if chash and any(h == chash for _u, h in seen):
