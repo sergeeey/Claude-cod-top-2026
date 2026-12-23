@@ -226,20 +226,21 @@ _CLOSED_TIERS = (
     ),
 )
 _CLOSED_HEAD_LINES = 120
-# Two kinds of lines around an outcome word, read from the same line only.
-# A rule or a plan ("Expected result", "FAIL if ...", "self-check") is not a result: ignored.
-_RULE_LABEL = re.compile(
-    r"\b(?:expected|possible|planned|stop rule|self-?check|smoke|sanity|harness)\b|"
+# Two kinds of lines around an outcome word. Only one is safe to throw away: the word is part of a
+# compound ("FAIL-safe") or states its own condition ("FAIL if ...", "PASS requires ...").
+_RULE_AFTER = re.compile(r"-|[*`_]*[ \t]+(?:(?:only[ \t]+)?if\b|если\b|requires?\b)", re.IGNORECASE)
+# Every other hint is a guess, and a dropped line cannot disagree with anything: such a line never
+# supplies the verdict, but it stops another line from supplying a different one.
+_DOUBT_LABEL = re.compile(
+    r"\b(?:expected|possible|planned|stop rule|self-?check|smoke|sanity|harness|if|will|если)\b|"
     r"\bожидаем|\bвозможн",
     re.IGNORECASE,
 )
-_RULE_AFTER = re.compile(
-    r"-|[*`_]*[ \t]*,?[ \t]*(?:(?:only[ \t]+)?if\b|если\b|requires?\b)", re.IGNORECASE
+_DOUBT_AFTER = re.compile(
+    r"[*`_]*[ \t]*,?[ \t]*(?:or\b|/|\||unless\b|when\b|или\b)|"
+    r"[*`_]*[ \t]*,[ \t]*(?:(?:only[ \t]+)?if\b|если\b)",
+    re.IGNORECASE,
 )
-# A doubtful line may be the real result or not. It never supplies the verdict, but it stops
-# another line from supplying a different one.
-_DOUBT_LABEL = re.compile(r"\b(?:if|will|если)\b", re.IGNORECASE)
-_DOUBT_AFTER = re.compile(r"[*`_]*[ \t]*,?[ \t]*(?:or\b|/|\||unless\b|when\b|или\b)", re.IGNORECASE)
 
 
 def _closed_vocab_verdict(text: str) -> str | None:
@@ -251,7 +252,7 @@ def _closed_vocab_verdict(text: str) -> str | None:
             # from the line where the match starts: a label and its word can sit on two lines
             before = head[head.rfind("\n", 0, m.start()) + 1 : m.start(1)]
             word = m.group(1).upper().replace(" ", "_").replace("-", "_")
-            if _RULE_LABEL.search(before) or _RULE_AFTER.match(head, m.end(1)):
+            if _RULE_AFTER.match(head, m.end(1)):
                 continue
             if _DOUBT_LABEL.search(before) or _DOUBT_AFTER.match(head, m.end(1)):
                 doubtful.append(word)

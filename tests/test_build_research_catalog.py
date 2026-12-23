@@ -754,3 +754,18 @@ def test_the_default_branch_is_scanned_before_an_old_one(tmp_path):
 )
 def test_a_negation_does_not_reach_into_the_next_clause(verdict, outcome):
     assert brc.outcome_class(verdict) == outcome
+
+
+@pytest.mark.parametrize(
+    "primary",
+    [
+        "Primary result: FAIL, requires a redesign.",
+        "Pre-planned primary criterion: FAIL",
+        "Expected-cost criterion: FAIL",
+        "Primary result (sanity checks passed): FAIL",
+        "Primary result: FAIL, if anything the effect reversed.",
+    ],
+)
+def test_a_label_word_can_block_a_verdict_but_never_flip_it(primary):
+    text = f"# d\n\n{primary}\nSecondary result: PASS\n"
+    assert brc.parse_verdict(text) == "UNKNOWN"
