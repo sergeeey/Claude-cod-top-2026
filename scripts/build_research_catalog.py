@@ -126,15 +126,23 @@ _FALLBACK = (
 # itself had changed to FALSIFIED). Only the header region counts: a downgrade of some OTHER
 # study quoted deep in the body is not a correction of this file.
 _CORRECTION_HEAD_LINES = 40
+# "Verdict flipped", "**Verdict flipped:**", "the verdict was flipped": the word has to follow
+# "verdict" directly (a flipped sign or label is something else), and a verdict that flipped
+# between seeds or runs is a remark about stability, not a correction.
+_FLIPPED = (
+    r"(?i:verdict)[*: \t]{0,6}(?:(?i:was|is|has[ \t]+been|has)[ \t]+)?(?i:flipped)\b"
+    r"(?![^\n]{0,60}\b(?i:between|across)[ \t]+(?:\w+[ \t]+){0,2}(?i:seeds?|runs?|replicates?)\b)"
+)
 _CORRECTION_MARK = re.compile(
     r"CORRECTION ADDENDUM|SUPERSEDED BY|"
-    r"(?i:verdict)[^\n]{0,30}(?i:downgrad|revis|withdrawn|retract)"
+    r"(?i:verdict)[^\n]{0,30}(?i:downgrad|revis|withdrawn|retract)|" + _FLIPPED
 )
 # Same token alphabet as the free-form verdict parsers (digits, dots, slashes), and a complete
 # token only: the lookahead rejects a prefix of a longer word instead of publishing it.
 _TOK = r"[A-Z][A-Z0-9_./-]{1,40}(?![A-Za-z0-9_./-])"
 _CORRECTED_TO = re.compile(
-    rf"(?i:downgraded|revised)\s+(?:(?i:from)\s+)?[*`\"]*({_TOK})[*`\"]*\s*"
+    rf"(?:(?i:downgraded|revised)|{_FLIPPED}[*:]{{0,3}})\s+(?:(?i:from)\s+)?"
+    rf"[*`\"]*({_TOK})[*`\"]*(?:\s*\([^)\n]{{0,80}}\))?\s*"
     rf"(?:→|->|(?i:to))\s*[*`\"]*({_TOK})"
 )
 

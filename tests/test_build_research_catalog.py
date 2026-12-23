@@ -257,6 +257,30 @@ def test_addendum_without_an_explicit_new_verdict_is_flagged_not_guessed():
     assert brc.parse_verdict(text) == "PROMOTE"  # unchanged: nothing explicit to take
 
 
+def test_verdict_flipped_with_a_parenthetical_takes_the_new_verdict():
+    text = (
+        "# decision.md\n\n## CORRECTION ADDENDUM\n\n"
+        "**Verdict flipped CONFIRMED (first pass) → REJECTED (after the rerun).**\n\n"
+        "## Verdict\n\nCONFIRMED\n"
+    )
+    assert brc.parse_verdict(text) == "REJECTED"
+    assert brc.has_correction(text) is True
+
+
+def test_verdict_flipped_is_a_correction_without_an_addendum_heading():
+    text = "# d\n\nVerdict flipped PROMOTE -> REJECT after review.\n\n- [x] PROMOTE\n"
+    assert brc.has_correction(text) is True
+    assert brc.parse_verdict(text) == "REJECT"
+
+
+def test_control_something_else_that_flipped_is_not_a_new_verdict():
+    text = (
+        "# d\n\n## CORRECTION ADDENDUM\n\n"
+        "The label was flipped from UP -> DOWN in the input file.\n\n- [x] PROMOTE\n"
+    )
+    assert brc.parse_verdict(text) == "PROMOTE"
+
+
 def test_control_plain_decision_is_not_flagged():
     text = "# decision.md\n\n## Verdict\n\n- [x] REJECT\n"
     assert brc.has_correction(text) is False
@@ -683,3 +707,45 @@ def test_the_default_branch_is_scanned_before_an_old_one(tmp_path):
 )
 def test_a_negation_does_not_reach_into_the_next_clause(verdict, outcome):
     assert brc.outcome_class(verdict) == outcome
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "## Verdict: PROMOTE (sign flipped vs pilot)",
+        "The verdict holds although two labels flipped.",
+        "Verdict has not flipped PROMOTE -> REJECT",
+        "Verdict flipped PROMOTE -> REJECT between seeds, so we cannot decide.",
+    ],
+)
+def test_flipped_prose_is_not_a_correction(line):
+    text = f"# d\n\n{line}\n\n- [x] REPEAT\n"
+    assert brc.has_correction(text) is False
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "**Verdict** flipped CONFIRMED -> REJECTED",
+        "**Verdict flipped:** CONFIRMED -> REJECTED",
+        "The verdict was flipped from CONFIRMED to REJECTED after review.",
+    ],
+)
+def test_common_spellings_of_a_flipped_verdict(line):
+    text = f"# d\n\n{line}\n\n## Verdict\n\nCONFIRMED\n"
+    assert brc.parse_verdict(text) == "REJECTED"
+    assert brc.has_correction(text) is True
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Verdict flipped CONFIRMED -> REJECTED: leak between train and test.",
+        "Verdict flipped CONFIRMED -> REJECTED after checks across folds.",
+        "Verdict has been flipped CONFIRMED -> REJECTED",
+        "Verdict has flipped CONFIRMED -> REJECTED",
+    ],
+)
+def test_a_correction_that_mentions_between_or_has_been(line):
+    text = f"# d\n\n{line}\n\n## Verdict\n\nCONFIRMED\n"
+    assert brc.parse_verdict(text) == "REJECTED"
