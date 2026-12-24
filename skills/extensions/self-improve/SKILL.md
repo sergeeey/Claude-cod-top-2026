@@ -253,3 +253,10 @@ GTM: HackerNews Show HN + Ollama GitHub Discussions.
 - (опционально) брифинг проекта перед улучшением кода
 - (опционально) одноразовая red-team критика решения (не цикл)
 - (опционально) TDD-навык: для кода сначала тесты, потом улучшение
+
+## Knowledge gap: is a new skill needed? (from the former skill-suggester agent)
+
+When the same lookup repeats 3+ times, or a mature pattern in `patterns.md` has no skill. First check
+whether an existing skill can be extended. Create one only if the need is at least weekly and a lookup
+costs more than 5 minutes; unstable knowledge gets a docs link instead. A `SKILL.md` draft needs
+`name` and `description`, 80-150 lines.

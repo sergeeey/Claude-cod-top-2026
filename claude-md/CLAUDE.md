@@ -85,15 +85,15 @@ DO NOT do the following without user confirmation:
 - git push --force, git reset --hard, DROP TABLE
 - Fake metrics or test results
 
-## AGENTS (13 active + 3 teams)
+## AGENTS (8)
 Invoke via the Agent tool (isolated context), NOT by reading the agent file.
 
 Core: boyko-agent (opus, memory:user), builder (sonnet, worktree), reviewer (sonnet, memory:project),
-tester (sonnet, worktree), explorer (sonnet, memory:local)
-Extended: architect (opus), verifier, sec-auditor (opus, memory:project), teacher (opus),
-security-guard (opus, memory:project), scope-guard, fe-mentor, skill-suggester
+tester (sonnet)
+Extended: architect (opus), verifier, sec-auditor (opus, memory:project), fe-mentor
+Codebase search: built-in Explore.
 
-Teams: review-squad (reviewer+sec-auditor), build-squad (builder+tester), research-squad (explorer+verifier)
+Pairs (two Agent calls): reviewer + sec-auditor, builder then tester, Explore then verifier
 Parallel mode: launch 2+ agents or use teams for read-only tasks.
 Sequential mode: for tasks that write to the same files.
 

@@ -83,7 +83,9 @@ def main() -> None:
     if not data:
         return
 
-    agent_type = data.get("agent_type", "unknown")
+    agent_type = data.get("agent_type")
+    if not agent_type:
+        return  # internal agents (no type) are not reviewable deliverables
     agent_id = data.get("agent_id", "unknown")
     last_message = final_report(data)
     session_id = data.get("session_id", "unknown")

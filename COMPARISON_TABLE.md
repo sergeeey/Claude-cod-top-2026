@@ -1,5 +1,7 @@
 # Сравнительная таблица: Текущая конфигурация vs Полный потенциал Claude Code
 
+> Snapshot. The agent roster changed on 2026-12-24 (8 agents, no squad files): see README.md.
+
 **Дата**: 2026-03-31 | **Пользователь**: sboi (Windows 10 Pro)
 
 ---

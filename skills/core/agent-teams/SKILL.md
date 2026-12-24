@@ -60,11 +60,13 @@ TL;DR  : Sizing heuristics + preset teams + agent type selection для multi-ag
 
 ## Available Teams (наши стандартные)
 
+Это рецепты пар, а не типы агентов: каждого участника запускай отдельным вызовом Agent.
+
 | Team | Lead | Teammate | Strategy | Use Case |
 |------|------|----------|----------|----------|
 | **review-squad** | reviewer | sec-auditor | parallel | Code review + security audit |
 | **build-squad** | builder | tester | parallel-worktree | Implementation + tests |
-| **research-squad** | explorer | verifier | sequential | Search + verify claims |
+| **research-squad** | Explore | verifier | sequential | Search + verify claims |
 
 ## Decision Matrix: When to Use Teams
 
@@ -73,7 +75,7 @@ TL;DR  : Sizing heuristics + preset teams + agent type selection для multi-ag
 | Simple code review (1-2 files) | reviewer | — |
 | Review touching auth/payment | — | review-squad |
 | New feature with clear spec | builder | build-squad |
-| Quick codebase search | explorer | — |
+| Quick codebase search | Explore | — |
 | Research with Evidence Policy | — | research-squad |
 | Multi-file refactoring (3+) | — | review-squad |
 

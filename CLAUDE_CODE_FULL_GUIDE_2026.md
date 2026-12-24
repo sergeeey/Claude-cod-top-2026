@@ -459,9 +459,9 @@ Instructions for the agent...
 5. **Настройка** — `"agent": "name"` в settings.json
 
 ### Agent Teams (параллельные агенты)
-- **review-squad**: reviewer + sec-auditor одновременно
-- **build-squad**: builder + tester параллельно
-- **research-squad**: explorer + verifier последовательно
+- reviewer + sec-auditor одновременно (два вызова Agent)
+- builder, затем tester
+- Explore, затем verifier
 
 Включение: `/agent-teams` или `--teammate-mode auto|in-process|tmux`
 

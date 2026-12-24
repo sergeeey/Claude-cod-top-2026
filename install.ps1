@@ -167,6 +167,16 @@ function Test-FileDiffers {
     return (Get-FileHash -LiteralPath $From).Hash -ne (Get-FileHash -LiteralPath $To).Hash
 }
 
+# Copying never removes: an upgraded install keeps agents this repo has retired.
+function Show-RetiredAgents {
+    $names = "explorer", "teacher", "scope-guard", "security-guard", "skill-suggester",
+        "teams\build-squad", "teams\review-squad", "teams\research-squad"
+    foreach ($name in $names) {
+        $old = Join-Path $ClaudeDir "agents\$name.md"
+        if (Test-Path $old) { Write-Host "Retired agent still installed (remove it if unmodified): $old" }
+    }
+}
+
 function Install-Files {
     param(
         [string]$Source,
@@ -364,7 +374,7 @@ if ($Target) {
             Write-Host "Installing hooks..." -ForegroundColor White
             Install-HookFiles
         }
-        "agents"  { Write-Host "Installing agents..." -ForegroundColor White; Install-Files "agents" "agents" "*.md" }
+        "agents"  { Write-Host "Installing agents..." -ForegroundColor White; Install-Files "agents" "agents" "*.md"; Show-RetiredAgents }
         "scripts" { Write-Host "Installing scripts..." -ForegroundColor White; Install-Files "scripts" "scripts" "*.py" }
         "memory"  { Write-Host "Installing memory templates..." -ForegroundColor White; Install-MemoryTemplates }
     }
@@ -434,6 +444,7 @@ Install-Skills
 
 Write-Host "Installing agents..." -ForegroundColor White
 Install-Files "agents" "agents" "*.md"
+Show-RetiredAgents
 
 if ($InstallProfile -eq "standard") {
     Write-Host "`nStandard install complete." -ForegroundColor Green
