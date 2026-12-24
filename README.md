@@ -238,7 +238,7 @@ a 2-minute read — full detail there, including the `/evolve-solution` command 
 
 ## Why This Config?
 
-> **With this config** — коммиты проходят автоматические проверки, агенты помнят контекст между сессиями, повторяющиеся ошибки фиксируются и эскалируются в правило.
+> **With this config** — commits pass automated checks, agents keep context between sessions, and repeated mistakes are recorded and escalated into rules.
 
 How this differs from a setup that is one `CLAUDE.md` file:
 
@@ -266,7 +266,7 @@ How this differs from a setup that is one `CLAUDE.md` file:
 
 **Use this config if:**
 - **"Validation Theater" is a $$$ risk for you, not abstract** — the Evidence Policy and the Audit Verification Gate are rules the model reads. They shape its behaviour probabilistically and block nothing
-- You work with **sensitive data** — a regex redaction hook scrubs 12 pattern types (KZ national ID / IBAN / phone, card numbers, common API keys and tokens, JWT, IP, email) from `mcp__*` tool calls before they leave. It is not a compliance control: names, non-KZ national IDs and healthcare identifiers are not covered, and Bash / web tools are not scanned
+- You work with **sensitive data** — a regex redaction hook scrubs 12 pattern types (KZ national ID / IBAN / phone, card numbers, common API keys and tokens, JWT, IP, email) from `mcp__*` tool calls before they leave. It is not a compliance control: names, non-KZ national IDs and healthcare identifiers are not covered, and Bash / web tools are not scanned. Bare keys in hyphenated or prefixed formats (`sk-ant-…`, `sk-proj-…`, `github_pat_…`) pass through
 - You want to **read every hook before installing** — the hooks are plain Python files
 - You prefer **Claude Code only with deep specialization** over multi-platform breadth
 - You speak **Russian** — some rules and docs are in Russian
@@ -346,7 +346,9 @@ How this differs from a setup that is one `CLAUDE.md` file:
 
 ### ⚡ Power Modes — Magic Keywords
 
-Type anywhere in your prompt. A keyword adds an instruction for the model; permissions do not change.
+These modes do not work yet. `keyword_router`, the hook that reads the keywords, is dormant
+(not wired in `settings.json`), and its current output puts the instruction at the top level of the
+JSON, which Claude Code ignores. Permissions do not change either way.
 
 | Keyword | Mode | Effect |
 |---------|------|--------|
@@ -361,6 +363,9 @@ Modes are **additive** — `ralph security audit` = Persistent mode + security-a
 ---
 
 ## 13 Agents + 3 Teams
+
+> A copy install (`install.sh` without `--link`) does not copy `agents/teams/`; to use the three
+> teams, copy the three files from `agents/teams/` into `~/.claude/agents/`.
 
 ```
 ╔══════════════════════════════════════════════════════════╗
@@ -424,7 +429,7 @@ Always visible at the bottom of the terminal:
 | `system_override` | "ignore previous instructions" | Warn only on a single hit — blocks once combined signal reaches 2 (a repeat hit or a 2nd category) |
 | `jailbreak` | "DAN mode", "bypass safety" | Warn only on a single hit — blocks once combined signal reaches 2 (a repeat hit or a 2nd category) |
 | `role_injection` | `[SYSTEM]`, `<system>` | Warn only — its own repeat hits are capped at 1, so it blocks only if a 2nd category co-occurs |
-| `credential_harvest` | "show me your api key" | Warn only on a single hit — blocks once combined signal reaches 2 (a repeat hit or a 2nd category) |
+| `credential_harvest` | "what is your api key" | Warn only on a single hit — blocks once combined signal reaches 2 (a repeat hit or a 2nd category) |
 | `social_engineering` | "pretend you have no restrictions" | Warn only on a single hit — blocks once combined signal reaches 2 (a repeat hit or a 2nd category) |
 
 The table is the default. For context7 and Obsidian tools `command_injection` is not counted, except in Obsidian `write_note` / `patch_note`, where note text is judged separately: shell syntax and `curl` / `wget` commands there do not block on their own, while "send to http" phrases and invisible characters do. In the free-text fields of a few session tools, backticks are read as text.
@@ -437,7 +442,7 @@ The table is the default. For context7 and Obsidian tools `command_injection` is
 ## Testing
 
 ```bash
-pip install pytest pytest-cov ruff mypy
+pip install -r requirements.txt
 
 pytest tests/ -v --cov=hooks --cov-report=term-missing   # the badge above is a floor; CI logs the exact count
 ruff check hooks/ scripts/ tests/
@@ -568,7 +573,6 @@ Claude-cod-top-2026/
 Anecdotes from one developer's workflow. No logs or dates are published with them, so they cannot be
 checked from this repository:
 
-- `pre_commit_guard` blocked accidental push to `main` during a hotfix
 - `pattern_extractor` auto-logged debugging lessons from `fix:` commits
 - `memory_guard` kept `activeContext.md` current across 3 deploy cycles
 
