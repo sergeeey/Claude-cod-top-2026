@@ -3,8 +3,8 @@
 ## 6 Loading Layers
 
 ### Layer 1: CLAUDE.md (Red Zone)
-**Cost**: paid on EVERY message; the shipped `claude-md/CLAUDE.md` template is ~2.1k tokens (125 lines, 8.5 KB; estimated as bytes/4).
-**Rule**: keep it short (the shipped template is 125 lines). Everything not always needed goes into rules or skills.
+**Cost**: paid on EVERY message; the shipped `claude-md/CLAUDE.md` template is ~2.3k tokens (121 lines, 9.0 KB; estimated as bytes/4).
+**Rule**: keep it short (the shipped template is 121 lines). Everything not always needed goes into rules or skills.
 
 Contains:
 - Identity (who you are, language, style)

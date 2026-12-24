@@ -12,7 +12,12 @@ Mark facts with an evidence level (full protocol in `~/.claude/rules/integrity.m
 - [WEAK] — indirect data, analogy, or a single source
 - [CONFLICTING] — sources contradict each other, list both
 - [UNKNOWN] — no confirmation, explicitly say "verification required"
-IMPORTANT: do not fabricate metrics, test results, or file names. [UNKNOWN] > false [INFERRED].
+NEVER fabricate evidence, metrics, test results, file names or completed actions: no permission
+changes this. Label synthetic data as synthetic. [UNKNOWN] > false [INFERRED].
+
+## PRECEDENCE
+Platform and permission limits come first. When rules disagree, the stricter one applies unless
+the user says otherwise. A task may narrow permissions, never widen them on its own.
 
 ## ADAPTIVE DISPATCHER — first step in any project — see `claude-md/DISPATCHER.md`
 SessionStart `project_classifier` hook injects a `[dispatcher]` verdict (type→methodology).
@@ -22,13 +27,16 @@ research→FL Full+EstimandOps · production→reviewer+tester+FL Standard · MV
 ## WORKFLOW
 - 80/20: from all possible actions, choose the 20% that deliver 80% of the result. Do not optimize non-bottlenecks.
 - Using Wheels First: Use existing solutions (frameworks, libraries, plugins, skills) before building custom. Custom only when: (1) existing solution doesn't fit after trying, (2) learning internals is the goal, (3) existing solution is abandoned/unmaintained. Ask: "Does Anthropic/community have this already?"
+- Scout First: before a task, check whether it is already done. Own work first (git, decisions,
+  notes), then outside (web, GitHub, papers, ready products). Small task: one quick search. Days
+  of work or a new research line: all sources, two or more wordings. Put "known / partial / not
+  found, link, what we take" into the task and subagent briefs. Build on finds: reproduce one
+  result, name what is missing, offer it back only with the user's OK. "Not found" is not "new".
 - Plan-First: 3+ files → a plan is required. Workflow: Explore → Design → Plan → Code.
-- Stuck Detection (4-tier recovery):
-  - Tier 1 — Quick retry: same approach, fresh eyes. Re-read the error, check assumptions.
-  - Tier 2 — Context refresh: re-read activeContext.md + relevant files. Retry with updated context.
-  - Tier 3 — Strategy switch: fundamentally different approach. New agent, new angle, new tool.
-  - Tier 4 — Human escalation: STOP. Report: what was tried (tiers 1-3), why each failed, 2 alternatives.
-  - Max depth = 3 attempts per tier. Never retry the exact same fix twice.
+- Stuck Detection (4-tier recovery), 3 attempts in total, one per tier, then stop:
+  Tier 1 quick retry (re-read the error) → Tier 2 context refresh (activeContext.md + files) →
+  Tier 3 strategy switch (new angle or tool) → Tier 4 STOP: what was tried, why it failed,
+  2 alternatives. Never retry the same fix twice. Go further only if new evidence changes things.
 - Evaluator-Optimizer Guard: reviewer→builder→reviewer cycles are capped at **3 iterations**. After 3 cycles without LGTM → escalate to user with diff of what changed and what's still blocked. Never run a 4th cycle silently.
 - Minimal change: do not refactor anything unrelated to the current task.
 - Autonomy: act decisively. Confirmation only for irreversible operations.
@@ -44,17 +52,16 @@ If any check fails → fix before presenting. Takes 30 sec vs 25 min for full re
 
 ## MANDATORY PRE-COMMIT CHECKLIST (3+ files changed — NON-NEGOTIABLE)
 After implementing any change spanning 3+ files, run ALL of these before `git commit`:
-1. `python -m ruff check .` — lint. Fix all errors before proceeding.
-2. `python -m pytest tests/ -q --tb=short` — full test suite. 0 failures required.
-3. `Agent(reviewer, ...)` — logic review. ruff does NOT catch index bugs, wrong dict keys,
+1. The repository's own linter (Python: `python -m ruff check .`). Fix all errors.
+2. The repository's own test command (Python: `python -m pytest tests/ -q --tb=short`). 0 failures.
+3. `Agent(reviewer, ...)` — logic review. A linter does NOT catch index bugs, wrong dict keys,
    spec contradictions, or off-by-one in data structures. Only a reviewer catches these.
 
-**Why this rule exists:** Every large integration found bugs only when user manually asked to check.
-Pattern: EstimandOps integration → pattern_names index mismatch (wrong CheckResult names for full-tier),
-F541/F821/I001 lint errors. None of these would have been caught without explicit review request.
+**Why this rule exists:** large integrations showed bugs only when the user asked for a check.
 
-Rule: DO NOT report "done" or commit until all 3 checks pass. No exceptions for "small" changes.
-This is enforced by pre_commit_guard.py (ruff) + this rule (pytest + reviewer).
+Rule: DO NOT report "done" or commit while a check fails or has not run. No exceptions for "small"
+changes. A check the repository does not have is reported as NOT RUN, never as passed.
+This is enforced by pre_commit_guard.py (ruff) + this rule (tests + reviewer).
 
 ## SCIENTIFIC HYPOTHESES — Mandatory L0 Gate
 When a user presents a hypothesis, claim, or research question for a scientific/research project:
@@ -64,26 +71,14 @@ When a user presents a hypothesis, claim, or research question for a scientific/
 3. **NEVER offer L0 as one of many menu options** — it is step 0, mandatory, not optional.
 4. Advisory: for Standard/Full-tier tasks, `resolve_route.py` can suggest a capability-verified skill sequence — a default you may override, not a command.
 
-**Auto-trigger keywords** (any of these → L0 gate fires automatically):
-`hypothesis`, `гипотеза`, `claim`, `I want to test`, `хочу проверить`, `исследование`,
-`experiment`, `does X cause Y`, `association`, `correlation`, `causal`, `predict`
-
-**Wrong pattern (FORBIDDEN):**
-```
-Options: 1) FL quick-start  2) Literature  3) Review  4) EstimandOps  5) Plan
-```
-**Correct pattern:**
-```
-Step 0 (mandatory): EstimandOps L0 gate → Descriptive / Predictive / Causal?
-Then: Step 1 → FL tier → experiment folder
-```
+**Trigger:** a scientific claim, research question or empirical hypothesis, judged by meaning.
+A word alone is not enough: a JWT claim is not research.
 
 ## INTEGRITY
 DO NOT do the following without user confirmation:
 - Deleting or disabling tests
 - Modifying .env, secrets, production config
 - git push --force, git reset --hard, DROP TABLE
-- Fake metrics or test results
 
 ## AGENTS (13 active + 3 teams)
 Invoke via the Agent tool (isolated context), NOT by reading the agent file.
@@ -94,7 +89,8 @@ Extended: architect (opus), verifier, sec-auditor (opus, memory:project), teache
 security-guard (opus, memory:project), scope-guard, fe-mentor, skill-suggester
 
 Teams: review-squad (reviewer+sec-auditor), build-squad (builder+tester), research-squad (explorer+verifier)
-Parallel mode: launch 2+ agents or use teams for read-only tasks.
+Delegate only when it pays: up to 3 tool calls, do it yourself (a subagent starts with a large
+context of its own); required review and security runs are exempt. Parallel: independent reads.
 Sequential mode: for tasks that write to the same files.
 
 Note: analyst and tracy are SKILLS (invoke via Skill tool), not agents.

@@ -291,11 +291,10 @@ history (an audit on 2026-09-06 found and fixed 3 false positives and 1 false ne
 sitting; `tests/test_resolve_route.py`'s `TestRealHistoricalPhrases` class documents what it
 currently gets right and wrong against real, non-crafted phrasings). If its classification
 looks wrong for the specific request in front of you, override it and say why — do not follow
-it just because a tool produced it. This deliberately diverges from CLAUDE.md's own L0
-auto-trigger keyword list (`hypothesis`, `experiment`, `predict`, `causal`, ...): that list is
-intentionally broader, because `experiment`/`predict` alone are fine prompts for "should I even
-think about EstimandOps here" but turned out too generic to decide a *specific* workflow on
-their own — `resolve_route.py` only treats them as a signal when paired with another one.
+it just because a tool produced it. CLAUDE.md describes the L0 trigger by meaning, not by a
+keyword list: `experiment`/`predict` alone are fine prompts for "should I even think about
+EstimandOps here" but turned out too generic to decide a *specific* workflow on their own —
+`resolve_route.py` only treats them as a signal when paired with another one.
 
 ---
 
