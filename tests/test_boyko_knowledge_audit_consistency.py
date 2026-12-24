@@ -1,4 +1,4 @@
-"""Consistency tests for skills/extensions/boyko-knowledge-audit (audit №3, 2026-11-01).
+"""Consistency tests for skills/extensions/boyko-epistemic-audit (audit №3, 2026-11-01).
 
 The skill had a Maxwell-equations contradiction: the Tie-breaker rule in SKILL.md said a
 canonical, uncontested law survives the adversarial check, while the worked example and
@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-SKILL = Path(__file__).resolve().parent.parent / "skills" / "extensions" / "boyko-knowledge-audit"
+SKILL = Path(__file__).resolve().parent.parent / "skills" / "extensions" / "boyko-epistemic-audit"
 
 
 @pytest.fixture(scope="module")

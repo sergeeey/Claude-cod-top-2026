@@ -54,7 +54,7 @@ file had grown to ~23 KB mixing current state with months of history and contrad
 
 **`history/` implemented (2026-08-22)**, prompted by an external comparison against
 DeepSeek Harness's `.agents/notes/<date>-<slug>.md` pattern — adapted, not copied:
-- `hooks/post_commit_memory.py` now writes every commit to a permanent, per-day archive
+- `hooks/post_commit_memory.py` (dormant: not wired by default) writes every commit to a permanent, per-day archive
   (`history/commits-<YYYYMMDD>.md`) *before* touching `activeContext.md`, then caps the
   Auto-commit log section there to the most recent `_ACTIVE_LOG_CAP` (15) entries. Trimming
   the active view is safe because the full record already landed in the archive — this is
@@ -73,7 +73,7 @@ DeepSeek Harness's `.agents/notes/<date>-<slug>.md` pattern — adapted, not cop
 - One canonical memory root (`.claude/memory/`); the legacy root `memory/` ✅ **DONE 2026-09-04**
   — retired once the `find_file_upward` resolution was confirmed (with a tool, not assumed) to
   prefer `.claude/memory/`.
-- The hook auto-append (`post_commit_memory`, `pre_compact`) writes to a bounded log section,
+- The hook auto-append (`post_commit_memory` when wired, `pre_compact`) writes to a bounded log section,
   and a periodic job archives log entries older than the current session to `history/`.
 
 ## Also flagged by the audit (separate follow-ups)

@@ -8,8 +8,9 @@ in patterns.md. The [AVOID] pattern with counter allows tracking recurrences
 of the same mistakes.
 
 Difference from post_commit_memory: post_commit_memory maintains an operational commit log
-in activeContext.md (what was done). pattern_extractor adds to patterns.md
-a structured learning pattern (why it broke and how to prevent recurrence).
+in activeContext.md (what was done). pattern_extractor does NOT write patterns.md. It emits a
+reminder (on stdout, so it must not run behind async_wrapper.py) asking Claude to write the
+structured pattern (why it broke and how to prevent recurrence). The write is Claude's action.
 
 Pearl Card fields (Prediction + Falsification) added 2026-06-13:
 Each pattern now requires a testable prediction and a falsification condition,
@@ -22,7 +23,6 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from lib.discovery import run_git
 from lib.runtime import (
     emit_hook_result,
     extract_tool_response,
@@ -31,6 +31,14 @@ from lib.runtime import (
     parse_stdin,
 )
 from lib.security import sanitize_text
+
+try:
+    from lib.lessons import header_status
+except ImportError:  # partial redeploy: the reminder still works, without status
+
+    def header_status(line):  # type: ignore[misc]
+        return "unmarked"
+
 
 # WHY: commit messages can contain prompt injection attempts.
 # Limit length and strip newlines before passing to additionalContext.
@@ -55,9 +63,12 @@ GLOBAL_PATTERNS_PATH = Path.home() / ".claude" / "memory" / "patterns.md"
 # WHY: the "Debugging and Fixes" section is — the target place for bugfix patterns.
 # Its header is stable (visible in patterns.md), so we use it as an anchor.
 TARGET_SECTION = "## Debugging and Fixes"
+# WHY both names (found 2026-11-26): patterns.md's own section is "## Отладка и фиксы". The English
+# anchor alone never matched that file, so the matcher found nothing even when a pattern existed.
+TARGET_SECTIONS = (TARGET_SECTION, "## Отладка и фиксы")
 
-# Unicode multiplication sign used in pattern counters: [\xd7N]
-_COUNTER_RE = re.compile(r"\[\xd7(\d+)\]")
+# Counter forms: [×N], [×N+] and the fused [AVOID×N] / [REPEAT×N].
+_COUNTER_RE = re.compile(r"\[(?:AVOID|REPEAT)?×(\d+)\+?\]")
 
 
 def extract_fix_subject(commit_msg: str) -> str | None:
@@ -97,20 +108,19 @@ def find_matching_patterns(subject: str, patterns_text: str) -> list[tuple[str, 
     if not patterns_text:
         return []
 
-    # Extract only the section "Debugging and Fixes" to avoid false matches
-    # from other sections (e.g. architectural patterns)
-    section_start = patterns_text.find(TARGET_SECTION)
-    if section_start == -1:
+    # Only the debugging section is searched, so architecture headers do not match. The section
+    # is found under either name; without one, nothing matches.
+    section_text = ""
+    for target in TARGET_SECTIONS:
+        start = patterns_text.find(target)
+        if start == -1:
+            continue
+        offset = start + len(target)
+        nxt = re.search(r"\n## ", patterns_text[offset:])
+        section_text = patterns_text[start : offset + nxt.start()] if nxt else patterns_text[start:]
+        break
+    if not section_text:
         return []
-
-    # Find the end of section (next ## level-2 heading)
-    offset = section_start + len(TARGET_SECTION)
-    next_section = re.search(r"\n## ", patterns_text[offset:])
-    if next_section:
-        section_end = offset + next_section.start()
-        section_text = patterns_text[section_start:section_end]
-    else:
-        section_text = patterns_text[section_start:]
 
     # Normalize subject: strip punctuation, convert to lower
     # WHY: short technical terms (SQL, IN, API, PII) are also important,
@@ -201,6 +211,10 @@ def build_reminder_message(
             # Strip existing [\xd7N] from header to avoid duplicate when counter is in header text
             header_display = _COUNTER_RE.sub("", header).strip()
             lines.append(f"  • {header_display} [{_MULT}{counter}]")
+            if header_status(header) == "refuted":
+                lines.append("    → Marked refuted: do NOT increment or apply it. If this commit")
+                lines.append("      contradicts the refutation, record the new evidence under it.")
+                continue
             lines.append(f"    → Same bug? Increment: [{_MULT}{counter}] → [{_MULT}{counter + 1}]")
             lines.append("      instead of creating a new block.")
         lines.append("")
@@ -221,6 +235,12 @@ def build_reminder_message(
         "",
         f'Tag [AVOID] = "do not repeat". [{_MULT}1] = first occurrence.',
         f"On recurrence change [{_MULT}1] → [{_MULT}2] and add a line '- Recurrence [date]: ...'",
+        "The counter is how often it was noticed, not verification. Status tags are uppercase and",
+        "open the entry line. Tag [VERIFIED] only with a line",
+        "'- Verified-by: YYYY-MM-DD, command or artifact, result' for a check that was run.",
+        "New contradicting evidence: add [CONFLICTING] to the tags; once a check refutes the",
+        "entry, put [FALSIFIED] in the entry line instead of [VERIFIED] and say what refuted it.",
+        "Do not delete the entry.",
     ]
 
     return "\n".join(lines)
@@ -246,10 +266,11 @@ def main() -> None:
     if is_failed_commit(response_text):
         return
 
-    commit_hash = run_git(["log", "-1", "--format=%h"])
-    commit_msg = run_git(["log", "-1", "--format=%s"])
-
-    if not commit_hash:
+    # WHY the commit is read from git's own output, not from HEAD (found 2026-11-26): HEAD is the
+    # last commit in the repo, not necessarily the one this command made. A `feat:` commit made
+    # while HEAD is a `fix:` commit would otherwise repeat that old fix reminder.
+    commit_hash, commit_msg = _commit_from_output(response_text)
+    if not commit_hash or not commit_msg:
         return
 
     # Only activate on fix: commits
@@ -264,6 +285,22 @@ def main() -> None:
     reminder = build_reminder_message(commit_hash, commit_msg, subject, matching)
 
     emit_hook_result("PostToolUse", reminder)
+
+
+_COMMIT_LINE_RE = re.compile(r"^\[[^\]]*?\s([0-9a-f]{7,40})\]\s+(.+)$")
+
+
+def _commit_from_output(response_text: str) -> tuple[str, str]:
+    """Hash and subject of the commit that `git commit` reports on its first output line.
+
+    git prints `[branch abc1234] subject`. Returns ("", "") when that line is absent (for example
+    `--dry-run`, or a commit that did not run), so no reminder is made from a different commit.
+    """
+    for line in response_text.splitlines():
+        match = _COMMIT_LINE_RE.match(line.strip())
+        if match:
+            return match.group(1), match.group(2).strip()
+    return "", ""
 
 
 if __name__ == "__main__":

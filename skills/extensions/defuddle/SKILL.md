@@ -1,10 +1,3 @@
-<!-- BSV — Brief Skill View | поиск: BSV
-Скил   : defuddle
-TL;DR  : Очистка HTML → чистый Markdown без мусора
-Вызов  : 'очисти html', 'defuddle', 'extract content'
-НЕ для : Структурированные документы
--->
-
 ---
 name: defuddle
 description: >
@@ -13,9 +6,15 @@ description: >
   ads, navigation from HTML → clean Markdown for Obsidian/knowledge base.
   Triggers: defuddle, web clip, web clipping, extract article, clean html,
   article extraction, readability, import webpage, save article, clip page.
-effort: minimal
 tokens: ~200
 ---
+
+<!-- BSV — Brief Skill View | поиск: BSV
+Скил   : defuddle
+TL;DR  : Очистка HTML → чистый Markdown без мусора
+Вызов  : 'очисти html', 'defuddle', 'extract content'
+НЕ для : Структурированные документы
+-->
 
 # Defuddle — Web Article Extraction
 

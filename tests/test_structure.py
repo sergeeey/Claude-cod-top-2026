@@ -10,6 +10,33 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).parent.parent
+
+
+def _is_dormant(fields: dict[str, str]) -> bool:
+    """A hook the owner deliberately unwired is `class: dormant` in registry.yaml.
+
+    WHY (2026-11-05, noise reduction): validation_theater_guard, evidence_guard, skeptic_auto_trigger
+    and locality_escalation_guard were removed from settings.json and hooks.json on purpose. Their
+    registry `event`/`matcher` still describe the intended wiring, but the consistency checks assume
+    "declared => wired". A dormant entry is exempt from that assumption; its code and tests stay.
+    """
+    return fields.get("class") == "dormant"
+
+
+def _skip_if_dormant(name: str):
+    # Runs at class-definition (import) time, so it must not call helpers defined further down
+    # this module; it reads the one field it needs with its own minimal pattern.
+    text = (ROOT / "hooks" / "registry.yaml").read_text(encoding="utf-8")
+    block = re.search(
+        r"^  " + re.escape(name) + r":\n((?:    .*\n|\n)*?)(?=^  \w|\Z)", text, re.MULTILINE
+    )
+    dormant = bool(block and re.search(r"^    class: dormant\s*$", block.group(1), re.MULTILINE))
+    return pytest.mark.skipif(
+        dormant,
+        reason=f"{name} is class: dormant (unwired on purpose 2026-11-05); see registry.yaml",
+    )
+
+
 SKILLS_CORE = ROOT / "skills" / "core"
 SKILLS_EXT = ROOT / "skills" / "extensions"
 
@@ -89,9 +116,16 @@ class TestSkillFrontmatter:
     def test_all_skills_have_frontmatter(self):
         for skill_md in self._get_all_skill_mds():
             content = skill_md.read_text(encoding="utf-8")
-            # WHY: BSV block (<!-- ... -->) may precede the YAML frontmatter — both formats valid
-            stripped = re.sub(r"^<!--.*?-->", "", content, flags=re.DOTALL).lstrip()
-            assert stripped.startswith("---"), f"{skill_md} missing YAML frontmatter"
+            # WHY: the YAML frontmatter must be the FIRST thing in the file. Per the Claude Code
+            # docs (code.claude.com/docs/en/skills, read 2026-11-24) the frontmatter is read only
+            # when the opening --- is the file's first line; otherwise the whole file, markers
+            # included, is treated as skill content and the description and triggers are lost.
+            # A leading <!-- BSV --> comment used to be allowed here; 32 skills had one. The BSV
+            # card goes after the closing `---`.
+            assert content.lstrip("\ufeff").startswith("---"), (
+                f"{skill_md}: YAML frontmatter must be the first thing in the file "
+                f"(move any <!-- BSV --> comment below the closing ---)"
+            )
 
     def test_all_skills_have_name_field(self):
         for skill_md in self._get_all_skill_mds():
@@ -114,7 +148,7 @@ class TestPluginManifests:
         plugin = ROOT / ".claude-plugin" / "plugin.json"
         assert plugin.exists()
         data = json.loads(plugin.read_text(encoding="utf-8"))
-        assert data["name"] == "claude-cod-top-2026"
+        assert data["name"] == "cod-top-2026"
         assert "version" in data
         assert "description" in data
 
@@ -764,6 +798,7 @@ class TestRegistry:
         missing = sorted(h for h in refs if not (ROOT / "hooks" / h).exists())
         assert not missing, f"settings.json references hooks not on disk: {missing}"
 
+    @_skip_if_dormant("validation_theater_guard")
     def test_validation_theater_guard_wired_to_every_supported_tool(self):
         """validation_theater_guard.py's own VALIDATION_TOOL_NAMES must match
         which PostToolUse matchers actually wire it up in settings.json.
@@ -855,6 +890,7 @@ class TestHooksIntegrity:
                             f"Hook references {filename} but it doesn't exist"
                         )
 
+    @_skip_if_dormant("validation_theater_guard")
     def test_validation_theater_guard_registered_on_matching_tool_names(self):
         """Regression (F-12, security audit 2026-07-12): validation_theater_guard.py's
         main() only proceeds when tool_name in {"Write", "Bash"} (VALIDATION_TOOL_NAMES),
@@ -927,6 +963,9 @@ class TestHooksIntegrity:
             "contextlib",  # stdlib — context managers (suppress, contextmanager, etc.)
             "traceback",  # stdlib — used by expert_registry.py for exception formatting
             "argparse",  # stdlib — used by inbox_review.py for CLI argument parsing
+            "ctypes",  # stdlib — used by permission_policy.py to resolve Windows 8.3
+            # short-name filesystem aliases via GetLongPathNameW (Credential
+            # Non-Possession R3-R6 v2 design review, 2026-09-12)
             "utils",  # hooks/utils.py — shared hook utilities (local module, not external)
             "lib",  # hooks/lib/ — utils.py split (HS-01): runtime/state/discovery/security
             # submodules behind the utils.py facade (local package, not external)
@@ -937,6 +976,10 @@ class TestHooksIntegrity:
             "claim_entropy_tracker",  # hooks/claim_entropy_tracker.py — shared entropy-table
             # parsing (parse_entropy/entropy_mismatch), reused by promotion_gate_guard.py so
             # both hooks apply the same Total/component-row consistency check (local module)
+            "sealed_holdout_guard",  # hooks/sealed_holdout_guard.py — shared
+            # _extract_flat_fields()/_is_true() reused by promotion_gate_guard.py's 6th
+            # (opt-in) condition, so both hooks parse sealed_holdout.yaml identically
+            # (Research/Evidence Loop minimal extension, 2026-09-12, local module)
             "input_guard",  # hooks/input_guard.py — shared scan()/collect_strings()/
             # is_high_threat() reused by mcp_response_guard.py (P0.2, local module)
             "webhook_notify",  # hooks/webhook_notify.py — hardened send_webhook()
@@ -1437,6 +1480,8 @@ class TestHooksRegistryConsistency:
         mismatches = []
         for name, fields in registry.items():
             declared_event = fields.get("event")
+            if _is_dormant(fields):
+                continue  # intentionally unwired, see _is_dormant
             if not declared_event or declared_event in _WILDCARD_STRINGS:
                 # WHY skip "*": a handful of hooks (e.g. async_wrapper.py) are
                 # generic wrappers invoked as a command-line prefix to ANOTHER
@@ -1487,6 +1532,8 @@ class TestHooksRegistryConsistency:
         for name, fields in registry.items():
             declared_event = fields.get("event")
             declared_matcher = fields.get("matcher")
+            if _is_dormant(fields):
+                continue  # intentionally unwired, see _is_dormant
             if not declared_event or declared_matcher is None:
                 continue
             declared_tokens = _matcher_tokens(declared_matcher)

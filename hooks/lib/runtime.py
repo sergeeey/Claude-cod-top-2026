@@ -72,8 +72,22 @@ from .state import log_audit_event
 # text the USER never wrote — harness-injected <system-reminder> / <task-notification> blocks
 # (agent completion reports containing words like "hypothesis", "Falsif", "ready"). The
 # hooks classify `data["prompt"]` verbatim and cannot tell user text from harness text.
+# <agent-message> carries a report from ANOTHER session or a subagent. Measured on 4772 real
+# prompt records (2026-11-04): 87 of 109 peer-origin messages (the harness marks them
+# origin.kind="peer", not human) fired the routing floor on words inside that block, while
+# the other wrappers above were already handled (0 of 689 task notifications fired). With
+# this alternative: 0 of 109, and no change on 2565 human-origin prompts.
+# <ci-monitor-event> is the desktop app's own report about a watched pull request (CI status,
+# review comments). Its fixed boilerplate contains "authorization" ("standing authorization to
+# fix ... and push") and "force-push" ("a force-push, remote/config/permission changes"), so
+# every such event was classified SECURITY and DESTRUCTIVE. Measured 2026-11-24 on
+# routing_events.jsonl (30 days): `authorization` 116 of 607 SECURITY matches (19%), `force-push`
+# 79 of 256 DESTRUCTIVE matches (31%); the 54 events whose only match was `authorization` had a
+# median prompt length of 1301 characters against 374 for all events.
 _NON_USER_BLOCKS = re.compile(
-    r"<system-reminder>.*?</system-reminder>|<task-notification>.*?</task-notification>",
+    r"<system-reminder>.*?</system-reminder>|<task-notification>.*?</task-notification>"
+    r"|<agent-message\b.*?</agent-message[^>]*>"
+    r"|<ci-monitor-event\b.*?</ci-monitor-event[^>]*>",
     re.DOTALL | re.IGNORECASE,
 )
 _NON_USER_MARKER = "[SYSTEM NOTIFICATION - NOT USER INPUT]"
@@ -82,8 +96,9 @@ _NON_USER_MARKER = "[SYSTEM NOTIFICATION - NOT USER INPUT]"
 def strip_non_user_content(prompt: str) -> str:
     """Return only the user-authored part of a UserPromptSubmit prompt.
 
-    Removes harness-injected ``<system-reminder>…</system-reminder>`` and
-    ``<task-notification>…</task-notification>`` blocks, and anything from an unwrapped
+    Removes harness-injected ``<system-reminder>…</system-reminder>``,
+    ``<task-notification>…</task-notification>``, ``<agent-message>…</agent-message>`` and
+    ``<ci-monitor-event>…</ci-monitor-event>`` blocks, and anything from an unwrapped
     ``[SYSTEM NOTIFICATION - NOT USER INPUT]`` marker onward. Keyword classifiers should
     run on the result, never on the raw prompt. May return "" — callers already exit on
     an empty prompt, so a pure-notification event correctly injects nothing.
@@ -94,6 +109,32 @@ def strip_non_user_content(prompt: str) -> str:
     if _NON_USER_MARKER in text:
         text = text.split(_NON_USER_MARKER, 1)[0]
     return text.strip()
+
+
+def read_stdin_text() -> str:
+    """Read all of stdin as text, tolerating a leading UTF-8 BOM.
+
+    WHY: Cursor (3.20.21, Windows) sends hook payloads as valid JSON prefixed
+    with a UTF-8 BOM (``EF BB BF``), verified with a raw-stdin probe. Reading
+    stdin in text mode leaves that BOM in the string (or, under a cp1252
+    console, turns it into three junk characters), so ``json.load`` raised and
+    every fail-closed PREVENT hook (pre_commit_guard, pre_vault_write,
+    security_verify, input_guard) denied every Cursor tool call as "Malformed
+    tool_input JSON". Decoding the raw bytes as ``utf-8-sig`` strips exactly
+    one leading BOM and nothing else: genuinely malformed or empty input still
+    fails to parse, so the fail-closed contract is unchanged.
+
+    Streams without a ``.buffer`` (tests swap in ``io.StringIO``) are read as
+    text with one leading U+FEFF removed. Invalid UTF-8 raises
+    UnicodeDecodeError, a ValueError, which the parsers already treat as
+    malformed input.
+    """
+    buffer = getattr(sys.stdin, "buffer", None)
+    if buffer is not None:
+        decoded: str = buffer.read().decode("utf-8-sig")
+        return decoded
+    text = sys.stdin.read()
+    return text[1:] if text.startswith("\ufeff") else text
 
 
 class HookInputError(Exception):
@@ -121,7 +162,7 @@ def parse_stdin(strict: bool = False) -> dict:
     like a genuine policy violation would.
     """
     try:
-        result = json.load(sys.stdin)
+        result = json.loads(read_stdin_text())
         if not isinstance(result, dict):
             if strict:
                 raise HookInputError(f"stdin JSON is not an object: {type(result).__name__}")
@@ -140,8 +181,7 @@ def parse_stdin_raw() -> dict:
     Some hooks need this variant for compatibility.
     """
     try:
-        raw = sys.stdin.read()
-        result = json.loads(raw)
+        result = json.loads(read_stdin_text())
         return result if isinstance(result, dict) else {}
     except (json.JSONDecodeError, ValueError):
         return {}
@@ -184,6 +224,17 @@ def emit_hook_result(event_name: str, context: str) -> None:
     print(json.dumps(result))
 
 
+def emit_updated_input(updated_input: dict) -> None:
+    """Rewrite the tool input and leave the permission question to Claude Code.
+
+    WHY (B2, 2026-11-27): a hook that answers "allow" skips the permission prompt and, in auto
+    mode, the safety classifier. `updatedInput` without a decision is applied while the native
+    flow still decides (observed on Claude Code 2.1.330, tests/permission_probe).
+    """
+    output = {"hookEventName": "PreToolUse", "updatedInput": updated_input}
+    print(json.dumps({"hookSpecificOutput": output}))
+
+
 def emit_permission_decision(
     decision: str,
     reason: str = "",
@@ -203,7 +254,9 @@ def emit_permission_decision(
     ----------
     decision : str
         "allow" | "deny" | "ask"
-        - "allow"  → proceed (optionally with updated_input), no user prompt
+        - "allow"  → proceed with no user prompt and no auto-mode classifier. Only for an
+          explicit rule of the owner. Finding nothing wrong is not such a rule: stay silent,
+          or use emit_updated_input() to rewrite the input.
         - "deny"   → block tool execution (replaces sys.exit(2))
         - "ask"    → prompt user to allow/deny before proceeding
     reason : str
@@ -320,6 +373,19 @@ def hook_main(fn: "Callable[[], None]", timeout: int = 30, fail_closed: bool = F
                 decision="deny",
                 reason=f"[hook-timeout] security hook timed out after {timeout}s — failing closed.",
             )
+        # WHY flush before os._exit() (sec-auditor-found, 2026-09-12, verified
+        # live via subprocess: piped stdout returned empty and exit code 0 on a
+        # crashing hook): os._exit() bypasses Python's normal interpreter
+        # shutdown, which is what would otherwise flush stdio buffers. When
+        # Claude Code invokes a hook, stdout is a pipe -- block-buffered, not
+        # line-buffered -- so a short print() followed immediately by
+        # os._exit() can be silently discarded before the OS ever sees it.
+        # That makes fail_closed's own deny JSON vanish, i.e. fail_closed
+        # silently fails OPEN on exactly the crash/timeout paths it exists to
+        # protect. Flushing both streams here is the one-line fix; every
+        # os._exit() call below needs the same treatment.
+        sys.stdout.flush()
+        sys.stderr.flush()
         os._exit(0)  # hard exit — daemon thread is killed automatically
 
     if exc:
@@ -329,11 +395,17 @@ def hook_main(fn: "Callable[[], None]", timeout: int = 30, fail_closed: bool = F
                 decision="deny",
                 reason=f"[hook-error] security hook crashed ({exc[0]}) — failing closed.",
             )
+            sys.stdout.flush()
+            sys.stderr.flush()
             os._exit(0)  # permissionDecision already communicates the block
         else:
+            sys.stdout.flush()
+            sys.stderr.flush()
             os._exit(1)
 
     if exit_code and exit_code[0] != 0:
+        sys.stdout.flush()
+        sys.stderr.flush()
         os._exit(exit_code[0])  # propagate fn()'s own exit code (e.g. PostToolUse exit(2))
     # exit_code == [0] or fn() returned without calling sys.exit: fall through,
     # process exits 0 naturally -- no change from prior behavior for this case.

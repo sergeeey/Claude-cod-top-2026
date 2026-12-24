@@ -369,3 +369,7 @@ ARTIFACT_ZOO_ML = [
     "adversarial_input",   # out-of-distribution → не crash
 ]
 ```
+
+## Связанные скилы
+
+- `boyko-project-radar` — использует этот скилл как зависимость (`depends_on`).

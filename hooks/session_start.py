@@ -6,7 +6,9 @@ as context. We output the project activeContext.md + decisions.md,
 so Claude does not start from scratch.
 """
 
+import json
 import os
+import re
 import subprocess
 import sys
 import textwrap
@@ -208,6 +210,111 @@ def auto_update_config_repo():
         pass
 
 
+def _find_mission_contract(start: Path) -> Path | None:
+    """Nearest `.claude/mission/CONTRACT.md` from `start` upwards, not above the home directory."""
+    home = Path.home()
+    for d in [start, *start.parents]:
+        contract = d / ".claude" / "mission" / "CONTRACT.md"
+        if contract.is_file():
+            return contract
+        if d == home:
+            break
+    return None
+
+
+def _last_verdict(state: Path) -> str:
+    try:
+        decisions = json.loads(state.read_text(encoding="utf-8")).get("decisions") or []
+        return str(decisions[-1].get("verdict", "")) if decisions else ""
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def _goal_excerpt(contract: Path, limit: int = 300) -> str:
+    """First characters of the contract's goal section, on one line."""
+    try:
+        text = contract.read_text(encoding="utf-8-sig")
+    except (OSError, ValueError):
+        return ""
+    body: list[str] = []
+    inside = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            if inside:
+                break
+            inside = line.lower().startswith(("## цель", "## goal"))
+        elif inside and line.strip():
+            body.append(line.strip())
+    goal = " ".join(body)
+    return goal if len(goal) <= limit else goal[:limit] + " ..."
+
+
+def print_mission_status() -> None:
+    """Report an unfinished mission: goal drift, last decision and next step.
+
+    WHY (RC 1.0, DoD-2): after a compaction or in a new session the goal of an unfinished
+    mission came back only if the model remembered to look for it. Reads only; without a
+    contract it prints nothing, so projects without missions pay no context cost.
+    """
+    try:
+        contract = _find_mission_contract(Path.cwd())
+        if contract is None:
+            return
+        if hasattr(sys.stdout, "reconfigure"):
+            # WHY (F6): the goal text may hold characters outside the console code page
+            sys.stdout.reconfigure(errors="replace")
+        script = Path(__file__).resolve().parent.parent / "scripts" / "goal_state.py"
+        if not script.is_file():
+            print(f"[mission] contract found at {contract}, but goal_state.py is not installed")
+            return
+        state = contract.with_name("state.json")
+        report = "contract without state: run goal_state.py init before recording a decision"
+        valid = False
+        if state.is_file():
+            # WHY a subprocess with its own timeout: it isolates a broken mission from the
+            # hook, keeps the hook stdlib-only without dynamic imports, and cannot eat the
+            # hook's 10 s budget.
+            try:
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        str(script),
+                        "check",
+                        "--contract",
+                        str(contract),
+                        "--state",
+                        str(state),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=5,
+                    env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+                )
+                report = (result.stdout or result.stderr).strip()
+                valid = result.returncode == 0
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                report = f"check unavailable ({type(exc).__name__}); run goal_state.py check"
+            if len(report) > 600:
+                report = report[:600] + " ...(truncated; run goal_state.py check)"
+        # WHY the goal text and a DONE label (acceptance 2026-11-27): the restored block did
+        # not say what the goal was, and a finished mission was announced as active.
+        # WHY only a log that passes the check (acceptance 2026-11-28): a DONE that failed it
+        # was still announced as done.
+        done = valid and _last_verdict(state) == "DONE"
+        title = "MISSION (last decision DONE)" if done else "ACTIVE MISSION"
+        print(f"=== {title} ({contract}) ===")
+        goal = _goal_excerpt(contract)
+        if goal:
+            print(f"Goal: {goal}")
+        print(report)
+        print("The goal, DoD and constraints must not change; turn_completed != goal_completed.")
+        print("=== END MISSION ===")
+    except Exception as exc:  # noqa: BLE001 -- a broken mission must never block session start
+        print(f"[mission] status unavailable: {type(exc).__name__}")
+
+
 def print_scope_fence():
     """Print Scope Fence status at session start."""
     fence_source = find_scope_fence()
@@ -220,7 +327,7 @@ def print_scope_fence():
         return
 
     # WHY: parse_scope_fence from utils encapsulates parsing — no logic duplication here.
-    fence = parse_scope_fence(fence_source.read_text(encoding="utf-8"))
+    fence = parse_scope_fence(fence_source.read_text(encoding="utf-8", errors="replace"))
     fence_goal = fence.get("goal", "")
     fence_not_now = fence.get("not_now", "")
 
@@ -273,7 +380,7 @@ def check_first_run():
     if rules:
         print(f"  Rules ({len(rules)}):  {', '.join(rules)}")
     if hooks:
-        print(f"  Hooks ({len(hooks)}):  {len(hooks)} Python guards active")
+        print(f"  Hooks ({len(hooks)}):  {len(hooks)} Python hooks installed")
     if skills_core:
         print(f"  Skills ({len(skills_core)}): {', '.join(skills_core)}")
     print()
@@ -337,8 +444,31 @@ def print_accumulated_lessons() -> None:
     sessions (write-only = broken loop). Here we surface the top [AVOID] patterns
     and best plays so the model starts each session already knowing what hurt
     before. This is the half of the loop that makes the system antifragile.
+
+    WHY the worst playbook category is now ALSO surfaced, not just the best
+    two (found live, 2026-09-17, reviewing an external audit of this exact
+    session-start printout against `~/.claude/memory/playbook.md`'s real
+    accumulated data): `ace_reflector.py`'s own docstring says playbook.md is
+    written sorted by net score (helpful - harmful), and it genuinely is --
+    but this function only ever read `plays[:2]`, i.e. the front of that
+    sorted list. On this machine's real data, one category (`search-first`)
+    has net -126 (136 helpful vs 262 harmful) -- the single approach-tag
+    with more recorded harm than help -- and it has never once been printed,
+    because nothing here ever looked at the TAIL of the same sorted file the
+    HEAD was already being read from. The measurement, storage, and sort
+    order were all already correct; only the exposure was one-sided.
     """
     try:
+        # Imported here: a partial redeploy that lacks lib/lessons.py must cost only this
+        # printout, not the whole SessionStart hook.
+        from lib.lessons import (
+            ASSIGNMENT_SECRET_RE,
+            parse_entries,
+            playbook_is_stale,
+            select_for_session,
+        )
+        from lib.security import redact_secrets
+
         auto = Path.home() / ".claude" / "memory" / "_auto"
         out: list[str] = []
 
@@ -355,6 +485,56 @@ def print_accumulated_lessons() -> None:
                 res.append(s.lstrip("# ").strip())
             return res
 
+        # WHY a separate, tolerant parser rather than reusing real_lessons()
+        # (which only ever extracts header text, never the helpful/harmful
+        # body): a playbook.md category block with no parseable counts
+        # (e.g. a hand-written test fixture, or a future format change)
+        # must default to net=0 -- "no evidence of harm" -- rather than
+        # crash or silently vanish from consideration.
+        #
+        # WHY None sentinels, not 0, while accumulating (fixed 2026-09-17,
+        # external review caught this before merge): a block with a valid
+        # "harmful: 7" line but no parseable "helpful:" line previously
+        # defaulted helpful to 0 and computed net = 0 - 7 = -7 -- treating
+        # "we don't know the helpful count" as "the helpful count is exactly
+        # zero," a much stronger and unwarranted claim. net is only ever
+        # non-zero when BOTH counts were actually parsed; partial data is as
+        # inert as no data, not silently rounded toward the worse reading.
+        # Returns (name, net, helpful, harmful) -- helpful/harmful travel
+        # with net so a caller can report sample size, not just the score.
+        def playbook_categories_by_net(
+            text: str,
+        ) -> list[tuple[str, int, int | None, int | None]]:
+            def finalize(h: int | None, m_: int | None) -> int:
+                return 0 if h is None or m_ is None else h - m_
+
+            results: list[tuple[str, int, int | None, int | None]] = []
+            name: str | None = None
+            helpful: int | None = None
+            harmful: int | None = None
+            for ln in text.splitlines():
+                s = ln.strip()
+                if s.startswith("### "):
+                    if name is not None:
+                        results.append((name, finalize(helpful, harmful), helpful, harmful))
+                    header = s.lstrip("# ").strip()
+                    name = None if "YYYY" in header else header
+                    helpful = None
+                    harmful = None
+                    continue
+                if name is None:
+                    continue
+                m = re.match(r"-\s*helpful:\s*(\d+)", s)
+                if m:
+                    helpful = int(m.group(1))
+                    continue
+                m = re.match(r"-\s*harmful:\s*(\d+)", s)
+                if m:
+                    harmful = int(m.group(1))
+            if name is not None:
+                results.append((name, finalize(helpful, harmful), helpful, harmful))
+            return results
+
         # WHY canonical-first (fixed 2026-07-29): patterns.md's real content lives
         # at ~/.claude/memory/patterns.md (canonical, migrated 2026-07-29 -- see
         # rules/memory-protocol.md); _auto/patterns.md is now a tombstone stub.
@@ -364,24 +544,56 @@ def print_accumulated_lessons() -> None:
         canonical_patterns = Path.home() / ".claude" / "memory" / "patterns.md"
         patterns = canonical_patterns if canonical_patterns.exists() else auto / "patterns.md"
         if patterns.exists():
-            lessons = real_lessons(patterns.read_text(encoding="utf-8", errors="ignore"))
-            for ln in lessons[:3]:
-                out.append(f"  ⚠ {ln}")
+            # The most repeated lessons plus the newest one, not the first lines of the file.
+            entries = parse_entries(patterns.read_text(encoding="utf-8", errors="ignore"))
+            for entry in select_for_session(entries):
+                title = ASSIGNMENT_SECRET_RE.sub(r"\1=[REDACTED]", entry.title)
+                note = {"checked": "(проверено) ", "doubtful": "(не подтверждено) "}.get(
+                    getattr(entry, "status", "unmarked"), ""
+                )
+                out.append(f"  ⚠ {note}{redact_secrets(title)}")
 
         # WHY canonical-first (fixed 2026-07-29): same fix as patterns.md above --
         # playbook.md's real content lives at ~/.claude/memory/playbook.md now;
         # _auto/playbook.md is a tombstone stub.
         canonical_playbook = Path.home() / ".claude" / "memory" / "playbook.md"
         playbook = canonical_playbook if canonical_playbook.exists() else auto / "playbook.md"
-        if playbook.exists():
-            plays = real_lessons(playbook.read_text(encoding="utf-8", errors="ignore"))
+        # A playbook that is no longer regenerated is history, not current guidance.
+        if playbook.exists() and not playbook_is_stale(playbook):
+            playbook_text = playbook.read_text(encoding="utf-8", errors="ignore")
+            plays = real_lessons(playbook_text)
             for ln in plays[:2]:
                 out.append(f"  ✓ {ln}")
+
+            # Surface the single worst-net category too, not only the best
+            # two -- see this function's own WHY comment above.
+            by_net = playbook_categories_by_net(playbook_text)
+            worst = min(by_net, key=lambda item: item[1]) if by_net else None
+            if worst is not None and worst[1] < 0:
+                # WHY worst[2]/worst[3] are guaranteed non-None here: net < 0
+                # is only ever produced by finalize() when BOTH helpful and
+                # harmful were parsed (see playbook_categories_by_net's own
+                # WHY) -- so sample size is always available at this point,
+                # not an optional extra to guard separately.
+                name, net, helpful, harmful = worst
+                n = (helpful or 0) + (harmful or 0)
+                # WHY this caveat (2026-09-28 audit, search_first_audit_2026-09-28.md):
+                # historical counts in playbook.md predate two fixes to ace_reflector.py
+                # (typeless-event filtering, per-agent outcome window, tool-call-based
+                # classification instead of message-text keywords) -- 73% of the events
+                # that built this scoreboard were internal forks, not real agent turns.
+                # The number is real but was measured with a broken instrument; don't
+                # steer behavior on it until enough post-fix events accumulate.
+                out.append(
+                    f"  ✗ {name} (net {net}, n={n} — historically more harmful than helpful, "
+                    "but measured before a 2026-09-28 scoring fix; treat as unreliable "
+                    "until it re-accumulates)"
+                )
 
         if out:
             print("\n📚 Накопленные уроки (из прошлых сессий):")
             print("\n".join(out))
-            print("  → учитывай их в этой сессии.\n")
+            print("  → записи прошлых сессий, а не проверенные факты: сверь перед применением.\n")
     except Exception:
         pass  # WHY: never crash session start due to lesson read-back.
 
@@ -502,11 +714,67 @@ def check_new_project() -> bool:
     return True
 
 
+_RECORDED_SHA_RE = re.compile(r"\*\*branch\*\*[^\n]*?`([0-9a-f]{7,40})`")
+
+
+def _git_out(repo: Path, *args: str) -> str | None:
+    try:
+        res = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return res.stdout.strip() if res.returncode == 0 else None
+
+
+def snapshot_staleness(text: str, repo: Path) -> str | None:
+    """Advisory note when activeContext's recorded main SHA lags the repo.
+
+    WHY: activeContext.md calls itself the authoritative snapshot, but nothing compared
+    the SHA it records with the repo. A changed SHA means RECHECK_REQUIRED, not "false":
+    the claims may still hold. Uses local refs only (no network); returns None when
+    nothing is wrong or the SHA is not checkable.
+    """
+    match = _RECORDED_SHA_RE.search(text)
+    if not match:
+        return None
+    recorded = match.group(1)
+    if _git_out(repo, "rev-parse", "--verify", "-q", f"{recorded}^{{commit}}") is None:
+        return (
+            f"[snapshot-freshness] activeContext records main={recorded}, which is not in "
+            "this repo's history: NOT_CHECKABLE. Treat CURRENT STATE as unverified."
+        )
+    # WHY: local main can run ahead of a stale or unpushed origin/main, so take the
+    # furthest-ahead of the local refs rather than trusting origin/main alone.
+    ref, behind = "HEAD", "0"
+    for cand in ("origin/main", "main", "HEAD"):
+        if _git_out(repo, "rev-parse", "--verify", "-q", cand) is None:
+            continue
+        count = _git_out(repo, "rev-list", "--count", f"{recorded}..{cand}")
+        if count and int(count) > int(behind):
+            ref, behind = cand, count
+    notes = []
+    if behind and behind != "0":
+        notes.append(
+            f"activeContext records main={recorded}, but {ref} is {behind} commit(s) ahead: "
+            "CURRENT STATE = RECHECK_REQUIRED (not necessarily wrong; "
+            "re-verify before relying on it)."
+        )
+    if ref == "origin/main":
+        lag = _git_out(repo, "rev-list", "--count", "HEAD..origin/main")
+        if lag and lag != "0":
+            notes.append(f"the checked-out branch is {lag} commit(s) behind origin/main.")
+    return "[snapshot-freshness] " + " Also: ".join(notes) if notes else None
+
+
 def main():
     # WHY: prevent recursion when this hook fires inside a subagent's
     # SessionStart/etc — see hooks/CLAUDE.md "Recursion guard" section.
     if os.environ.get("CLAUDE_INVOKED_BY"):
         sys.exit(0)
+
+    # Unfinished mission FIRST: restore goal, last decision and next step (after compaction too).
+    # WHY first (acceptance 2026-11-27): a long hook output reaches the session only as a short
+    # preview of its beginning, and a crash while reading project memory must not hide the goal.
+    print_mission_status()
 
     # First-run welcome (fires once after install)
     check_first_run()
@@ -533,20 +801,24 @@ def main():
             # rest is history. Injecting all of it cost ~11 KB of context on every
             # session start (measured 2026-10-24). Keep the head, mark the cut, and
             # point at the full file so nothing is silently lost.
-            text = active.read_text(encoding="utf-8")
+            # errors="replace": a file saved in another encoding must not abort the hook.
+            text = active.read_text(encoding="utf-8", errors="replace")
             if len(text) > ACTIVE_CONTEXT_MAX_CHARS:
                 cut = text[:ACTIVE_CONTEXT_MAX_CHARS].rsplit("\n", 1)[0]
                 text = (
                     f"{cut}\n...(truncated: {len(text) - len(cut)} more chars; "
                     f"full file: {active})..."
                 )
+            note = snapshot_staleness(text, active.parent.parent.parent)
+            if note:
+                print(note)
             print(f"=== PROJECT ACTIVE CONTEXT ({active}) ===")
             print(text)
             print("=== END ACTIVE CONTEXT ===\n")
 
         decisions = mem_dir / "decisions.md"
         if decisions.exists():
-            content = decisions.read_text(encoding="utf-8")
+            content = decisions.read_text(encoding="utf-8", errors="replace")
             if len(content) > 2000:
                 content = "...(truncated)...\n" + content[-2000:]
             print(f"=== PROJECT DECISIONS ({decisions}) ===")
@@ -573,4 +845,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as exc:  # noqa: BLE001
+        # WHY: a non-zero exit would drop what is already printed, including the mission block.
+        print(f"[SessionStart] context incomplete: {type(exc).__name__}")
+        sys.exit(0)

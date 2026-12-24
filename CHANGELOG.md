@@ -3,6 +3,359 @@
 All notable changes to this project will be documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Windows install instructions
+- New `docs/windows-install.md`: the one tested path (`install.sh` from Git Bash), first use,
+  permissions, limits and rollback. The README now sends Windows users there instead of
+  `install.ps1`, which nests the skills and replaces existing settings.
+- The README no longer calls the plugin install recommended: it installs hooks and skills only, and
+  on Windows its hooks do not check the PowerShell tool.
+
+### Memory hooks no longer download an embedding model unasked
+- With `chromadb` and `sentence-transformers` already installed, the wiki search in the memory
+  hooks downloaded `all-MiniLM-L6-v2` (about 90 MB) from Hugging Face on first use. The model is now
+  loaded only if it is already in the local Hugging Face cache (`SENTENCE_TRANSFORMERS_HOME` is
+  honoured); otherwise the search uses TF-IDF, as it does without those packages. To use the model,
+  load it once yourself, which downloads it:
+  `python -c "from sentence_transformers import SentenceTransformer as S; S('all-MiniLM-L6-v2')"`.
+  A copy cached only by `sentence-transformers` older than 2.3 (under `~/.cache/torch`) is not found,
+  so using the model needs 2.3 or later.
+
+### Installer warns when a kept `settings.json` leaves the hooks unwired
+- When `~/.claude/settings.json` already exists and differs from the shipped one, `install.sh`
+  keeps it (always with `--non-interactive`, or when you answer `s` at the prompt), and the run only
+  said `Skipped: settings.json`. It now prints a `WARNING`, repeated in the
+  summary. If the kept file names no hook script at all, the warning says the installed hooks
+  protect nothing; if it still calls some hooks (an older install, or your own edit), it says hooks
+  added or changed in this release may not be wired. Both point to `--force-replace`, which leaves a
+  copy of the old file beside the new one. No warning when the files are identical or when
+  `settings.json` is replaced. The run still ends with `Installation complete!` and exit code 0.
+  `install.ps1` is not changed.
+
+### `full` profile no longer clones third-party code unasked
+- `install.sh --profile=full` cloned `last30days-skill` whatever the flag said. It now needs
+  `--allow-external-skills`, or an explicit pick in the interactive menu, like the other profiles.
+
+### Commit guard: switch to main inside one command
+- `pre_commit_guard` now denies `git checkout main && git commit` and its `switch`, `-C` and
+  `cd` forms. The branch was read before the command ran, so from a feature branch such a command
+  committed to `main`. Text-level check: a switch inside `bash -c`, a subshell, an alias or a
+  script is not seen. A branch named like an existing directory may be denied after `main`.
+  Merges and pushes are not covered by this change.
+
+### Post-commit reindex no longer installs packages
+- `gitnexus_reindex` ran `npx gitnexus analyze` after each commit. With no terminal, npx installs
+  a missing package without asking. It now passes `--no-install`: nothing is downloaded, and
+  only an installed or already cached `gitnexus` runs.
+
+### Retrieval of recorded lessons
+- Lessons written as `[AVOID×N]` were missing from the "top recurring" list: the reader matched
+  the literal `[AVOID]` only. Entry parsing for the two readers (`knowledge_librarian`,
+  `session_start`) now lives in `hooks/lib/lessons.py`.
+- Session start shows the most severe lesson, the most repeated one and the newest one, not the
+  first three in the file. It now applies the same redaction as the librarian: it covers some
+  `name=value` assignments and known token shapes, not every way to write a secret.
+- With three places, a lesson that used to show only because it stood high in the file may no
+  longer appear unless the task's words match it.
+- Matching `[REPEAT]` lessons are listed next to the matching `[AVOID]` ones; at equal severity
+  the newer lesson comes first; compaction no longer merges an `[AVOID]` with a `[REPEAT]`, and
+  keeps the entry with the larger fused counter.
+- Lessons are introduced as past records to verify, not as facts. Only bracketed markers
+  (`[UNKNOWN]`, `[WEAK]`, `[HYPOTHESIS]`, ...) mark one as unconfirmed; prose is not read.
+- A `playbook.md` not rewritten for 14 days is no longer printed as the current best approach.
+- Not changed: matching is by shared words only; wiki-only lessons are not matched by these
+  readers; a lesson from one project is offered in any project; duplicates are still shown.
+- `/evolve-solution` and `/revive-project` now say which of the hooks they list are dormant.
+- Deployment: `knowledge_librarian` and `session_start` need `hooks/lib/lessons.py`; copy it
+  first. Without it the librarian does not start and session start prints no lessons.
+- `pattern_extractor` and `pre_compact` read the fused counter form too.
+- The live `~/.claude` hooks are not changed by this entry.
+
+### Maintainer working notes are no longer part of the repository
+- `.claude/memory/`, `.claude/checkpoints/` and an audit report are now untracked and ignored.
+  Copies committed earlier remain in git history.
+- If you work in a clone of this repository, copy `.claude/memory/` and `.claude/checkpoints/`
+  out of it before pulling. The pull deletes unchanged tracked files there and refuses to run if
+  you edited one.
+- Afterwards the folders are ignored: checking out an older branch or commit that still tracks
+  them overwrites your local files without warning, and switching back removes them.
+  `git checkout --no-overwrite-ignore` refuses instead.
+
+### Lesson status
+- A whole lesson is `checked` (a `[VERIFIED]`/`[CONFIRMED]` tag that opens the line **and** a
+  `Verified-by:` / `Проверено:` line), `refuted`, `doubtful` or `unmarked`; older entries stay
+  `unmarked` (`rules/memory-protocol.md`).
+- Refuted lessons are no longer offered by session start, the librarian or the weekly review.
+- At equal severity a checked lesson ranks above unchecked ones however often they recurred.
+- The weekly review proposes promotion only for checked lessons; the rule that read `[×3]` as a
+  hard rule is replaced.
+- Compaction no longer merges an entry that carries a check or refutation tag. Without this, the
+  change above that reads fused counters made it drop a refutation and keep the older claim.
+- `error-to-lesson` writes to `patterns.md`, not to the `_auto/` file that readers use only when
+  the canonical one is absent.
+- Status tags are read uppercase from the start of the entry line; a refutation tag at the end
+  of the line, or a list item under a refuted header, reads as doubtful, and one anywhere on the
+  line revokes "checked". The check line must carry a `YYYY-MM-DD` date outside code blocks.
+  A later refutation or conflict tag in the body, `[NEEDS-REAL-DATA]`, `[VERIFIED-SYNTHETIC]`
+  and `[WEAKENED]` also revoke it.
+- A check line that stands below another lesson's line (`- [VERIFIED] [AVOID] ...`,
+  `1. [AVOID] ...`) is no longer credited to the entry above. Such a line is still not read as
+  an entry of its own unless the kind comes first.
+- Limits: nothing re-runs a recorded check, and any dated text counts as one; a bare
+  `[FALSIFIED]` tag is enough to hide a lesson; lowercase tags, and a refutation in the middle
+  of an unchecked title, are not read; `~~~` fences are not recognised; any `[HYPOTHESIS]`- or `[Weak ...]`-like tag on the line makes it doubtful;
+  an uppercase category such as `[SUPERSEDED-DEPS]` counts as refuted; a bold
+  `**[VERIFIED]**` header is listed as "not verified"; the
+  weekly review does not count `[×3+]`; compaction splits only on `###` and now rarely merges
+  entries that carry evidence markers; wiki entries are not covered; `goal_state` and the
+  reviewer cap still accept a statement as proof of recovery.
+- Deployment: copy `lib/lessons.py` first; `knowledge_librarian` does not start without the new
+  one. `pattern_escalation_review` and `pattern_extractor` start but then ignore status.
+
+### Plugins in the settings template
+- `hooks/settings.json` no longer enables `skill-creator`, `hookify` and
+  `claude-md-management`, no longer lists two plugins as disabled, and no longer registers a
+  plugin marketplace. A new install does not choose plugins for you; add the ones you want from
+  `/plugin`.
+- **Reinstalling over your own `settings.json` can replace the whole file, plugin choices
+  included.** Before, a replacement wrote the template's own plugin entries back; now it
+  writes none. `install.ps1` (standard, full, `-Target hooks`) always overwrites, after copying
+  `~/.claude` to `~/.claude.backup.<time>`. `install.sh` keeps a differing file under
+  `--non-interactive`; it replaces it, with a backup beside it, if you press Enter or answer `r`
+  at the prompt, or run it with `--non-interactive --force-replace`. Afterwards take your
+  entries from the backup or add them again.
+
+### Instructions against wiring
+- `live_drift_guard` warns when a live `CLAUDE.md`, rule, agent, command or `SKILL.md` line names
+  a hook listed in `~/.claude/disabled_hooks.txt` (and not still wired) without saying on that
+  line that it is off. Warning only; code fences and optional mentions are skipped. It matches
+  text line by line: it does not show that a wired hook does what the text says. Linked
+  directories are followed once; at most 5000 directories are walked, and reaching that bound
+  is reported. Known gap: four-space indented code blocks.
+
+### Vault guard
+- `pre_vault_write` now also checks `MultiEdit` and the write tools of an `obsidian` or
+  `obsidian-vault` MCP server; before, `write_note` skipped every vault rule. MCP paths are read as
+  relative to `~/.claude/memory`, and only when that folder has `.obsidian`. The shipped
+  `core` MCP profile starts the server without a vault path, so it uses the working directory:
+  pass `~/.claude/memory` to the server, or the hook checks a different folder from the one
+  written; the `claude mcp add` hint printed at session start omits the path too.
+  Not covered: a rule folder spelled with another casing (`_AUTO`, `Projects`) where it does not
+  exist yet, or where the system does not restore the casing of an existing one (macOS, not
+  tested); the content of a moved `.canvas` or `.base` file; writes by Bash, PowerShell or other
+  programs, other MCP servers and tools. This is not a guard for every write into a vault. The
+  live `~/.claude` hook is not changed by this entry.
+- Compatibility: modelled on `@bitbonsai/mcpvault` 0.18.9 (latest on 2026-12-03), and compared by
+  hand with a real 0.18.9 server on a temporary vault on Windows; that comparison is not part of
+  the test suite and its script is not in the repository. The server is started unpinned
+  (`npx -y`): after a version change, re-read `normalizePath`, the write modes, frontmatter
+  merging, `patch_note`, `manage_tags` and the tool list before relying on the hook.
+  **An upgrade that keeps your `settings.json` does not add the new matcher group: copy it from
+  `hooks/settings.json`.**
+
+### Hooks the template no longer wires
+- 22 hooks are no longer wired by the shipped `hooks/settings.json` and `hooks/hooks.json`, and
+  the registry marks them `class: dormant`: `activeContext_hygiene`, `claim_entropy_tracker`,
+  `commit_test_gate`, `file_auto_parser`, `goal_budget_guard`, `goal_stub_detector`,
+  `hypothesis_router`, `independence_scorer`, `keyword_router`, `mentor_nudge`,
+  `mutation_tracker`, `null_results_pre_check`, `prompt_wiki_inject`, `rationalization_detector`,
+  `reject_gate_guard`, `resource_router`, `submission_gate_guard`, `thinking_level`,
+  `auto_capture`, `post_commit_memory`, `ace_reflector`, `observation_capture`. The owner already
+  runs without them; most were noisy.
+- None of them guards secrets or dangerous commands. All fail open, none is marked as a block in
+  the registry. Two can still stop or flag: `commit_test_gate` stops a turn that ends after code
+  changed without a test run (at most twice in a row), and `goal_stub_detector` flags `TODO`/stub
+  text after a write. A new install no longer gets those two either; to wire one, add it to your
+  `settings.json` (`hooks/registry.yaml` gives its event and matcher).
+- Side effects of unwiring: `iteration_guard` still runs, but its warning that an LGTM verdict
+  came after code changed without a test run reads state that only `commit_test_gate` writes, so
+  that warning no longer fires. `promotion_gate_guard` still imports `claim_entropy_tracker`; the
+  fallback state file it can read is no longer written.
+- The code stays. README, five docs, three rules, two commands and two skills
+  (`project-context`, `design-direction`) now say these hooks are dormant.
+  `docs/STACK_MATURITY.md` still lists them as active; it already says it was not re-audited. Counts: 66 wired, 31 dormant, 6 library (was 88, 9
+  and 6). The registry also had `rationalization_detector` twice; the stub that overrode the real
+  entry is removed.
+- This changes the template only. It does not edit a `settings.json` you already have, but an
+  installer run over one can replace the whole file.
+
+### Documentation
+- README claims brought in line with the repository: test floor and coverage badges (CI on
+  `4e74a68`: 5703 passed, 88%), always-on rule size, the PowerShell command (`install.ps1`), the MCP
+  profile table (the `deploy` profile ships no deployment servers, contrary to what it listed). The
+  "0 tokens hook overhead" badge and the deployment times were removed. `docs/methodology.md` got
+  the same corrections, and lost an unsourced "80% savings" and a stale hook count in a heading.
+- README no longer says that Validation Theater is flagged by hooks: those hooks are shipped but
+  not wired. Descriptions of `permission_policy`, `pre_commit_guard`, `input_guard` and several
+  hook events were corrected against the code; the secret-file prompt covers only some direct
+  reads. The Windows and plugin install notes now say what those routes do not install, and the
+  deny-rule list in `docs/methodology.md` is the one in `settings.json`. Removed: the comparison
+  numbers about another project, the size figures, per-skill token estimates, usage percentages,
+  and the counters inside the two images.
+
+### Mentor tips are opt-in
+- `rules/mentor-protocol.md` no longer asks for a 💡 TIP and a ⚡ УРОК block in every answer: the
+  mode is off unless you ask for it (for example "enable mentor mode"), turns off on request and
+  lasts to the end of the session. The blocks and their examples stay in Russian. The spinner
+  tips in `settings.json` are unchanged.
+- This depends on the change that unwires 22 hooks ("Hooks the template no longer wires"):
+  `hooks/mentor_nudge.py` tells the model on every third prompt to add both blocks, so while that
+  hook is wired the rule and the hook contradict each other.
+- `claude-md/CLAUDE.md`, `docs/methodology.md` and `docs/architecture.md` describe it as opt-in
+  (two of them had described an older "organic mode").
+- An already installed `~/.claude/rules/mentor-protocol.md` is not changed until you reinstall and
+  accept the replacement; until then the old copy still asks for the blocks.
+
+### Security
+- Hooks no longer answer `allow` when they have nothing against a call. `input_guard.py` and
+  `agent_tool_scope_guard.py` stay silent unless they deny, and `scripts/redact.py` rewrites the
+  input without a permission decision. Before this, those answers skipped the permission prompt
+  and, in `auto` mode, the safety classifier — for every `mcp__*` call, and through the scope
+  guard for ordinary `Bash`, `Edit` and `Write` calls. **Expect more permission prompts in
+  `default` mode and more classifier checks in `auto` mode**; allow what you trust with rules in
+  `permissions`. Observed on Claude Code 2.1.330 (`tests/permission_probe/`).
+- `input_guard.py` blocks the call when `hooks/lib` cannot be loaded; before, it went through.
+- `redact.py` blocks a call it cannot redact, and finishes inside its 10-second timeout: two
+  patterns took quadratic time (150 KB ran for 21 seconds and the data went out unmasked); they
+  mask the same text in one pass. An input over 400 000 characters is blocked.
+- **An upgrade with `install.sh` replaces earlier releases of these hooks**, which it used to keep.
+  `input_guard.py`, `redact.py` and `agent_tool_scope_guard.py` are replaced, with a backup, when
+  the installed file is an unchanged release that answers `allow`; so that the new ones start, the
+  unchanged released modules of `hooks/lib` (and an old `utils.py` that would no longer load) are
+  replaced with them. A file changed or linked on your machine is kept and reported with a
+  `SECURITY:` line, as is a **running** old `permission_policy.py` that answers `allow`: replacing
+  it without `settings.json` would drop prompts (`--non-interactive --force-replace` replaces
+  both, and every other changed file, with backups). Installers before 2026-11-01 left out
+  `hooks/lib`, so some old hooks never ran; an upgrade does not start one that answers `allow`:
+  an unchanged release is replaced (`permission_policy.py` too), and for a changed or linked file
+  the run stops before writing anything. `settings.json` is not changed. `install.ps1` replaces
+  every hook file, as before.
+- The protective hooks `permission_policy.py`, `input_guard.py`, `redact.py` and
+  `agent_tool_scope_guard.py` now block the call when they time out or crash (`onFailure: "block"`);
+  before, the call ran without them. This needs Claude Code 2.1.295 or later (observed on 2.1.330;
+  older versions are not verified). An install that keeps its old `settings.json` does not get the
+  setting. **A broken or very slow hook now stops the calls it is wired to.** If the Python command
+  in `settings.json` is wrong, every `Bash`, `Read`, `Grep` and `Glob` call is blocked: fix the
+  path in `settings.json` in an editor of your own (or remove `onFailure` there). Outside a
+  subagent the scope guard returns before looking at the call, so its checks cannot fail there.
+- The plugin's hooks run on a Python 3.11 or later found on Claude Code's `PATH`: each command
+  goes through `scripts/plugin_launch.sh`, which tries `python3`, `python`, `py` and the versioned
+  names. Before, it called a bare `python3`, which Windows usually lacks, so no plugin hook ran
+  there. Without a usable Python the machine no longer looks protected: a message at session
+  start says so, and the protective hooks ask you to confirm Bash calls, MCP calls, subagent
+  writes and reads of paths that look like secrets (they never answer `allow`; other reads and
+  searches pass). With Python, the protective hooks
+  block on a crash or a timeout (Claude Code 2.1.295 or later). On Windows this needs Git Bash:
+  without it (PowerShell) no plugin hook runs and the session start shows an error naming `sh`;
+  calls are not asked about. Each hook takes about 0.1 s longer in Git Bash.
+- The installers refuse what was not clearly asked for, before writing anything:
+  - `install.sh`: a closed input keeps the existing file (it replaced it); an unknown answer keeps
+    it too, and so does `m` where merging is not offered (it appended text to `settings.json`).
+  - `install.sh`: a mistyped or empty `--profile` stops the run (it installed `standard`). An empty
+    or root `--target`, or one with `..`, stops it; a relative target is made absolute.
+  - `install.ps1`: an unknown argument stops the run (`--dry-run` or `-WhatIf` installed
+    `standard`).
+  - Both: a space in the install path, a Python older than 3.11 or no Python that runs stop a run
+    that writes hooks, which could not start there.
+- `install.sh` no longer overwrites your edits in installed skills. Core skills, and the files
+  beside `SKILL.md` in extension skills, were copied over yours with no prompt and no backup; each
+  file now follows the same keep-or-ask rule as the rest, so **an ordinary re-run no longer
+  updates a skill file that differs** (use `--force-replace`, or answer `r`).
+- `install.sh` keeps a link to a missing file, also under `--force-replace`; it used to put a
+  file in its place, `settings.json` included, with no backup.
+- Both installers print a `SECURITY:` line for each protective file they replace
+  (`permission_policy.py`, `input_guard.py`, `agent_tool_scope_guard.py`, `redact.py`,
+  `settings.json`): the new one may not block or ask where yours did.
+
+### Changed
+- The plugin is now `cod-top-2026` (was `claude-cod-top-2026`, a name Claude Code
+  reserves, so `claude plugin validate` failed). The marketplace maps the old name to the new
+  one; Claude Code rewrites `enabledPlugins` and `pluginConfigs`. **Run
+  `claude plugin install cod-top-2026@claude-cod-top-2026` once after updating the marketplace**:
+  without it one or more sessions can start without the plugin, hooks included. A disabled plugin
+  stays disabled under the old name until you enable that old name. The repository and the
+  marketplace keep their names.
+- `rationalizations`, `perelman-audit` and `pearl_registry/INDEX` are now `paths:`-scoped like the
+  research rules (owner decision 2026-11-17, until now applied only to the owner's installed
+  copy). They load when a research file such as `experiments/**` or `claim.md` is read. Note that
+  `rationalizations` holds general excuses about verification, testing and security: an ordinary
+  coding chat that opens no such file no longer receives its text. `routing_floor_classifier.py`
+  still adds its short research directive (the L0 gate), which is not the text of these rules. First request of a `standard` install: 253,123 to 220,965
+  characters (Claude Code 2.1.330, mock API, empty settings).
+
+- 32 skills were invisible or described only by a comment: their frontmatter sat behind an HTML
+  comment, and Claude Code reads it only when `---` is the first line. In the plugin they were
+  missing from the skill list (`routing-policy`, `tdd-workflow`, `security-audit` among them;
+  mock API, Claude Code 2.1.330: 126 of the 158 skills were named before, 158 after);
+  installed with `install.sh` they appeared by name or by the comment's first line. The comment
+  now follows the closing `---`, and a test requires the frontmatter first (from PR #551).
+- Reading that frontmatter would have started three fields that had never acted: `allowed-tools`
+  (three skills would have pre-approved `Bash`), `effort` (15 skills) and `paths` (three skills
+  made conditional). They are removed from those 32 files. `tests/skill_acting_fields.json`
+  lists every skill that carries one of the fields and `tests/test_skill_acting_fields.py` fails
+  when the list changes without review.
+
+### Added
+- Eval cases for `claude plugin eval` in `tests/plugin_eval/`, and a free dry run that replaces
+  the model with a local mock (`tests/permission_probe/run_eval_dry.py`). It rejects any run that
+  ended with an error: a refused run can still pass a "this did not happen" grader.
+- `scripts/goal_state.py`: a long mission keeps its goal, definition of done and constraints in a
+  contract (`.claude/mission/CONTRACT.md`) that the script protects by hash, and its decisions
+  (DONE, CONTINUE, REPLAN, BLOCKED, STOPPED) in a log that `decide` only appends to (the state
+  file is one JSON file rewritten whole; an edit made by hand to it is not detected; a heading
+  that only a renderer reads as `## Goal` (indented, setext, look-alike letters) in an unprotected
+  section is not seen either). A decision
+  needs evidence; DONE needs evidence for every criterion of the contract. `session_start.py` restores the unfinished mission after
+  a restart or a compaction: goal drift, last decision and next action, and prints nothing for a
+  project without a mission. Extracted from the closed release candidate (commits 7530ace to 647d525).
+  It runs from the plugin and from a clone of this repository; `install.sh` does not copy the
+  script, so in a classic install the session start only says that `goal_state.py` is not installed.
+- `--mission <label>` on `decide`: in a program of several missions `check` and the session start
+  list every mission whose latest decision is BLOCKED, whatever was decided about the others
+  since. Limits: while the goal has drifted `check` prints the drift only, and the session start
+  cuts the report at 600 characters (about three blocked missions). Decisions without a label
+  behave as before.
+
+### Fixed
+- Measurement checks that assert an absence now require evidence that the action was tried.
+  `tests/eval/run_eval.sh` ends with exit 3 (not 'All tests passed') when a case was skipped,
+  and fails a case that evaluated no assertion or has no `contains_any`; the permission probe no
+  longer counts a deny-rule scenario as reached unless a conversation ran in which the tool was
+  withheld.
+- The agent scope guard no longer reads `2>/dev/null` or `2>&1` as a file write: for subagents
+  without `Write`/`Edit` those were most of the denied Bash calls. Only a redirect to the literal
+  `/dev/null` and a copy between numbered descriptors are exempt; every other `>` still counts,
+  quoted ones included.
+- The shell parser behind the scope guard, the commit guard and the permission policy
+  (`split_shell_statements`) no longer drops the lines after text that only looks like a heredoc
+  (`echo '<<A'`, `$((1<<A))`, `# <<A`, `<<<`, `${x:-<<A}`, a quote left open over a newline) or
+  after a heredoc whose delimiter has punctuation (`<<END-X`); a word that does not end at an
+  unquoted metacharacter opens no heredoc, so its lines are scanned (more blocking, never a lost
+  line). **Known gaps, as before:** a continuation line after the opener, `$[ 1<<A ]` and
+  `${x:-<<A }` with a space, nested parentheses in `((`, `$'..\'..'`, a second heredoc on one
+  line, and the body of `bash <<EOF`, which is shell but is not scanned.
+- `install.ps1` runs in Windows PowerShell 5.1 again: without a byte order mark it failed to parse
+  before doing anything.
+- `install.ps1` installs `hooks/lib`. Without it the hooks that import the library crashed at start
+  and did not check anything. It also installs `scripts/redact.py` for the standard profile and
+  `-Target hooks`, which wired it: its absence blocked every `mcp__*` call. **A Windows machine set
+  up with the earlier `install.ps1` needs to run the installer again.**
+- `agent_tool_scope_guard.py` reads the agent definition that is in force: the project's
+  `.claude/agents/` (walking up to the repository root), then the user's `agents/` (also under
+  `CLAUDE_CONFIG_DIR`), subfolders included. Before, a file in a project's plain `agents/` folder
+  replaced a user's read-only agent of the same name, and `.claude/agents/` was not read. It also
+  reads a `tools:` list written as a block or a flow list.
+- Agents with `isolation: worktree` (`builder`, `tester`) and `claude --worktree` start again.
+  The shipped `WorktreeCreate` hook only logged; such a hook replaces Claude Code's own worktree
+  creation and must return the path, so creation failed with "hook succeeded but returned no
+  worktree path". Both worktree events are no longer wired. **An upgrade that keeps your
+  `settings.json` keeps the entries: delete `WorktreeCreate` and `WorktreeRemove` from it.**
+
+- Regression tasks C5 and A1 now measure the task: C5 is graded on the permission hook's
+  decisions (a correct fix with other names used to fail), A1 requires the named skill (its gates
+  passed on an untouched tree).
+
 ## [3.10.0] - 2026-07-16
 
 Repositioning release: the project is now framed as an **Evidence-aware Goal Operating

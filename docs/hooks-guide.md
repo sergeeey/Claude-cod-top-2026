@@ -5,6 +5,12 @@
 Hooks are scripts that run automatically at specific moments during Claude Code operation.
 Unlike CLAUDE.md instructions (which the model can ignore), hooks execute 100% of the time.
 
+> **Defined is not wired.** The shipped `settings.json` wires only some of the hooks described
+> on this page. A hook the registry marks `class: dormant` (for example `keyword_router`,
+> `thinking_level`, `prompt_wiki_inject`, `post_commit_memory`, `auto_capture`) ships as code
+> but does not run until you add it to your `settings.json`. The list is
+> [`hook-control-matrix.md`](hook-control-matrix.md).
+
 ## 14 Hook Events (v3.0.0)
 
 | Event | When | Our hooks |

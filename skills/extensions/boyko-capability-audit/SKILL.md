@@ -13,7 +13,7 @@ description: >
   (→ /boyko-scientific-consortium), уже сформулированных конкурирующих
   гипотез (→ /boyko-hypothesis-arbiter), генерации 100 идей решения задачи
   (→ /boyko-goal-expansion-100), эпистемической классификации силы отдельных
-  claims (→ /boyko-knowledge-audit — другая ось), полноты цикла
+  claims (→ /boyko-epistemic-audit — другая ось), полноты цикла
   теория-вычисления-проверка одного артефакта (→ /boyko-triangle-audit).
   Триггеры: /boyko-capability-audit, "откуда возьмётся прирост AI",
   "гипотеза об архитектуре AI-систем", "context engineering vs модель",
@@ -266,7 +266,7 @@ DELEGATE-TO-FL: если гипотеза дотягивает до Standard/Ful
 SURVIVES-BOTH: обе гипотезы пережили Шаг 3 в разных режимах применимости —
   зафиксировать границу (когда работает какая), не выбирать одну силой.
 
-ILL-POSED: HYPOTHESIS не прошла Zero-Signal Gate на Шаге 0 — см. claim-decomposer
+ILL-POSED: HYPOTHESIS не прошла Zero-Signal Gate на Шаге 0 — см. boyko-claim-decomposer
   для того же различия ILL-POSED vs KILL, если нужен более детальный разбор.
 ```
 

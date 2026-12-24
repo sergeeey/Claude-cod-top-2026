@@ -3,7 +3,7 @@
 Each test pins one borrowed idea and its source, so it cannot silently disappear:
   - experiment-design: independent unit declared (own EstimandOps rule, pseudoreplication)
   - boyko-goal-expansion-100: low-diversity warning (jwynia brainstorming: spread, not count)
-  - boyko-knowledge-audit: source existence is not support (Nature-Paper claim-source-verification)
+  - boyko-epistemic-audit: source existence is not support (Nature-Paper claim-source-verification)
   - boyko-leverage-map: actual metric vs declared goal (bayramannakov leverage-finder Phase 1.6)
   - boyko-method: reproduce-first (matt-riley systematic-debugging)
 """
@@ -89,7 +89,7 @@ def test_diverse_report_has_no_diversity_warning(gv, tmp_path, monkeypatch):
 
 
 def test_knowledge_audit_source_support_rule():
-    text = (EXT / "boyko-knowledge-audit" / "SKILL.md").read_text(encoding="utf-8")
+    text = (EXT / "boyko-epistemic-audit" / "SKILL.md").read_text(encoding="utf-8")
     assert "источника не доказывает, что он подтверждает вывод" in text
     assert "Source support: not verified" in text
     assert (

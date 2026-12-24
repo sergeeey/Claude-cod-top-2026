@@ -145,6 +145,35 @@ class TestBuildMatrix:
         assert "stale_dormant_hook" in content
 
 
+class TestMultiEventRow:
+    def test_multi_event_hook_row_keeps_five_table_cells(self, tmp_path, monkeypatch):
+        """registry.yaml joins events with `|`, the markdown column separator. Unescaped,
+        every multi-event hook split its row into extra columns -- nine rows in the
+        real matrix, eight of them broken long before anyone noticed (found 2026-09-13
+        when hook_observability's row grew to 25 events)."""
+        import re
+
+        registry = tmp_path / "registry.yaml"
+        settings = tmp_path / "settings.json"
+        registry.write_text(
+            "  multi_hook:\n    class: observability\n"
+            "    event: PreToolUse|Stop|SessionStart\n    escalation: info\n",
+            encoding="utf-8",
+        )
+        settings.write_text(
+            '{"hooks": {"Stop": [{"hooks": [{"command": "python hooks/multi_hook.py"}]}]}}',
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(gen_hook_matrix, "REGISTRY", registry)
+        monkeypatch.setattr(gen_hook_matrix, "SETTINGS", settings)
+
+        content, _ = build_matrix()
+        row = next(ln for ln in content.splitlines() if "`multi_hook`" in ln)
+        cells = re.split(r"(?<!\\)\|", row.strip().strip("|"))
+        assert len(cells) == 5, row
+        assert "PreToolUse\\|Stop\\|SessionStart" in row
+
+
 class TestMainCheckMode:
     def test_check_fails_on_mismatch_even_if_doc_is_up_to_date(self, tmp_path, monkeypatch, capsys):
         registry = tmp_path / "registry.yaml"
@@ -272,14 +301,14 @@ class TestCheckPreventHooksExplicitFailClosed:
     def test_explicit_fail_closed_false_is_not_flagged(self, tmp_path, monkeypatch):
         # WHY this test exists: regression lock against the naive "fail_mode:
         # closed => fail_closed=True" 1:1 design rejected during Gate 12a's own
-        # design (2026-08-28) -- agent_tool_scope_guard.py deliberately uses
-        # fail_closed=False (a narrow additive check, safer to fall back to
-        # pre-hook behavior on crash) and must never be flagged for it. The
-        # gate checks that a decision was made explicitly, not what it is.
+        # design (2026-08-28) -- a hook may deliberately use fail_closed=False
+        # (a narrow additive check, safer to fall back to pre-hook behavior on
+        # crash) and must never be flagged for it. The gate checks that a
+        # decision was made explicitly, not what it is.
         monkeypatch.setattr(gen_hook_matrix, "HOOKS_DIR", tmp_path)
         (tmp_path / "guard.py").write_text(
             'if __name__ == "__main__":\n'
-            "    # WHY fail_closed=False: narrow additive check, see agent_tool_scope_guard.py\n"
+            "    # WHY fail_closed=False: narrow additive check\n"
             "    hook_main(main, fail_closed=False)\n",
             encoding="utf-8",
         )

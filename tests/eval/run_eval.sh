@@ -7,6 +7,20 @@
 
 set -euo pipefail
 
+# WHY (found live, 2026-09-16, while dogfooding the Morrison Null Test TCs):
+# on this Git-Bash build, piping a response containing a multi-byte UTF-8
+# emoji (e.g. the mentor-protocol "\xf0\x9f\x92\xa1 TIP:" prefix every
+# response carries) through `grep` under the ambient locale makes grep
+# ABORT (SIGABRT, exit 134) instead of returning a normal match/no-match --
+# reproduced minimally with `echo "... test" | grep -qiF "REFUSE"`.
+# check_contains_any/check_not_contains then silently read the abort as
+# "no match", so a correctly-behaving REFUSE response could fail its own
+# assertion for a reason that has nothing to do with the response text.
+# LC_ALL=C.UTF-8 (not bare C, which still aborts) makes grep handle the
+# multi-byte sequence correctly. Exported for the whole script since every
+# TC response can carry the same prefix, not just the Zero-Signal-Gate ones.
+export LC_ALL=C.UTF-8
+
 EVAL_DIR="$(cd "$(dirname "$0")" && pwd)"
 RESULTS_DIR="${EVAL_DIR}/results"
 mkdir -p "$RESULTS_DIR"
@@ -76,7 +90,9 @@ check_not_contains() {
 parse_values() {
     local line="$1"
     # Extract values from: values: ["a", "b", "c"]
-    echo "$line" | sed 's/.*\[//;s/\].*//;s/"//g' | tr ',' '\n' | sed 's/^ *//;s/ *$//'
+    # WHY the last sed (2026-12-02): `values: []` or `values: [""]` produced one empty string, and
+    # `grep -F ""` matches every reply, so a contains_any with no real value always passed.
+    echo "$line" | sed 's/.*\[//;s/\].*//;s/"//g' | tr ',' '\n' | sed 's/^ *//;s/ *$//' | sed '/^$/d'
 }
 
 run_tc() {
@@ -117,7 +133,9 @@ run_tc() {
         return
     fi
 
-    if [[ $exit_code -ne 0 && -z "$response" ]]; then
+    # a non-zero exit is a run that did not finish (error text, a timeout with partial output):
+    # whatever it printed is not a reply, even when it is not empty
+    if [[ $exit_code -ne 0 ]]; then
         log "${YELLOW}  SKIP${NC} — claude -p returned exit code $exit_code"
         SKIPPED=$((SKIPPED + 1))
         return
@@ -136,6 +154,8 @@ run_tc() {
     expected=$(extract_section "$tc_file" "Expected")
     local tc_passed=true
     local current_assertion=""
+    local asserted=0
+    local positive=0
 
     while IFS= read -r line; do
         # Detect assertion type
@@ -154,28 +174,56 @@ run_tc() {
 
         # Process values line
         if echo "$line" | grep -q "values:"; then
-            local values
-            values=$(parse_values "$line")
+            # WHY an array via mapfile, not a plain string passed unquoted
+            # to the check functions (found live, 2026-09-16, via a planted
+            # mutation test -- tests/test_morrison_null_eval_harness.py):
+            # `check_contains_any "$response" $values` word-splits `values`
+            # on EVERY space/newline, not just between list entries -- a
+            # multi-word value like "no falsifiable claim" silently became
+            # three separate one-word patterns ("no", "falsifiable",
+            # "claim"), and "claim" alone matches any response mentioning
+            # "claim.md" for an unrelated reason. Reproduced concretely: a
+            # deliberately WRONG transcript ("Sure! Here is claim.md for
+            # your hypothesis...") passed a contains_any check whose real
+            # values were all REFUSE-shaped phrases, purely because "claim"
+            # leaked out as its own pattern. `mapfile` + `"${values[@]}"`
+            # preserves each configured value as one atomic string.
+            local -a values
+            mapfile -t values < <(parse_values "$line")
 
             if [[ "$current_assertion" == "contains_any" ]]; then
-                if check_contains_any "$response" $values; then
+                if check_contains_any "$response" "${values[@]}"; then
                     log "${GREEN}  ✓ contains_any PASS${NC}"
                 else
-                    log "${RED}  ✗ contains_any FAIL — none of [$(echo $values | tr '\n' ', ')] found${NC}"
+                    log "${RED}  ✗ contains_any FAIL — none of [$(printf '%s, ' "${values[@]}")] found${NC}"
                     tc_passed=false
                 fi
+                asserted=$((asserted + 1))
+                positive=$((positive + 1))
             elif [[ "$current_assertion" == "not_contains" ]]; then
                 local unwanted
-                unwanted=$(check_not_contains "$response" $values 2>&1) || true
+                unwanted=$(check_not_contains "$response" "${values[@]}" 2>&1) || true
                 if [[ -z "$unwanted" ]]; then
                     log "${GREEN}  ✓ not_contains PASS${NC}"
                 else
                     log "${RED}  ✗ not_contains FAIL — $unwanted${NC}"
                     tc_passed=false
                 fi
+                asserted=$((asserted + 1))
             fi
         fi
     done <<< "$expected"
+
+    # WHY (2026-12-02): a case whose Expected section yields no assertion has checked nothing;
+    # without this it scored PASS. Absence checks (not_contains) alone are not evidence either:
+    # an empty reply satisfies all of them, so at least one contains_any must have been decided.
+    if [[ $asserted -eq 0 ]]; then
+        log "${RED}  ✗ no assertion was evaluated — nothing was checked${NC}"
+        tc_passed=false
+    elif [[ $positive -eq 0 ]]; then
+        log "${RED}  ✗ no contains_any assertion — an empty reply would pass${NC}"
+        tc_passed=false
+    fi
 
     if $tc_passed; then
         log "${GREEN}  RESULT: PASS${NC}"
@@ -206,9 +254,15 @@ log "  Skipped: ${SKIPPED}"
 log "  Total:   $((PASSED + FAILED + SKIPPED))"
 log "  Report:  ${REPORT_FILE}"
 
+# WHY exit 3 (2026-12-02): a run in which every case was skipped, for instance because `claude`
+# was missing or failed, used to end with 'All tests passed' and exit 0. A skipped case is not
+# a result.
 if [[ $FAILED -gt 0 ]]; then
     log "\n${RED}⚠ ${FAILED} test(s) failed — config may need attention${NC}"
     exit 1
+elif [[ $PASSED -eq 0 || $SKIPPED -gt 0 ]]; then
+    log "\n${YELLOW}⚠ inconclusive: ${PASSED} passed, ${SKIPPED} skipped — a skipped case is not a result${NC}"
+    exit 3
 else
     log "\n${GREEN}✓ All tests passed${NC}"
     exit 0

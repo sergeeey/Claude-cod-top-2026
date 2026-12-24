@@ -1,12 +1,4 @@
 {
-  "extraKnownMarketplaces": {
-    "claude-plugins-official": {
-      "source": {
-        "source": "github",
-        "repo": "anthropics/claude-plugins-official"
-      }
-    }
-  },
   "permissions": {
     "allow": [
       "Bash(*)",
@@ -91,8 +83,18 @@
           },
           {
             "type": "command",
+            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/threads_center_session.py",
+            "timeout": 5
+          },
+          {
+            "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/smart_model_router.py",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/peer_sessions.py",
+            "timeout": 8
           }
         ]
       },
@@ -136,22 +138,23 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|Read|Grep|Glob",
         "hooks": [
           {
             "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/permission_policy.py",
-            "timeout": 5
-          },
+            "timeout": 5,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
           {
             "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/pre_commit_guard.py",
             "timeout": 15
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/commit_test_gate.py",
-            "timeout": 5
           },
           {
             "type": "command",
@@ -161,7 +164,8 @@
           {
             "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/agent_tool_scope_guard.py",
-            "timeout": 5
+            "timeout": 5,
+            "onFailure": "block"
           },
           {
             "type": "command",
@@ -176,7 +180,8 @@
           {
             "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/agent_tool_scope_guard.py",
-            "timeout": 5
+            "timeout": 5,
+            "onFailure": "block"
           },
           {
             "type": "command",
@@ -205,6 +210,21 @@
           },
           {
             "type": "command",
+            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/sealed_holdout_guard.py",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/pre_vault_write.py",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "MultiEdit|mcp__obsidian(-vault)?__(write_note|patch_note|update_frontmatter|move_note|move_file|manage_tags|delete_note)",
+        "hooks": [
+          {
+            "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/pre_vault_write.py",
             "timeout": 5
           }
@@ -216,7 +236,8 @@
           {
             "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/input_guard.py",
-            "timeout": 5
+            "timeout": 5,
+            "onFailure": "block"
           },
           {
             "type": "command",
@@ -231,7 +252,8 @@
           {
             "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/scripts/redact.py",
-            "timeout": 10
+            "timeout": 10,
+            "onFailure": "block"
           }
         ]
       },
@@ -242,11 +264,6 @@
             "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/iteration_guard.py",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/ace_reflector.py",
-            "timeout": 5
           }
         ]
       }
@@ -292,21 +309,6 @@
           },
           {
             "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/observation_capture.py",
-            "timeout": 3
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/locality_escalation_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/activeContext_hygiene.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/moc_autolink.py",
             "timeout": 5
           },
@@ -317,22 +319,7 @@
           },
           {
             "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/claim_entropy_tracker.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/promotion_gate_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/reject_gate_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/submission_gate_guard.py",
             "timeout": 5
           },
           {
@@ -342,33 +329,8 @@
           },
           {
             "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/hypothesis_router.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/goal_stub_detector.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/commit_test_gate.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/validation_theater_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/independence_scorer.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/mutation_tracker.py",
-            "timeout": 5
+            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/peer_sessions.py",
+            "timeout": 8
           }
         ]
       },
@@ -378,16 +340,6 @@
           {
             "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/drift_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/evidence_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/skeptic_auto_trigger.py",
             "timeout": 5
           },
           {
@@ -407,42 +359,17 @@
           },
           {
             "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/commit_test_gate.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/post_commit_memory.py",
-            "timeout": 15
-          },
-          {
-            "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/async_wrapper.py __PYTHON_CMD__ __CLAUDE_HOME__/hooks/gitnexus_reindex.py",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/async_wrapper.py __PYTHON_CMD__ __CLAUDE_HOME__/hooks/pattern_extractor.py",
-            "timeout": 5
+            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/pattern_extractor.py",
+            "timeout": 10
           },
           {
             "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/learning_tracker.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/auto_capture.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/validation_theater_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/skeptic_auto_trigger.py",
             "timeout": 5
           }
         ]
@@ -454,11 +381,6 @@
             "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/model_usage_tracker.py",
             "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/hook_observability.py",
-            "timeout": 5
           }
         ]
       }
@@ -469,58 +391,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/keyword_router.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/thinking_level.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/prompt_wiki_inject.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/mentor_nudge.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/rationalization_detector.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/goal_budget_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/null_results_pre_check.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/submission_gate_guard.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/routing_floor_classifier.py",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/resource_router.py",
-            "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/file_auto_parser.py",
-            "timeout": 10
+            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/peer_sessions.py",
+            "timeout": 8
           }
         ]
       }
@@ -529,11 +406,6 @@
       {
         "matcher": "*",
         "hooks": [
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/commit_test_gate.py",
-            "timeout": 5
-          },
           {
             "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/async_wrapper.py __PYTHON_CMD__ __CLAUDE_HOME__/hooks/session_save.py",
@@ -626,11 +498,6 @@
           },
           {
             "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/ace_reflector.py",
-            "timeout": 10
-          },
-          {
-            "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/iteration_guard.py",
             "timeout": 10
           },
@@ -681,6 +548,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "mcp__*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/mcp_circuit_breaker_post.py",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "StopFailure": [
@@ -714,30 +591,6 @@
           {
             "type": "command",
             "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/post_compact.py",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "WorktreeCreate": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/worktree_lifecycle.py",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "WorktreeRemove": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/worktree_lifecycle.py",
             "timeout": 5
           }
         ]
@@ -802,6 +655,18 @@
           }
         ]
       }
+    ],
+    "PostModelSwitch": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/model_switch_tracker.py",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   },
   "spinnerTipsEnabled": true,
@@ -822,7 +687,7 @@
       "80/20: 20% of tests cover 80% of bugs",
       "Parallel agents (reviewer + sec-auditor) = 2x review speed",
       "pre_commit_guard blocks rm -rf, push --force, DROP TABLE — your safety net",
-      "Async hooks (post_format, pattern_extractor) — format & learn without blocking",
+      "Async hooks (post_format) — format without blocking. pattern_extractor is NOT async: its reminder is written to stdout, which the async wrapper discards",
       "permission_policy PreToolUse hook auto-decides safe/dangerous Bash commands before the prompt",
       "security_verify auto-warns on .env/auth/payment file edits",
       "webhook_notify sends Slack/Telegram alerts on session events",
@@ -834,13 +699,6 @@
   "statusLine": {
     "type": "command",
     "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/statusline.py"
-  },
-  "enabledPlugins": {
-    "context7@claude-plugins-official": false,
-    "github@claude-plugins-official": false,
-    "skill-creator@claude-plugins-official": true,
-    "hookify@claude-plugins-official": true,
-    "claude-md-management@claude-plugins-official": true
   },
   "autoUpdatesChannel": "stable",
   "worktree": {

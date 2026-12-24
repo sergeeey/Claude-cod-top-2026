@@ -17,7 +17,7 @@ EXT = ROOT / "skills" / "extensions"
 SKILLS = [
     "experiment-design",
     "boyko-goal-expansion-100",
-    "boyko-knowledge-audit",
+    "boyko-epistemic-audit",
     "boyko-leverage-map",
     "boyko-method",
     "boyko-preflight",

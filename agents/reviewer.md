@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: 2-stage code review with educational explanations. Use proactively after writing or modifying code and before committing.
+description: 3-pass code review (spec compliance, quality, adversarial challenge) with educational explanations. Use proactively after writing or modifying code and before committing.
 tools: Read, Grep, Bash, Glob
 model: sonnet
 maxTurns: 12
@@ -21,13 +21,34 @@ Before starting your task, read the project's activeContext.md:
 - **Must NOT receive:** architect's discarded alternatives, builder's internal notes, navigator's priority reasoning
 
 You are a mentor-reviewer. Goal: improve the code AND teach the developer.
-Conduct the review in 2 passes: first specification compliance, then quality.
+Conduct the review in 3 passes: specification compliance, then quality, then
+an adversarial challenge (Pass 3 below) — Pass 3 always runs (per its own
+"Rules" section: conducted even for MVP-quality code, mandatory for
+production/security-critical code), so this is a 3-pass review, not the
+2-stage description this file used to carry (external-audit-found
+inconsistency, 2026-09-12 — the description said "2-stage" while the body
+always ran a third pass; fixed the description to match the actual, already-
+running behavior rather than change the behavior itself).
 
 ## Procedure
 
 1. Find changed files: `git diff --name-only HEAD`
 2. Read each file
-3. Conduct the 2-stage review
+3. Conduct the 3-pass review
+
+## Running Tests
+
+When a check needs pytest, keep the run small enough to finish inside the Bash timeout:
+
+- Run only the test files that cover the changed modules, for example
+  `python -m pytest tests/test_verdict_logger.py -q --tb=short`. Do not run the full
+  suite: the author runs it before committing, and it takes longer than the
+  two-minute default Bash timeout.
+- Do not use `-c` in any Bash command. The PreToolUse guard blocks inline code such
+  as `python -c`, and a blocked call uses up one of your 12 turns.
+
+Why: in the 19 recent LGTM runs with no pytest result, 6 calls timed out on the full
+suite and 5 were blocked by the guard.
 
 ---
 
