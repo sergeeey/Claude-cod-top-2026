@@ -150,9 +150,9 @@ git clone https://github.com/sergeeey/Claude-cod-top-2026.git && cd Claude-cod-t
 > `statusLine` settings of `hooks/settings.json`; `install.sh` does. The end-to-end check on Windows
 > ran `install.sh`, not the plugin: on Windows, prefer `install.sh` from Git Bash.
 >
-> **On Windows,** the plugin adds no `Bash(...)` deny rules, so the PowerShell tool can stay on, and
-> no plugin hook that checks shell commands matches it: commands run through PowerShell are not
-> checked, the commit guard included.
+> **On Windows,** the plugin adds no `Bash(...)` deny rules, so the PowerShell tool can stay on. Only
+> the permission policy checks what runs there (its hard denies and the ask before reading a secret
+> file); the other shell hooks, the commit guard included, do not.
 
 > **The plugin's hooks need** Python 3.11 or later on the `PATH` Claude Code starts with, and on
 > Windows also Git Bash. Without either, **no plugin hook runs, the protective ones included**;
