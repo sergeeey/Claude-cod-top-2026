@@ -5,6 +5,9 @@ An agent reports a perfect score on synthetic data. `hooks/validation_theater_gu
 strong signal and not a block. The hook is **not wired by default**: add it to your `settings.json`
 to get the check in real sessions.
 
+Expect false alarms if you do: it also flags some ordinary test output, for example
+`Running suite with fake timers` followed by `all 12 tests passed`.
+
 ## The problem
 
 ```

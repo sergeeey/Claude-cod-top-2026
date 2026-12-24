@@ -4,6 +4,8 @@
 > **flag an AI agent's fabricated "success" as theater, loudly, the moment it
 > appears.** The demo calls the hook directly; a normal install does not wire
 > it, so add it to your `settings.json` to get the check in real sessions.
+> Expect false alarms if you do: it also flags some ordinary test output, for
+> example `Running suite with fake timers` followed by `all 12 tests passed`.
 >
 > Note on precision: this is a strong post-hoc signal (`sys.exit(2)` on
 > `PostToolUse`, after the Bash call that produced the fake score already
