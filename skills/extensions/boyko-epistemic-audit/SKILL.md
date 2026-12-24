@@ -62,7 +62,7 @@ triggers: ["/boyko-epistemic-audit", "/boyko-knowledge-audit", "эпистеми
 | Классифицировать claims в уже написанном тексте (этот скилл) | `/boyko-epistemic-audit` |
 | Классифицировать ВАШ СОБСТВЕННЫЙ research question до эксперимента | `estimand-ops.md` (L0 gate: Descriptive/Predictive/Causal) |
 | Проверить, переживёт ли ВАШ claim фальсификацию (до/после постройки артефакта) | `falsification-ladder.md` (Micro/Standard/Full) |
-| Сгенерировать и убить конкурирующие объяснения бага/феномена | скилл `hypothesis-arbiter` |
+| Сгенерировать и убить конкурирующие объяснения бага/феномена | скилл `boyko-hypothesis-arbiter` |
 | Проаудировать конкретную маргинальную ТЕОРИЮ на numerology/naturalness bias | скилл `sabine` |
 | Решить, какой epistemic-контур (дивергентный/конвергентный) применим к стадии исследования | `research-methodology.md` |
 
@@ -99,6 +99,11 @@ triggers: ["/boyko-epistemic-audit", "/boyko-knowledge-audit", "эпистеми
 Не додумывай отсутствующие эксперименты, доказательства, цитаты, репликации, датасеты или деривации.
 Если текст подразумевает evidence, но не предоставляет его, помечай:
 > `Hallucination risk: evidence implied but not present in text`
+
+**Поддержка вывода внешним источником (v3.2, заимствовано по Парето).** Существование
+источника не доказывает, что он подтверждает вывод. Поддержка засчитывается только при
+дословной цитате строки, которая несёт вывод. Без неё помечай `Source support: not verified`.
+Источник идеи: claim-source-verification, Nature-Paper-Skills, проверено 2026-11-01.
 
 ### 5. More Restrictive Rule
 Когда generic-правила и domain-specific правила конфликтуют — побеждает более строгая классификация.
@@ -274,11 +279,14 @@ Medium, поскольку сам текст деривацию не даёт); 
 результат) — downgrade-аргумент "нет деривации" ПРИМЕНЯЕТСЯ полной силой, без
 исключения.
 
-**Context Asymmetry (усиление, опционально но рекомендовано):** если доступен второй
-проход (отдельный вызов модели или отдельный промпт) — этот шаг сильнее, если
+**Context Asymmetry (v3.2: проход обязателен для Level 3+, если доступен вызов модели):**
 скептик получает ТОЛЬКО claim + точную цитату, БЕЗ reasoning этого аудита. Тот же
 принцип, что в skeptic/DDD-протоколе этого проекта (context asymmetry устраняет
 agreeableness bias).
+- Если второй проход выполнен — в отчёте `independence: second_pass`.
+- Если не выполнен (один агент, один контекст) — в отчёте `independence: single_pass`,
+  а каждый Level 3+ claim помечается `[LOW_INDEPENDENCE]`. Отсутствие независимости
+  видно в отчёте, а не скрыто.
 
 Пример полного прогона этого шага — `references/worked-example.md`, "Second Worked
 Example".
@@ -392,6 +400,28 @@ evidence") — применённый к своей же формуле. Поэ�
   Перекалибровка весов против реальных inter-rater данных — future work, ещё не
   сделано здесь.
 
+**Разделение на две величины (v3.2, по аудиту №3).** Сводный `rigor_score` смешивал
+качество АУДИТА и качество ТЕКСТА: если текст полон ошибок, а аудитор сработал
+идеально, итог всё равно падал. Поэтому в отчёте показываются две отдельные величины
+(обе `[HEURISTIC]`, веса — design-choice, не калибровка):
+
+```text
+audit_quality = 10 × (0.50 × traceability_rate
+                    + 0.30 × classification_appropriateness_rate
+                    + 0.20 × consistency_rate)
+
+text_evidence = 10 × (0.60 × in_text_direct_rate
+                    + 0.40 × (1 − category_error_rate))
+
+in_text_direct_rate = (claims с IN_TEXT_DIRECT или IN_TEXT_INDIRECT evidence) / total_claims
+```
+
+Claims, честно помеченные как «без evidence», в `in_text_direct_rate` НЕ входят: они
+отражают полноту аудита, а не доказательную силу текста.
+
+`rigor_score` сохраняется для совместимости и выводится только вместе с этими двумя
+величинами. Докладывай `audit_quality` и `text_evidence` раздельно.
+
 ### Hardness Index
 
 Вычисляй отдельно:
@@ -429,10 +459,11 @@ hardness_index =
 ---
 
 ## Claim Inventory
-| ID | Exact quote | Location | Presented as | Final level | Evidence source | Confidence | Adversarial check | Downgrade reason |
-|---|---|---|---|---|---|---|---|---|
+| ID | Exact quote | Location | Presented as | Final level | Evidence source | Source support | Confidence | Adversarial check | Downgrade reason |
+|---|---|---|---|---|---|---|---|---|---|
 
 (Adversarial check column: `n/a — below Level 3` / `survived` / `downgraded`.)
+(Source support column: `verbatim quote` / `not verified` / `n/a — no external source`. Existence alone is never `verbatim quote`.)
 
 ---
 
@@ -524,7 +555,7 @@ Concern: проверить, не overgeneralized ли benchmark claims.
 Исправлены находки скептического ревью:
 - Добавлен обязательный **Step 5.7 Adversarial Downgrade Check** для claims Level 3+ — закрывает тавтологию `classification_appropriateness_rate` (метрика раньше проверяла соответствие claim'а собственному правилу Step 4, что почти всегда истинно по построению).
 - **Явный caveat к весам rigor_score** — веса помечены как design-choice heuristic, не откалиброванная константа; добавлен `[HEURISTIC]` маркер в Output Format.
-- **Добавлена секция "Relationship to This Project's Epistemics Stack"** — cross-reference к estimand-ops, falsification-ladder, hypothesis-arbiter, sabine, research-methodology, чтобы предотвратить дублирование/путаницу маршрутизации.
+- **Добавлена секция "Relationship to This Project's Epistemics Stack"** — cross-reference к estimand-ops, falsification-ladder, boyko-hypothesis-arbiter, sabine, research-methodology, чтобы предотвратить дублирование/путаницу маршрутизации.
 - **Progressive disclosure**: Domain Modes, Core Hierarchy (полные критерии/примеры) и Worked Example вынесены в `references/` — SKILL.md был 638 строк (нарушая конвенцию skill-creator о ~500 строках), стал 508.
 - Добавлен второй Worked Example, специально демонстрирующий Step 5.7 в действии (первый пример не содержал Level 3+ claims и не показывал новый механизм).
 - Добавлены `evals/evals.json` тест-кейсы.

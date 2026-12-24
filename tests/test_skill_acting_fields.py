@@ -56,5 +56,5 @@ def test_no_skill_pre_approves_an_unscoped_shell_unless_reviewed():
 # the skills that already pre-approved a bare Bash before the hidden ones were fixed
 UNSCOPED_BASH_REVIEWED = [
     "boyko-goal-expansion-100",
-    "hypothesis-revival",
+    "boyko-hypothesis-revival",
 ]

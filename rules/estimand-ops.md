@@ -283,7 +283,7 @@ memory: `python scripts/resolve_route.py "<the task in one line>"` returns a ste
 skills, in what order, which gates, which verifier) for a single-mechanism vs
 multi/competing-hypothesis vs generate-new-hypothesis task — mechanically checked against
 `skills/registry.yaml` so the steps' declared inputs/outputs actually chain together, not a
-memory-based guess at whether `sci-evidence`, `hypothesis-arbiter`, or `sci-hypothesis` applies.
+memory-based guess at whether `sci-evidence`, `boyko-hypothesis-arbiter`, or `sci-hypothesis` applies.
 
 **This is advisory, not mandatory — treat its output as a default you may override, not a
 command.** It is a keyword-based classifier with a known, evolving false-positive/recall-gap

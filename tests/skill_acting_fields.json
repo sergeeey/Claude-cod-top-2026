@@ -61,7 +61,7 @@
     ],
     "effort": "medium"
   },
-  "construct-measurement-gate": {
+  "boyko-construct-measurement-gate": {
     "effort": "medium"
   },
   "convert": {
@@ -98,10 +98,10 @@
       "AskUserQuestion"
     ]
   },
-  "hypothesis-arbiter": {
+  "boyko-hypothesis-arbiter": {
     "effort": "high"
   },
-  "hypothesis-revival": {
+  "boyko-hypothesis-revival": {
     "allowed-tools": "Read, Grep, Glob, WebSearch, Bash, Agent"
   },
   "intended-vs-implemented": {

@@ -1,7 +1,7 @@
 {
-  "name": "claude-boyko-preflight",
-  "description": "Session-start self-check: not whether the global layer is installed, but whether it is being applied right now in this session. Names the rules files actually loaded, checks memory and external-store connection status, whether the dispatcher fired, and quotes the hooks that fired on this very message. Bans answering 'everything is connected' without a citation.",
-  "version": "1.0.0",
+  "name": "boyko-preflight",
+  "description": "Честная самопроверка в начале сессии: отвечает не на вопрос «установлен ли слой», а на вопрос «применяется ли он прямо сейчас». Перечисляет реально загруженные правила, статус памяти и внешних источников, срабатывание диспетчера и цитирует хуки на это сообщение. Не даёт ответа «всё подключено» без цитаты. Вердикт можно проверить валидатором отчёта с журналом событий.",
+  "version": "1.1.0",
   "author": {
     "name": "sergeeey"
   },

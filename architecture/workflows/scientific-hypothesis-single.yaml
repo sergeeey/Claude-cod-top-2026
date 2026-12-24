@@ -3,9 +3,9 @@
 # machine-proven route" -- this is the deliberate second one, not scope creep).
 #
 # WHY this exists (audit, 2026-09-05/06): the original scientific-hypothesis workflow always ran
-# claim-decomposer and sci-hypothesis, for every hypothesis, no matter how simple. Two internal
+# boyko-claim-decomposer and sci-hypothesis, for every hypothesis, no matter how simple. Two internal
 # contradictions this caused:
-#   - claim-decomposer's own SKILL.md says "НЕ для: целостный анализ одной простой гипотезы
+#   - boyko-claim-decomposer's own SKILL.md says "НЕ для: целостный анализ одной простой гипотезы
 #     (-> /sci-evidence)" -- yet the only canonical route forced it in anyway.
 #   - sci-hypothesis is a GENERATOR ("сгенерируй гипотезу", triggers on hypothesis GENERATION),
 #     used inside a route whose own usage docstring example is "test the hypothesis that X
@@ -13,7 +13,7 @@
 # boyko-scientific-consortium/SKILL.md already had the correct branch rule, at the skill-prose
 # level, unenforced by any router: "Один механизм, нужна доказательная база или его нужно
 # сломать -> /sci-evidence" (skip the arbiter -- nothing to arbitrate) vs "≥2 конкурирующих
-# механизма -> /hypothesis-arbiter". This workflow is that first branch, finally wired into
+# механизма -> /boyko-hypothesis-arbiter". This workflow is that first branch, finally wired into
 # scripts/resolve_route.py instead of living only as prose one human has to remember to apply.
 #
 # WHY estimand-bridge was REMOVED from this route (audit, 2026-09-06, live-verified): the

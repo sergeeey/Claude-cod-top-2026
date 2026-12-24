@@ -103,6 +103,7 @@ docs/CODEX_AUDIT_SPEC.md
 
 # graphify output
 graphify-out/
+# Sealed benchmark ground truth: keep out of the repo index (contamination risk)
 benchmarks/sci-code-audit/_sealed_ground_truth.md
 
 # written by `claude plugin eval` when no --output-dir is given

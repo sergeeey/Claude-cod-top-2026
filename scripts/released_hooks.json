@@ -48,6 +48,7 @@
   "hooks/lib/classification_signals.py": [
    "1ab405ac1ca50808a42805d0450be05afdb6a59f13ad95c798885a9fa5223405",
    "46c843a2f54a367e6c3791a2cb7ef1541d5cf9ce3401dfcb8d4d736c12ebb447",
+   "49778d854e19d8d4273fdae8b36f2d23584e7ea2f6845d2215f02d0bdde533e6",
    "83a2c0cd8e70efea6951fedb80da0b60b675f3f5be82e1f62cc0badc726681b7"
   ],
   "hooks/lib/discovery.py": [

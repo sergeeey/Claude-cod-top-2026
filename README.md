@@ -108,7 +108,7 @@ fits alongside tools like memory layers, skill catalogs, and multi-agent framewo
 | Path | What you get | Command |
 |------|-------------|---------|
 | **Evidence Only** | `[VERIFIED]` markers + anti-hallucination | `--profile=minimal` |
-| **Daily Driver** | + 103 hooks + 13 agents + all 158 skills (88 of the hooks are wired), all rules, PII redaction | `--profile=standard` |
+| **Daily Driver** | + 103 hooks + 13 agents + all 162 skills (88 of the hooks are wired), all rules, PII redaction | `--profile=standard` |
 | **Full Setup** | + MCP profiles + memory templates | `--profile=full` |
 
 **Minimal path (recommended to start):** installs just 3 files — `CLAUDE.md`, `integrity.md`, `security.md`. No hooks, no agents, no complexity. Add more when you need it.
@@ -262,7 +262,7 @@ How this differs from a setup that is one `CLAUDE.md` file:
 
 | | **This config** |
 |---|---|
-| **Surface** | 13 agents + 3 squads · 158 skills · 103 hooks |
+| **Surface** | 13 agents + 3 squads · 162 skills · 103 hooks |
 
 **Use this config if:**
 - **"Validation Theater" is a $$$ risk for you, not abstract** — the Evidence Policy and the Audit Verification Gate are rules the model reads. They shape its behaviour probabilistically and block nothing
@@ -528,7 +528,7 @@ Claude-cod-top-2026/
 │
 ├── skills/
 │   ├── core/                      12 universal skills
-│   └── extensions/                146 domain skills
+│   └── extensions/                150 domain skills
 │
 ├── assets/                        Visual assets
 │   ├── banner.svg                 Hero banner (animated)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Quotient view over an ACH matrix: which hypotheses are one empirical object?
 
-WHY: `experiments/_template/ach_matrix.md` and `skills/extensions/hypothesis-arbiter`
+WHY: `experiments/_template/ach_matrix.md` and `skills/extensions/boyko-hypothesis-arbiter`
 both assume the rival hypotheses are already *distinct*. The template only flags a
 **row** whose symbol is the same across every column ("non-diagnostic"); nothing asks
 the dual question about **columns** -- do two hypotheses give the same predictions on
