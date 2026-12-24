@@ -520,37 +520,20 @@ def test_a_failed_write_leaves_the_previous_catalog_intact(tmp_path, monkeypatch
     assert not list(out.glob("*.tmp"))
 
 
-# --- closed-vocabulary tier and outcome class (2026-11) -----------------------------------------
+# --- outcome class (2026-11) --------------------------------------------------------------------
 
 
-def test_closed_vocab_tier_reads_explicit_outcome_words():
-    cases = {
-        "# d\n**Status:** KILL (H1a)\n": "KILL",
-        "# d\nPre-registered primary criterion: **CONFIRMED**.\n": "CONFIRMED",
-        "# d\nContract outcome: **BLOCKED**\n": "BLOCKED",
-        "# d\nH1e KILLED by pre-registered criterion\n": "KILLED",
-        "# d\nThe claim is FALSIFIED as stated.\n": "FALSIFIED",
-        "# d\nE1 - decision: UNDERPOWERED\n": "UNDERPOWERED",
-    }
-    for text, want in cases.items():
-        assert brc.parse_verdict(text) == want, text
-
-
-def test_closed_vocab_tier_never_invents_a_verdict():
-    # a bare status, an id, a prose sentence with an outcome word, an unchecked option list
-    for text in (
-        "# d\nStatus: DRAFT\n",
-        "# d\nOB1 is the observation we kept.\n",
-        "# d\nWe stay BLOCKED on nothing; genuine PROMOTE would need more data.\n",
-        "# d\n## Decision\n- [ ] PROMOTE\n- [ ] REJECT\n",
-        "# d\nnothing here\n",
-    ):
-        assert brc.parse_verdict(text) == "UNKNOWN", text
-
-
-def test_existing_tiers_win_over_the_closed_vocab_tier():
-    text = "# d\n- [x] REPEAT\nStatus: KILL\n"
-    assert brc.parse_verdict(text) == "REPEAT"
+@pytest.mark.parametrize(
+    "text",
+    [
+        # outcome words in free prose are not a verdict: a rule or a plan reads like a result
+        "# d\n**Status:** KILL (H1a)\n",
+        "# d\nSuccess criterion: PASS, requires AUC > 0.80\nObserved AUC 0.61\n",
+        "# d\nExpected result:\n**CONFIRMED**\n",
+    ],
+)
+def test_an_outcome_word_in_free_prose_is_not_a_verdict(text):
+    assert brc.parse_verdict(text) == "UNKNOWN"
 
 
 def test_outcome_class_maps_stems_and_leaves_free_form_unmapped():
@@ -617,25 +600,6 @@ def test_stems_at_the_start_of_a_word_still_count(verdict, outcome):
     assert brc.outcome_class(verdict) == outcome
 
 
-@pytest.mark.parametrize(
-    "line",
-    [
-        "Decision rule: PROMOTE if the effect holds, REJECT otherwise.",
-        "Kill criterion: FAIL if AUC is below 0.6",
-        "Expected result: CONFIRMED",
-        "Success criterion - none yet. Possible outcomes: CONFIRMED or REFUTED.",
-        "Possible outcome labels: PASS / FAIL / INCONCLUSIVE",
-        "We will report the claim is FALSIFIED only if the gap closes.",
-        "Harness self-check result: PASS",
-        "Criterion: FAIL, если точность ниже порога - FAIL если нет эффекта.",
-        "H2 FAIL-safe mode was used in the run",
-        "G1 PASS\nG2 PASS\nG3 FAIL",
-    ],
-)
-def test_closed_vocab_tier_does_not_read_rules_plans_or_mixed_results(line):
-    assert brc.parse_verdict(f"# d\n\n{line}\n") == "UNKNOWN"
-
-
 def _committed_repo(tmp_path, files):
     repo = tmp_path / "repo"
     for rel, verdict in files.items():
@@ -672,14 +636,6 @@ def test_a_moved_study_is_not_revived_from_a_merged_branch(tmp_path):
     assert [r["verdict"] for r in brc.build([repo])] == ["REJECT"]
 
 
-@pytest.mark.parametrize(
-    "next_line", ["| metric | value |", "If anything changes, rerun.", "/tmp notes"]
-)
-def test_the_condition_check_does_not_look_at_the_next_line(next_line):
-    text = f"# d\n\n## Outcome by the pre-registered rule: **FAIL**\n\n{next_line}\n"
-    assert brc.parse_verdict(text) == "FAIL"
-
-
 _MARKER_NAMES = ["20260301-db-backup-restore", "20260302-snapshot-ensembles", "20260303-phase4-x"]
 
 
@@ -697,33 +653,6 @@ def test_a_study_whose_name_contains_a_copy_marker_is_kept(tmp_path, on_disk):
         git("checkout", "-q", "main")
     found = {r["research_id"] for r in brc.build([repo])}
     assert found == {"20260300-base", *_MARKER_NAMES}
-
-
-@pytest.mark.parametrize(
-    "primary",
-    [
-        "Unexpected result: FAIL",
-        "Even if we relax it, primary result: FAIL",
-        "Primary result: FAIL | see table",
-        "Primary outcome: FAIL, when measured on the holdout.",
-    ],
-)
-def test_a_doubtful_line_never_leaves_the_verdict_to_another_line(primary):
-    text = f"# d\n\n{primary}\nSecondary result: PASS\n"
-    assert brc.parse_verdict(text) == "UNKNOWN"
-
-
-@pytest.mark.parametrize(
-    "line",
-    [
-        "Planned outcome: CONFIRMED",
-        "Expected result:\n**CONFIRMED**",
-        "Primary criterion: PASS requires a gain of five points.",
-        "Stop rule: KILL after two null seeds.",
-    ],
-)
-def test_more_plans_and_rules_are_not_results(line):
-    assert brc.parse_verdict(f"# d\n\n{line}\n") == "UNKNOWN"
 
 
 @pytest.mark.parametrize("verdict", ["NEVER_CONFIRMED", "NON_CONFIRMED", "NOT_YET_FULLY_CONFIRMED"])
@@ -754,18 +683,3 @@ def test_the_default_branch_is_scanned_before_an_old_one(tmp_path):
 )
 def test_a_negation_does_not_reach_into_the_next_clause(verdict, outcome):
     assert brc.outcome_class(verdict) == outcome
-
-
-@pytest.mark.parametrize(
-    "primary",
-    [
-        "Primary result: FAIL, requires a redesign.",
-        "Pre-planned primary criterion: FAIL",
-        "Expected-cost criterion: FAIL",
-        "Primary result (sanity checks passed): FAIL",
-        "Primary result: FAIL, if anything the effect reversed.",
-    ],
-)
-def test_a_label_word_can_block_a_verdict_but_never_flip_it(primary):
-    text = f"# d\n\n{primary}\nSecondary result: PASS\n"
-    assert brc.parse_verdict(text) == "UNKNOWN"
