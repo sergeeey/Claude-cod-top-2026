@@ -90,6 +90,9 @@
    "1941bec8e819cb8b07efb473d1fc51dc2a13e1820c83a2d77c383b8f56c79b8e",
    "75cad84f42db8bca7de115fd2d23334fac563615e45dac2e71d347a0971e621d"
   ],
+  "hooks/lib/subagent_report.py": [
+   "c113b0b9d0a47bd4a54e1fd1da1407e81245ad17262d67197513e3a1b368f69c"
+  ],
   "hooks/lib/verdicts.py": [
    "c01bf18e80fd896e155cc103fea6bc8b1038da834ae134ee24aabe08cc8e907f"
   ],

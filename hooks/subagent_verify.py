@@ -18,6 +18,7 @@ from pathlib import Path
 
 from lib.runtime import parse_stdin
 from lib.state import rotate_log_if_large
+from lib.subagent_report import final_report
 
 # WHY: short responses often indicate the agent failed silently
 MIN_RESPONSE_LENGTH = 50
@@ -84,7 +85,7 @@ def main() -> None:
 
     agent_type = data.get("agent_type", "unknown")
     agent_id = data.get("agent_id", "unknown")
-    last_message = data.get("last_assistant_message", "")
+    last_message = final_report(data)
     session_id = data.get("session_id", "unknown")
 
     issues: list[str] = []

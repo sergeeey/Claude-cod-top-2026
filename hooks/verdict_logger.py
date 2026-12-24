@@ -48,6 +48,7 @@ if os.environ.get("CLAUDE_INVOKED_BY"):
 
 from lib.discovery import find_file_upward
 from lib.state import file_lock
+from lib.subagent_report import final_report
 
 SCHEMA_VERSION = 1
 
@@ -341,7 +342,8 @@ def main() -> None:
     except (json.JSONDecodeError, EOFError, ValueError):
         sys.exit(0)
 
-    result = extract(str(data.get("last_assistant_message", "") or ""))
+    data["last_assistant_message"] = final_report(data)
+    result = extract(data["last_assistant_message"])
     if result is None:
         sys.exit(0)
     agent, verdict = result
