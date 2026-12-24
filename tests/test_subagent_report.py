@@ -145,3 +145,16 @@ def test_one_report_counts_once_in_iteration_guard(tmp_path):
     _run("iteration_guard.py", _event(tmp_path, resumed, "", **ids), tmp_path)
 
     assert json.loads(state.read_text(encoding="utf-8"))["s"]["count"] == 1
+
+
+@pytest.mark.parametrize(
+    "report", ["Findings above.\nVerdict: BLOCK", "Verdict: BLOCK\n\nSKEPTIC-VERDICT: WEAKENED"]
+)
+def test_sec_auditor_verdict_keeps_its_own_name(tmp_path, report):
+    memory = _project(tmp_path)
+    data = {"agent_type": "sec-auditor", "last_assistant_message": report, "session_id": "s"}
+
+    _run("verdict_logger.py", data, tmp_path)
+
+    records = _records(memory / "verdict_log.jsonl")
+    assert [(r["agent"], r["verdict"]) for r in records] == [("sec-auditor", "BLOCK")]

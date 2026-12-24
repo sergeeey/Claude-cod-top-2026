@@ -368,6 +368,7 @@ def main() -> None:
         if isinstance(declared, str) and declared.strip().lower().replace("_", "-") in (
             "reviewer",
             "security-guard",
+            "sec-auditor",
         ):
             if agent == "skeptic":
                 # a declared reviewer/security-guard run keeps its own verdict format; a
@@ -376,6 +377,8 @@ def main() -> None:
                 if legacy is None:
                     sys.exit(0)
                 agent, verdict = legacy
+                if declared.strip().lower().replace("_", "-") == "sec-auditor":
+                    agent = "sec-auditor"  # shares the "Verdict:" label with security-guard
             else:
                 agent = declared.strip().lower().replace("_", "-")
             break
