@@ -18,7 +18,7 @@ triggers: ["/protect-mcp", "cedar policy", "audit trail", "signed receipts", "mc
 Скил   : protect-mcp
 TL;DR  : Cedar policy enforcement + Ed25519 signed receipts для MCP tool calls
 Вызов  : /protect-mcp, cedar policy, audit trail, mcp governance
-НЕ для : Общий security review (→ /sec-auditor); тест кода на уязвимости (→ /security-guard)
+НЕ для : Общий security review (→ /sec-auditor); тест кода на уязвимости (→ /sec-auditor)
 -->
 
 # Protect-MCP — Policy Enforcement + Signed Receipts
@@ -165,5 +165,5 @@ permit(principal, action, resource);
 ## Связанные скилы
 
 - `sec-auditor` — аудит кода на уязвимости (без policy enforcement)
-- `security-guard` — финансовый security checklist
+- `sec-auditor` — финансовый security checklist
 - `threat-modeling` — STRIDE analysis перед настройкой policies

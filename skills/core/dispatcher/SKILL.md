@@ -64,10 +64,10 @@ research   × hypothesis  → FL Full + EstimandOps + sci-hypothesis + skeptic
 research   × quick-fix   → FL Standard (не Micro — в research даже фикс влияет на выводы)
 data-sci   × experiment  → EstimandOps L0 + проверка на реальных данных + skeptic-triggers
 production × feature      → reviewer + tester(≥80%) + FL Standard
-production × security     → review-squad + security-audit + FL Full
+production × security     → reviewer + sec-auditor + security-audit + FL Full
 production × quick-fix    → FL Micro + reviewer
 MVP        × feature      → builder solo, tests optional (вне Safety Floor), FL Micro
-MVP        × security     → Safety Floor побеждает MVP: review-squad + security-audit, tests обязательны
+MVP        × security     → Safety Floor побеждает MVP: reviewer + sec-auditor + security-audit, tests обязательны
 any        × debug         → hypothesis-arbiter + skeptic (конкурирующие гипотезы)
 any        × refactor      → architect (Step-Back) + reviewer
 ```

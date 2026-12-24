@@ -7,6 +7,7 @@ across 60+ hooks. Splitting by responsibility localizes blast radius.
 See hooks/utils.py for the facade that keeps `from utils import X` working.
 """
 
+import os
 import re
 import subprocess
 import sys
@@ -45,7 +46,7 @@ def run_git(args: list[str], timeout: int = 10, cwd: str | None = None) -> str:
             cwd=cwd,
         )
         return (result.stdout or "").strip()
-    except (subprocess.TimeoutExpired, FileNotFoundError):
+    except (subprocess.TimeoutExpired, FileNotFoundError, NotADirectoryError):
         return ""
 
 
@@ -285,10 +286,16 @@ def extract_command_cwd(command: str) -> str | None:
     for statement in statements[:-1]:  # the last statement can't have anything "after" it
         match = _CD_STATEMENT_RE.match(statement.strip())
         if match:
-            target = next((g for g in match.groups() if g is not None), None)
+            hop = next((g for g in match.groups() if g is not None), None)
+            if hop is None:
+                continue
+            hop = _normalize_gitbash_drive_path(os.path.expanduser(hop))
+            # `cd repo && cd sub` ends in repo/sub, not in ./sub
+            relative = not os.path.isabs(hop) and not hop.startswith(("/", "$"))
+            target = os.path.join(target, hop) if target and relative else hop
     if target is None:
         return None
-    return _normalize_gitbash_drive_path(target)
+    return target
 
 
 def find_file_upward(relative_path: str) -> Path | None:

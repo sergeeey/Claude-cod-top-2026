@@ -69,7 +69,7 @@ TL;DR  : 7-шаговый kill-gate для AI-сгенерированных г�
 **Actions:**
 1. Извлечь все **specific factual claims** из гипотезы (имена, числа, механизмы, ссылки)
 2. Для каждого claim:
-   - `Agent(explorer, prompt="Find primary source for: <claim>")` ИЛИ
+   - `Agent(Explore, prompt="Find primary source for: <claim>")` ИЛИ
    - поиск литературы запрос с конкретными keywords
    - Если AI указал DOI/PMID/arXiv ID — verify через WebFetch
 3. Mark каждый claim:

@@ -115,7 +115,7 @@ TIPS: list[dict] = [
         "tag": "agents",
         "text": "Sub-агенты (Task tool) работают в изолированном контексте.\n"
         "Возвращают только результат — их контекст не засоряет твой.",
-        "next_try": "Попроси Claude использовать 'review-squad' на diff последнего PR.",
+        "next_try": "Попроси Claude запустить reviewer на diff последнего PR.",
     },
     {
         "id": "L3-T03",
@@ -171,8 +171,8 @@ TIPS: list[dict] = [
         "level": 4,
         "tag": "agents",
         "text": "Agent Teams: несколько sub-агентов параллельно через Task tool.\n"
-        "review-squad запускает reviewer + sec-auditor одновременно.",
-        "next_try": "Скажи Claude: 'Используй review-squad для проверки diff последнего коммита'.",
+        "reviewer и sec-auditor можно запустить одновременно.",
+        "next_try": "Скажи Claude: 'Проверь последний коммит через reviewer и sec-auditor'.",
     },
     {
         "id": "L4-T04",
