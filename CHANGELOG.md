@@ -5,6 +5,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Eight agents, and hook gaps found by an audit
+- Removed the `explorer`, `teacher`, `scope-guard`, `security-guard` and `skill-suggester` agents and
+  the three squad files. An upgraded install keeps its copies; the installers name them.
+- Verdicts and subagent reports are read from `SubagentHandback` when the last message is empty.
+- The commit guard denies, instead of crashing or passing silently, when the `cd` target is not a
+  directory.
+- The permission policy now also runs for the PowerShell and Monitor tools: the Bash hard denies, a
+  deny for a recursive forced delete and the ask before reading a secret file. It reads command
+  text, so it is not a sandbox.
+
 ### Windows install instructions
 - New `docs/windows-install.md`: the one tested path (`install.sh` from Git Bash), first use,
   permissions, limits and rollback. The README now sends Windows users there instead of

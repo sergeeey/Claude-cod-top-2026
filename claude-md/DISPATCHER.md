@@ -21,7 +21,7 @@ research   × hypothesis  → FL Full + EstimandOps + sci-hypothesis + skeptic
 research   × quick-fix   → FL Standard (in research even a fix shifts conclusions)
 data-sci   × experiment  → EstimandOps L0 + real-data validation + skeptic-triggers
 production × feature     → reviewer + tester(≥80%) + FL Standard
-production × security    → review-squad + security-audit + FL Full
+production × security    → reviewer + sec-auditor + security-audit + FL Full
 production × quick-fix   → FL Micro + reviewer
 MVP        × feature     → builder solo, tests optional, FL Micro
 any        × debug       → hypothesis-arbiter + skeptic (competing hypotheses)

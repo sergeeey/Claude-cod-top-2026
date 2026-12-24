@@ -52,6 +52,7 @@ import sys
 
 from hook_state import HookState, commit_test_gate_state
 from lib.runtime import hook_main
+from lib.subagent_report import final_report
 
 CAP = 3
 _VERDICT_RE = re.compile(r"VERDICT:\s*(LGTM|NEEDS_WORK|BLOCK)", re.IGNORECASE)
@@ -273,7 +274,7 @@ def _handle_subagent_stop(data: dict) -> None:
     if agent_type not in _CYCLE_AGENTS:
         sys.exit(0)  # only reviewer<->builder verdicts count toward the cap
 
-    message = data.get("last_assistant_message", "")
+    message = final_report(data)
     verdict = _extract_verdict(message)
     if verdict is None:
         sys.exit(0)  # not a reviewer-style output — ignore

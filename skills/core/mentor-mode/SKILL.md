@@ -37,3 +37,6 @@ Explain as if the person is smart but just starting to code.
 ## Gotchas
 - Don't activate for trivial tasks — "rename variable" doesn't need a teaching moment
 - Analogy must come FIRST, then code — reverse order loses the learner
+
+Also (from the former `teacher` agent): name one key takeaway; split a complex concept into 2-3
+parts; never say "obviously" or "just"; take library examples from Context7, not from memory.

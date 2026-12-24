@@ -197,10 +197,10 @@ def wiring_breakdown() -> dict[str, int]:
 _ANCHORS: list[tuple[str, str, tuple[str | None, ...]]] = [
     # README.md
     ("README.md", r"(badge/hooks-)(\d+)(_defined)", (None, "hooks", None)),
-    ("README.md", r"(badge/agents-)(\d+)(_%2B_3_teams)", (None, "agents", None)),
+    ("README.md", r"(badge/agents-)(\d+)(-)", (None, "agents", None)),
     (
         "README.md",
-        r"(Backed by )(\d+)( hooks · )(\d+)( agents \+ 3 teams · )",
+        r"(Backed by )(\d+)( hooks · )(\d+)( agents · )",
         (None, "hooks", None, "agents", None),
     ),
     (
@@ -210,7 +210,7 @@ _ANCHORS: list[tuple[str, str, tuple[str | None, ...]]] = [
     ),
     (
         "README.md",
-        r"(\d+)( agents \+ 3 squads · )(\d+)( skills · )(\d+)( hooks \|)",
+        r"(\d+)( agents · )(\d+)( skills · )(\d+)( hooks \|)",
         ("agents", None, "skills", None, "hooks", None),
     ),
     (
@@ -254,7 +254,7 @@ _ANCHORS: list[tuple[str, str, tuple[str | None, ...]]] = [
     ("README.md", r"(Hooks — )(\d+)( Events)", (None, "events", None)),
     (
         "README.md",
-        r"(agents/\s+)(\d+)( active \+ 3 teams)",
+        r"(agents/\s+)(\d+)( active)",
         (None, "agents", None),
     ),
     ("README.md", r"(rules/\s+)(\d+)( modular rules)", (None, "rules", None)),
@@ -271,7 +271,7 @@ _ANCHORS: list[tuple[str, str, tuple[str | None, ...]]] = [
     # docs/architecture.md
     (
         "docs/architecture.md",
-        r"(\d+)( agents \(\+ 3 teams\) cover:)",
+        r"(\d+)( agents cover:)",
         ("agents", None),
     ),
     (
@@ -299,7 +299,7 @@ _ANCHORS: list[tuple[str, str, tuple[str | None, ...]]] = [
     (
         ".claude-plugin/marketplace.json",
         r"(\d+)( hooks across )(\d+)( events, )(\d+)"
-        r"( agents \+ 3 teams, )(\d+)( skills, 3 MCP profiles)",
+        r"( agents, )(\d+)( skills, 3 MCP profiles)",
         ("hooks", None, "events", None, "agents", None, "skills", None),
     ),
     # root marketplace.json (the 3rd, easy-to-forget copy — caught by
@@ -324,7 +324,7 @@ _ANCHORS: list[tuple[str, str, tuple[str | None, ...]]] = [
     (
         "CITATION.cff",
         r"(Includes )(\d+)( hooks across )(\d+)( event types, )(\d+)"
-        r"( agents\s+\+ 3 teams, )(\d+)( skills, )(\d+)( rule files)",
+        r"( agents, )(\d+)( skills, )(\d+)( rule files)",
         (None, "hooks", None, "events", None, "agents", None, "skills", None, "rules", None),
     ),
     # AGENTS.md -- ADDED 2026-07-24 (external audit): stale project-structure

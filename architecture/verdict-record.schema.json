@@ -15,7 +15,7 @@
       "description": "UTC ISO-8601 timestamp of when the verdict was logged."
     },
     "agent": {
-      "enum": ["reviewer", "security-guard", "skeptic"],
+      "enum": ["reviewer", "sec-auditor", "security-guard", "skeptic"],
       "description": "Which agent issued the verdict. Only agents with a machine-parseable verdict format are covered -- see hooks/verdict_logger.py's honest-scope note."
     },
     "verdict": {
