@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Validation theater guard
+- `validation_theater_guard` now reads Bash `stdout` and `stderr`. It read `output` first, so it
+  stayed silent on real Bash results. Its message no longer offers a `[PILOT-ONLY]` bypass that
+  did not exist. The hook is still not wired by default.
+
 ### Windows install instructions
 - New `docs/windows-install.md`: the one tested path (`install.sh` from Git Bash), first use,
   permissions, limits and rollback. The README now sends Windows users there instead of

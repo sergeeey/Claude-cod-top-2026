@@ -78,7 +78,9 @@ PERFECT_SCORE_PATTERNS: tuple[re.Pattern, ...] = (
     re.compile(
         r"all\s+\d+\s+(?:tests?|cases?|niches?)\s+(?:passed|validated|success)", re.IGNORECASE
     ),
-    re.compile(r"\d+/\d+\s+(?:VALIDATED|SUCCESS|PASSED).*100%", re.IGNORECASE),
+    # WHY the lookbehind: without it a long digits-only output is scanned from every
+    # position, which takes tens of seconds and runs past the hook timeout.
+    re.compile(r"(?<!\d)\d+/\d+\s+(?:VALIDATED|SUCCESS|PASSED).*100%", re.IGNORECASE),
     # WHY: standalone "100%" in validation context (not "100% of X" which is vague)
     re.compile(r"\b100%\s+(?:success|passed|validated|correct|accurate)", re.IGNORECASE),
 )
@@ -360,25 +362,32 @@ def main() -> None:
     elif tool_name == "Bash":
         # Check both the command output and the response
         tool_response = data.get("tool_response", {})
-        output = ""
+        streams: list[str] = []
         if isinstance(tool_response, dict):
-            output = tool_response.get("output", "") or tool_response.get("stderr", "")
-        elif isinstance(tool_response, str):
-            output = tool_response
+            # WHY all three: Claude Code sends Bash results as stdout/stderr. Reading only
+            # "output" (the older shape) left the guard silent on every real Bash call.
+            values = (tool_response.get(key) for key in ("stdout", "output", "stderr"))
+            streams = [str(value) for value in values if value]
+        elif isinstance(tool_response, str) and tool_response:
+            streams = [tool_response]
+        output = "\n".join(streams)
 
         if not output:
             sys.exit(0)
 
         # WHY: Check blocking condition FIRST (critical case) — no length filter
         # Blocking is critical even for short outputs (e.g., "F1=1.000 synthetic")
-        if should_block_validation(output):
+        # WHY stream by stream: on joined text a phrase in one stream could excuse the
+        # other, or sit "near" an unrelated score across the seam.
+        flagged = next((stream for stream in streams if should_block_validation(stream)), None)
+        if flagged:
             # BLOCK: perfect score + synthetic data = validation theater
             session_id = data.get("session_id", "")
             log_hook_trigger(
                 hook_name=HOOK_NAME,
                 trigger_type="perfect_score_synthetic",
                 action="block",
-                sample=output[:200],
+                sample=flagged[:200],
                 session_id=session_id,
             )
             # Print error to stderr so user sees it
@@ -388,8 +397,7 @@ def main() -> None:
                 "result as valid evidence.\n"
                 "Per audit-verification-gate.md: F1=1.000 / 100% on synthetic/mock data "
                 "is validation theater (tautology).\n"
-                "Action required: Use [VERIFIED-REAL] with ≥3 real sources, or invoke /skeptic.\n"
-                "If this is a unit test, mark with [PILOT-ONLY] to bypass.",
+                "Action required: Use [VERIFIED-REAL] with ≥3 real sources, or invoke /skeptic.",
                 file=sys.stderr,
             )
             sys.exit(2)  # Strong signal, not a true block -- PostToolUse fires
