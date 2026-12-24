@@ -178,6 +178,16 @@ core:
     triggers: ["/hd-mavp", "/audit-full", "/hd-mavp-router", "полный аудит утверждения", "комплексная проверка", "глубокий аудит", "выбери режим аудита"]
     tokens: ~200
     type: directory
+    capability:
+      provides: [audit.route]
+      risk_tier: Yellow
+      verification_required: []
+      accepts: [claim_or_project]
+      produces: [audit_status]
+      requires: []
+      preconditions: ['a claim, a piece of code or a project state to audit is given']
+      side_effects: [decision_record mode writes decisions.md]
+      status: experimental
 
   - name: skill-self-update
     kind: methodology
@@ -339,6 +349,16 @@ extensions:
     tokens: ~600
     type: directory
     maturity_evidence: "benchmarks/sci-code-audit/pilot-2026-09-06-result.md -- preregistered blind pilot, 6 real code packets, strict known-defect recall 1/4 for both arms, MCID not met; headline comparative claim NOT supported"
+    capability:
+      provides: [code.trust_audit]
+      risk_tier: Green
+      verification_required: []
+      accepts: [research_code]
+      produces: [layered_verdict]
+      requires: []
+      preconditions: [the active pipeline and the headline claim are named]
+      side_effects: []
+      status: experimental
 
   - name: github-showcase-architect
     kind: utility
@@ -487,6 +507,16 @@ extensions:
     triggers: ["/boyko-novelty-assessment", "проверь новизну", "novelty check", "is this novel", "contribution assessment", "уже было?"]
     tokens: ~400
     type: directory
+    capability:
+      provides: [novelty.verdict]
+      risk_tier: Green
+      verification_required: [source_trace]
+      accepts: [research_idea]
+      produces: [novelty_report]
+      requires: []
+      preconditions: [the novelty claim is frozen before the first search]
+      side_effects: [web search, 'novelty_report.json only when an external script, not shipped here, is used']
+      status: experimental
 
   - name: github-research
     kind: integration
@@ -521,6 +551,16 @@ extensions:
     triggers: ["/experiment-design", "design experiment", "спланируй эксперимент", "ablation study", "experiment blueprint", "research design"]
     tokens: ~500
     type: directory
+    capability:
+      provides: [experiment.plan]
+      risk_tier: Green
+      verification_required: []
+      accepts: [research_plan]
+      produces: [experiment_design]
+      requires: []
+      preconditions: []
+      side_effects: [its script writes experiment_design.json]
+      status: experimental
 
   - name: algorithm-design
     kind: domain
@@ -916,6 +956,16 @@ extensions:
     tokens: ~3800
     effort: high
     type: directory
+    capability:
+      provides: [causal.map, research.package]
+      risk_tier: Green
+      verification_required: []
+      accepts: [research_thesis]
+      produces: [research_package]
+      requires: []
+      preconditions: [the estimand L0 gate is passed]
+      side_effects: [web search]
+      status: experimental
 
   - name: boyko-leverage-map
     kind: methodology
@@ -971,6 +1021,16 @@ extensions:
     tokens: ~1700
     effort: high
     type: directory
+    capability:
+      provides: [system.leverage_points]
+      risk_tier: Green
+      verification_required: []
+      accepts: [system_description]
+      produces: [leverage_map]
+      requires: []
+      preconditions: ['the object, its boundaries and the goal are stated']
+      side_effects: []
+      status: experimental
 
   - name: boyko-goal-expansion-100
     kind: methodology
@@ -1580,6 +1640,16 @@ extensions:
     triggers: [boyko-hypothesis-revival, "найди старые гипотезы", "забытые решения", "sleeping beauty hypothesis", "LBD search", "что было до нас", "старые идеи для проблемы", "поищи в прошлом", "есть ли готовое решение в старых работах"]
     tokens: ~3200
     type: directory
+    capability:
+      provides: [hypothesis.revival_leads]
+      risk_tier: Green
+      verification_required: [source_trace]
+      accepts: [research_problem]
+      produces: [revival_leads]
+      requires: []
+      preconditions: [the feasibility gate is passed]
+      side_effects: [web search and requests to OpenAlex and Semantic Scholar]
+      status: experimental
 
   - name: sci-evidence
     kind: methodology
@@ -1727,6 +1797,16 @@ extensions:
     effort: medium
     type: directory
     maturity_evidence: "skills/extensions/boyko-preflight/SKILL.md -- steps 1-4 dogfooded on two projects (n=2), recall-check step 5 never run on a real task"
+    capability:
+      provides: [session.self_check]
+      risk_tier: Green
+      verification_required: []
+      accepts: [session_start]
+      produces: [preflight_report]
+      requires: []
+      preconditions: []
+      side_effects: []
+      status: experimental
 
   - name: boyko-project-radar
     kind: orchestrator
@@ -2382,6 +2462,16 @@ extensions:
     tokens: ~2000
     effort: medium
     type: directory
+    capability:
+      provides: [measurement.risk_profile]
+      risk_tier: Green
+      verification_required: [skeptic]
+      accepts: [scientific_claim]
+      produces: [measurement_risk_profile]
+      requires: []
+      preconditions: [a claim and its operationalisation are stated]
+      side_effects: []
+      status: experimental
 
   - name: narrow-discovery-engines
     kind: methodology
@@ -2440,6 +2530,16 @@ extensions:
     triggers: [/boyko-capability-audit, откуда возьмётся прирост AI, гипотеза об архитектуре AI-систем, context engineering]
     tokens: ~1250
     type: directory
+    capability:
+      provides: [capability.lever_verdict]
+      risk_tier: Green
+      verification_required: [skeptic]
+      accepts: [capability_hypothesis]
+      produces: [lever_comparison]
+      requires: []
+      preconditions: [the estimand L0 gate is passed]
+      side_effects: [web search]
+      status: experimental
 
   - name: boyko-conditional-futures
     kind: methodology
