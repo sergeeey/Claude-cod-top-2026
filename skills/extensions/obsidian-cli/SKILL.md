@@ -1,10 +1,3 @@
-<!-- BSV — Brief Skill View | поиск: BSV
-Скил   : obsidian-cli
-TL;DR  : Управление Obsidian vault через CLI команды
-Вызов  : 'obsidian cli', 'vault команда'
-НЕ для : GUI операции
--->
-
 ---
 name: obsidian-cli
 description: >
@@ -13,9 +6,15 @@ description: >
   mcpvault MCP server, populate_vault.py script, scripted vault operations.
   Triggers: obsidian cli, obsidian api, obsidian uri, local rest api,
   obsidian mcp, vault automation, obsidian script, obsidian terminal.
-effort: minimal
 tokens: ~250
 ---
+
+<!-- BSV — Brief Skill View | поиск: BSV
+Скил   : obsidian-cli
+TL;DR  : Управление Obsidian vault через CLI команды
+Вызов  : 'obsidian cli', 'vault команда'
+НЕ для : GUI операции
+-->
 
 # Obsidian CLI & Automation
 

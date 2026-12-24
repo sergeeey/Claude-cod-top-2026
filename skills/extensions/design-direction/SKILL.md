@@ -135,7 +135,7 @@ artifact, hand the markup to the code task directly. Some environments also expo
 
 ## Known limits
 
-- **Router:** the static keyword map in `hooks/keyword_router.py` sends the bare word "design" to
+- **Router:** if `hooks/keyword_router.py` is wired (it is not by default), its static keyword map sends the bare word "design" to
   `brainstorming`, so a prompt like "design a landing page" may suggest `/brainstorming`. The longer triggers
   above win when the live trigger index contains them; otherwise invoke this skill explicitly.
 - **Judgment, not proof:** the truthfulness rules cannot detect a misleading image; they tell the author what

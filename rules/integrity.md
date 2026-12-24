@@ -16,7 +16,8 @@ Every factual claim is verified BEFORE being used.
 a paper/preprint/manuscript, a report sent to a client, a PR description
 claiming "ready", a public release, an email with results attached.
 
-**Triggers (soft nudge from `hooks/submission_gate_guard.py` — makes this
+**Triggers (`hooks/submission_gate_guard.py` is dormant — not wired by default — so
+nothing reminds you unless you wire it; when wired it is a soft nudge that makes this
 rule impossible to silently FORGET, not impossible to skip; see note below):**
 - Keywords: "submit", "send", "publish", "ready", "complete", "готово",
   "отправить", "опубликовать", "подаём"

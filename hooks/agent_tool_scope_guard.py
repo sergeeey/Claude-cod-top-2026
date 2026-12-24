@@ -34,24 +34,29 @@ intended users. permission_policy.py's DANGEROUS_PATTERNS is a separate, broader
 Bash-safety gate (dangerous commands for ANY caller); this check is narrower and
 specific to per-agent Write/Edit scope, reusing the same simple substring technique
 permission_policy.py's own CHAIN_OPERATORS already established for redirect detection
-(a bare ">" catches ">", ">>", "1>", "2>" for free; some false positives -- e.g. a
-literal ">" inside a quoted argument -- are accepted, same tradeoff made there. A
+(a bare ">" catches ">", ">>", "1>", "2>" for free; redirects that cannot write a file
+are removed first, see _HARMLESS_REDIRECT_RE; other false positives -- e.g. a literal
+">" inside a quoted argument -- are accepted. A
 false DENY here just makes a read-only agent report findings in text instead of
 writing a file, same cheap fallback boyko-agent already used correctly the first
 time this gap was exercised for real, 2026-08-04.)
 
-Fail-open by design (matches every other hook in this repo's PreToolUse family that
-gates on unresolved identity): if `agent_type` is absent (main session, not a
-subagent), if no matching agent file can be found, or if the frontmatter can't be
-parsed, this hook allows the call rather than guessing. It only denies when it can
-positively confirm the invoking agent's own declared scope excludes the tool being
-used -- a false ALLOW here is no worse than the status quo before this hook existed;
-a false DENY would block a main-session tool call for a reason the main session never
-opted into.
+Unresolved identity is left alone (matches every other hook in this repo's PreToolUse
+family that gates on it): if `agent_type` is absent (main session, not a subagent), if no
+matching agent file can be found, or if the frontmatter can't be parsed, this hook stays
+out of the way rather than guessing. It only denies when it can positively confirm the
+invoking agent's own declared scope excludes the tool being used -- a false DENY would
+block a tool call for a reason the session never opted into.
+
+A crash or an overrun inside a subagent call is the other path and blocks the call
+(`fail_closed=True` and `onFailure: "block"`). The hook never answers "allow" (B2,
+2026-11-27): that would skip the permission prompt and the auto-mode classifier for every
+Bash, Edit and Write call it has no objection to.
 """
 
 from __future__ import annotations
 
+import os
 import re
 from datetime import UTC, datetime
 from pathlib import Path
@@ -111,53 +116,121 @@ _BASH_WRITE_PATTERNS: tuple[str, ...] = (
     "perl -i",
 )
 
+# WHY (2026-12-01, replay of the live log): 805 of 1,055 real denials of Bash calls held no ">" but
+# these two forms, which cannot write a file: a redirect to the literal /dev/null, and one numbered
+# descriptor copied onto another (2>&1). They are removed before the scan. Narrow on purpose:
+# the target must end right there, so /dev/nullx, /dev/null/.., /dev/null$X, /dev/tcp/..., >&name,
+# >|name and >(cmd) are all still seen as writes. Applied to the raw command because a quoted copy
+# of these forms is just as harmless; every other quoted ">" still counts, since quoted text may
+# be run by another shell.
+_END = r"(?=$|[ \t\n;|&()<>])"
+# cmd and PowerShell read /dev/null as an ordinary path: no exemption inside commands that name them
+_OTHER_SHELL_RE = re.compile(r"\b(?:cmd|powershell|pwsh)(?:\.exe)?\b", re.IGNORECASE)
+_HARMLESS_REDIRECT_RE = re.compile(
+    r"(?<![<>\\])(?:&|[0-9])?>>?[ \t]*/dev/null" + _END + r"|(?<![<>&\\])[0-9]?>&[0-9]" + _END
+)
+
 LOG_PATH = Path.home() / ".claude" / "logs" / "agent_tool_scope_guard.jsonl"
 
 _NAME_RE = re.compile(r"^name:\s*(\S+)", re.MULTILINE)
-_TOOLS_RE = re.compile(r"^tools:\s*(.+)$", re.MULTILINE)
+_TOOLS_RE = re.compile(r"^tools:[ \t]*(.*)$", re.MULTILINE)
+_LIST_ITEM_RE = re.compile(r"^\s*-\s+(.*)$")
+_QUOTES = "\"'"
 
 
-def _agent_dirs() -> list[Path]:
-    """Repo-relative `agents/` (dev/test context) first, then the live install."""
-    dirs = []
-    cwd_agents = Path.cwd() / "agents"
-    if cwd_agents.is_dir():
-        dirs.append(cwd_agents)
-    live_agents = Path.home() / ".claude" / "agents"
-    if live_agents.is_dir() and live_agents not in dirs:
-        dirs.append(live_agents)
-    return dirs
+def _agent_dirs(cwd: str | Path | None = None) -> list[Path]:
+    """The folders that can hold the definition in force, the strongest first.
 
+    Claude Code's order (code.claude.com/docs/en/sub-agents): the project's `.claude/agents/`,
+    walking up from the working directory to the repository root, the closest first; then the
+    user's `agents/` (in `CLAUDE_CONFIG_DIR` or `~/.claude`). The managed, `--agents`,
+    `--add-dir` and plugin definitions are not visible to a hook.
 
-def _find_declared_tools(agent_type: str) -> set[str] | None:
-    """Return the set of tool names literally declared in `<agent>.md`'s frontmatter,
-    matched by the frontmatter `name:` field (not filename). None if no match found
-    or frontmatter couldn't be parsed -- callers must treat None as "unknown", not
-    "empty allowlist", to preserve fail-open behavior.
+    WHY a plain `agents/` of the working directory comes last (acceptance 2026-11-29): Claude
+    Code does not load it, yet it was read first, so any file there replaced the real
+    definition. Behind the real ones it can only add a denial for an agent defined nowhere
+    else, which is what this repository's own checkout relies on.
     """
-    for directory in _agent_dirs():
-        for md_file in directory.glob("*.md"):
-            try:
-                text = md_file.read_text(encoding="utf-8", errors="replace")
-            except OSError:
+    start = Path(cwd) if cwd else Path.cwd()
+    home = Path.home()
+    config = os.environ.get("CLAUDE_CONFIG_DIR")
+    user_agents = Path(config) / "agents" if config else home / ".claude" / "agents"
+    dirs: list[Path] = []
+    for folder in (start, *start.parents):
+        if folder == home:
+            break
+        dirs.append(folder / ".claude" / "agents")
+        if (folder / ".git").exists():
+            break
+    dirs += [user_agents, start / "agents"]
+    return [d for d in dict.fromkeys(dirs) if d.is_dir()]
+
+
+def _declared_in(md_file: Path, agent_type: str) -> tuple[bool, set[str] | None]:
+    """(is this the definition of `agent_type`, the tools it declares or None if no line)."""
+    try:
+        text = md_file.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return False, None
+    if not text.startswith("---"):
+        return False, None
+    frontmatter_end = text.find("\n---", 3)
+    frontmatter = text[:frontmatter_end] if frontmatter_end != -1 else text[:2000]
+    name_match = _NAME_RE.search(frontmatter)
+    if not name_match or name_match.group(1).strip().strip(_QUOTES) != agent_type:
+        return False, None
+    return True, _tools_of(frontmatter)
+
+
+def _tools_of(frontmatter: str) -> set[str] | None:
+    """The tools a definition lists, written on one line, as a [flow] list or as "- item"
+    lines, quoted or not. None if there is no tools line."""
+    tools_match = _TOOLS_RE.search(frontmatter)
+    if not tools_match:
+        return None
+    written = [tools_match.group(1)]
+    if not written[0].split("#", 1)[0].strip():
+        written = []
+        for line in frontmatter[tools_match.end() :].lstrip("\r\n").splitlines():
+            if not line.strip() or line.lstrip().startswith("#"):
                 continue
-            if not text.startswith("---"):
-                continue
-            frontmatter_end = text.find("\n---", 3)
-            frontmatter = text[:frontmatter_end] if frontmatter_end != -1 else text[:2000]
-            name_match = _NAME_RE.search(frontmatter)
-            if not name_match or name_match.group(1).strip() != agent_type:
-                continue
-            tools_match = _TOOLS_RE.search(frontmatter)
-            if not tools_match:
-                return None
-            # Strip Agent(...) sub-lists and any trailing inline comment before splitting --
-            # e.g. "Read, Glob, Agent(builder)" must not count "builder" as a declared tool,
-            # and "effort: medium  # comment" (seen in scope-guard.md/skill-suggester.md's own
-            # style) must not leak a comment fragment into the tools set.
-            raw = re.sub(r"Agent\([^)]*\)", "", tools_match.group(1))
-            raw = raw.split("#", 1)[0]
-            return {t.strip() for t in raw.split(",") if t.strip()}
+            item = _LIST_ITEM_RE.match(line)
+            if not item:
+                break
+            written.append(item.group(1))
+    tools: set[str] = set()
+    for part in written:
+        # Strip Agent(...) sub-lists and any trailing inline comment before splitting --
+        # e.g. "Read, Glob, Agent(builder)" must not count "builder" as a declared tool,
+        # and "effort: medium  # comment" (seen in scope-guard.md/skill-suggester.md's own
+        # style) must not leak a comment fragment into the tools set.
+        raw = re.sub(r"Agent\([^)]*\)", "", part).split("#", 1)[0].strip().strip("[]")
+        tools |= {t.strip().strip(_QUOTES).strip() for t in raw.split(",")} - {""}
+    return tools
+
+
+def _find_declared_tools(agent_type: str, cwd: str | None = None) -> set[str] | None:
+    """Return the set of tool names literally declared in `<agent>.md`'s frontmatter,
+    matched by the frontmatter `name:` field (not filename), from the strongest folder that
+    defines the agent (subfolders included). None if no match found or the definition has no
+    tools line -- callers must treat None as "unknown", not "empty allowlist", to preserve
+    fail-open behavior.
+
+    Two files of one name in one folder: Claude Code loads one of them and does not say which,
+    so what either of them leaves out counts as left out.
+    """
+    plain = Path(cwd) / "agents" if cwd else Path.cwd() / "agents"
+    for directory in _agent_dirs(*([cwd] if cwd else [])):
+        # the plain folder can be a large source tree: its own files only
+        files = directory.glob("*.md") if directory == plain else directory.rglob("*.md")
+        found = [_declared_in(f, agent_type) for f in sorted(files)]
+        matches = [tools for is_match, tools in found if is_match]
+        if not matches:
+            continue
+        limited = [t for t in matches if t is not None and not _grants_unrestricted_access(t)]
+        if limited:
+            return set.intersection(*limited)
+        return matches[0]
     return None
 
 
@@ -217,6 +290,18 @@ def _dd_writes_file(command: str) -> bool:
     return False
 
 
+def _without_harmless_redirects(command: str) -> str:
+    """`command` with the redirects that cannot write a file replaced by `;`.
+
+    WHY `;` and not a space (independent review, 2026-12-02): `<<- >/dev/null EOF` became
+    `<<-   EOF`, which the heredoc search reads as a heredoc, so every later line was dropped
+    as its body. After `<<` a `;` cannot start a delimiter, and a `;` adds no write pattern.
+    """
+    if _OTHER_SHELL_RE.search(command):
+        return command
+    return _HARMLESS_REDIRECT_RE.sub(";", command)
+
+
 def _bash_looks_like_write(command: str) -> bool:
     """True if `command` contains an unambiguous file-write pattern. Conservative
     by design -- see _BASH_WRITE_PATTERNS' own WHY comment for the accepted
@@ -246,7 +331,7 @@ def _bash_looks_like_write(command: str) -> bool:
     variant (`shell_command_tokens`, not the narrower `shell_statement_tokens`)
     is safe to use here without permission_policy.py's `curl | bash`-shaped
     caveat."""
-    scan = " ".join(shell_command_tokens(command))
+    scan = " ".join(shell_command_tokens(_without_harmless_redirects(command)))
     if any(pattern in scan for pattern in _BASH_WRITE_PATTERNS):
         return True
     return _dd_writes_file(command)
@@ -268,6 +353,14 @@ def main() -> None:
     if not data:
         return
 
+    agent_type = data.get("agent_type", "")
+    if not agent_type:
+        # Not inside a subagent (or the field wasn't set) -- never gate main-session
+        # tool calls; this hook only enforces per-agent declared scope. Checked before any
+        # analysis: a slow or failed run blocks the call, so it must not run where it has
+        # nothing to say.
+        return  # no decision: the native permission flow decides
+
     tool_name = data.get("tool_name", data.get("tool", ""))
 
     bash_write_command: str | None = None
@@ -276,46 +369,33 @@ def main() -> None:
         if not _bash_looks_like_write(command):
             # Plain read-only Bash (git/gh checks, grep, ls, ...) -- never gated,
             # for any agent. See module docstring's Scope section for why.
-            emit_permission_decision(decision="allow")
-            return
+            return  # no decision: the native permission flow decides
         bash_write_command = command
     elif tool_name not in GATED_TOOLS:
-        emit_permission_decision(decision="allow")
-        return
+        return  # no decision: the native permission flow decides
 
-    agent_type = data.get("agent_type", "")
-    if not agent_type:
-        # Not inside a subagent (or the field wasn't set) -- never gate main-session
-        # tool calls; this hook only enforces per-agent declared scope.
-        emit_permission_decision(decision="allow")
-        return
-
-    declared = _find_declared_tools(agent_type)
+    declared = _find_declared_tools(agent_type, data.get("cwd"))
     if declared is None:
         # Unknown agent (plugin-scoped name, no matching file, unparsable frontmatter)
         # -- fail open, don't guess.
-        emit_permission_decision(decision="allow")
-        return
+        return  # no decision: the native permission flow decides
 
     if _grants_unrestricted_access(declared):
         # "tools: All tools" (or "All"/"*") declares no restriction at all --
         # see _grants_unrestricted_access's own WHY comment for the real
         # incident this fixes.
-        emit_permission_decision(decision="allow")
-        return
+        return  # no decision: the native permission flow decides
 
     if bash_write_command is not None:
         # The permission being checked is Write/Edit capability (the thing that
         # actually authorizes file mutation), not literal "Bash" -- Bash itself is
         # almost always declared, for legitimate read-only use.
         if "Write" in declared or "Edit" in declared:
-            emit_permission_decision(decision="allow")
-            return
+            return  # no decision: the native permission flow decides
         effective_tool = "Bash (file-write pattern)"
     else:
         if tool_name in declared:
-            emit_permission_decision(decision="allow")
-            return
+            return  # no decision: the native permission flow decides
         effective_tool = tool_name
 
     reason = (
@@ -339,9 +419,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    # WHY fail_closed=False: unlike permission_policy.py (which exists specifically to
-    # deny known-dangerous Bash), this hook's job is a narrow, additive scope check on
-    # top of whatever the platform already grants. If IT crashes or times out, falling
-    # back to the platform's existing (pre-this-hook) behavior is strictly safer than
-    # blocking every Edit/Write call in the whole session on this hook's own failure.
-    hook_main(main, fail_closed=False)
+    # WHY fail_closed=True (owner decision 2026-11-30; before, a crash or an overrun let the
+    # call through): a guard that did not finish has not looked at the call. A call outside a
+    # subagent returns before any analysis, and an agent it cannot identify is still left to
+    # the native permission flow.
+    hook_main(main, fail_closed=True)

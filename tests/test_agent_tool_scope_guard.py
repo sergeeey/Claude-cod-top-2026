@@ -8,6 +8,7 @@ hook exists to close.
 
 import io
 import json
+from pathlib import Path
 
 import agent_tool_scope_guard
 import pytest
@@ -19,6 +20,94 @@ from agent_tool_scope_guard import (
 )
 
 pytestmark = pytest.mark.security
+
+
+@pytest.fixture(autouse=True)
+def _no_installed_agents(monkeypatch, tmp_path_factory):
+    # these tests read the repository's own agents/; definitions installed on the machine
+    # outrank that folder (tests/test_agent_tool_scope_guard_discovery.py covers the order)
+    home = tmp_path_factory.mktemp("home")
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    # the log path is fixed when the module is imported: without this, every denial below was
+    # appended to the live ~/.claude/logs of whoever ran the tests (found 2026-12-01)
+    monkeypatch.setattr(agent_tool_scope_guard, "LOG_PATH", home / "logs" / "scope.jsonl")
+
+
+# a redirect that cannot write a file: the literal /dev/null target, or one numbered descriptor
+# copied onto another. 76% of the real denials of Bash calls were only these.
+HARMLESS = [
+    "ls 2>/dev/null",
+    "ls 2> /dev/null",
+    "mytool >/dev/null",
+    "mytool >>/dev/null",
+    "mytool 1>/dev/null 2>&1",
+    "mytool &>/dev/null; echo ok",
+    "ruff check . 2>&1 | tail -5",
+    "echo problem >&2",
+    "find . -name a 2>/dev/null && ls",
+    "(ls 2>/dev/null)",
+    "cd repo && python -m pytest -q 2>&1",
+    "mytool >/dev/null|head",
+]
+
+# everything that merely looks like one of those must stay a write
+STILL_A_WRITE = [
+    "echo x > report.md",
+    "echo x >> report.md",
+    "ls 2>errors.log",
+    "echo x >/dev/nullx",
+    "echo x >/dev/null/../tmp/x",
+    "echo x >/dev/tcp/host/80",
+    "echo x >&out.txt",
+    "echo x >& out.txt",
+    "echo x >&$fd",
+    "echo x 2>&1>out",
+    "echo x >&2>out",
+    "echo x >&10x",
+    "exec 3>trace.log",
+    "cat >|out",
+    "echo x &>out",
+    'cat >"$target"',
+    "cat >$(mktemp)",
+    "cat > >(tee log)",
+    "echo x >/dev/null$SUFFIX",
+    "echo x >/dev/null'x'",
+    'echo x >/dev/null"x"',
+    "echo x >/dev/null{,x}",
+    "echo x >/dev/null*",
+    "echo x >/dev/null\\\nx",
+    "echo x >/dev/null\rx",
+    "echo x \\>/dev/null",
+    "bash -c 'cat > out' 2>/dev/null",
+    'sh -c "cat >out" 2>&1',
+    "echo '>' x",
+    "t'e'e out 2>/dev/null",
+    "cp a b 2>/dev/null",
+    "mv a b 2>&1",
+    "sed -i s/a/b/ f >/dev/null",
+    "dd of=out 2>/dev/null",
+    "curl -o out url 2>/dev/null",
+    "cat <<EOF >out 2>&1\nbody\nEOF",
+    # removing the redirect must not turn the text before it into a heredoc that hides
+    # the lines after it (found by the independent review, 2026-12-02)
+    'echo "<<- >/dev/null EOF"\necho x > f',
+    'echo "<< 2>&1 X"\ncp a b',
+    # in cmd and PowerShell /dev/null is an ordinary path
+    'cmd //c "echo x >/dev/null "',
+    'powershell -c "echo x > /dev/null;"',
+    'pwsh -Command "echo x >/dev/null"',
+]
+
+
+class TestHarmlessRedirects:
+    @pytest.mark.parametrize("command", HARMLESS)
+    def test_a_redirect_that_cannot_write_a_file_is_not_a_write(self, command):
+        assert not _bash_looks_like_write(command)
+
+    @pytest.mark.parametrize("command", STILL_A_WRITE)
+    def test_anything_else_stays_a_write(self, command):
+        assert _bash_looks_like_write(command)
 
 
 class TestFindDeclaredTools:
@@ -87,7 +176,7 @@ class TestBashLooksLikeWrite:
     def test_redirect_variants(self):
         assert _bash_looks_like_write("echo hi > file.txt")
         assert _bash_looks_like_write("echo hi >> file.txt")
-        assert _bash_looks_like_write("cmd 1> out.log")
+        assert _bash_looks_like_write("mytool 1> out.log")
         assert _bash_looks_like_write("cmd 2> err.log")
 
     def test_tee_cp_mv_sed(self):
@@ -215,7 +304,8 @@ class TestMain:
         buf = StringIO()
         monkeypatch.setattr("sys.stdout", buf)
         main()
-        return json.loads(buf.getvalue())
+        # silence means: no decision, the native permission flow decides (B2)
+        return json.loads(buf.getvalue()) if buf.getvalue().strip() else {}
 
     def test_boyko_agent_edit_denied(self, monkeypatch):
         result = self._call_main(
@@ -234,12 +324,12 @@ class TestMain:
         result = self._call_main(
             monkeypatch, {"agent_type": "builder", "tool_name": "Edit", "tool_input": {}}
         )
-        assert result["hookSpecificOutput"]["permissionDecision"] == "allow"
+        assert result == {}
 
     def test_no_agent_type_allowed(self, monkeypatch):
         # Main session, not a subagent -- must never be gated.
         result = self._call_main(monkeypatch, {"tool_name": "Edit", "tool_input": {}})
-        assert result["hookSpecificOutput"]["permissionDecision"] == "allow"
+        assert result == {}
 
     def test_all_tools_frontmatter_allows_edit_end_to_end(self, monkeypatch, tmp_path):
         """Hermetic reproduction of the real 2026-09-02 incident: an agent
@@ -258,14 +348,14 @@ class TestMain:
             monkeypatch,
             {"agent_type": "unrestricted-test-agent", "tool_name": "Edit", "tool_input": {}},
         )
-        assert result["hookSpecificOutput"]["permissionDecision"] == "allow"
+        assert result == {}
 
     def test_bash_with_no_command_allowed(self, monkeypatch):
         # Empty tool_input (no command field) must not crash or false-positive.
         result = self._call_main(
             monkeypatch, {"agent_type": "boyko-agent", "tool_name": "Bash", "tool_input": {}}
         )
-        assert result["hookSpecificOutput"]["permissionDecision"] == "allow"
+        assert result == {}
 
     def test_bash_readonly_command_allowed_for_readonly_agent(self, monkeypatch):
         # THE critical negative control: boyko-agent's real, legitimate use of
@@ -278,7 +368,7 @@ class TestMain:
                 "tool_input": {"command": "git log --oneline -20"},
             },
         )
-        assert result["hookSpecificOutput"]["permissionDecision"] == "allow"
+        assert result == {}
 
     def test_bash_redirect_denied_for_readonly_agent(self, monkeypatch):
         # The gap this whole change closes: echo/redirect from an agent with no
@@ -317,14 +407,14 @@ class TestMain:
                 "tool_input": {"command": "echo done > status.txt"},
             },
         )
-        assert result["hookSpecificOutput"]["permissionDecision"] == "allow"
+        assert result == {}
 
     def test_unknown_agent_fails_open(self, monkeypatch):
         result = self._call_main(
             monkeypatch,
             {"agent_type": "totally-unknown-agent-xyz", "tool_name": "Edit", "tool_input": {}},
         )
-        assert result["hookSpecificOutput"]["permissionDecision"] == "allow"
+        assert result == {}
 
     def test_reviewer_edit_denied(self, monkeypatch):
         result = self._call_main(

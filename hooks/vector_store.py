@@ -377,11 +377,33 @@ def _get_chroma_collection():  # type: ignore[return]
 
 
 def _get_embedder():  # type: ignore[return]
-    """Return SentenceTransformer model or None if not installed."""
+    """Return the SentenceTransformer model from the local cache, or None.
+
+    WHY local only: this runs inside session hooks. Loading by model name makes the
+    library download about 90 MB from Hugging Face on first use, which the user never
+    asked for (seen 2026-12-05 in a clean test profile). The cached folder is resolved
+    first, without the network; if it is absent the caller falls back to TF-IDF.
+    To opt in, load the model once yourself, which downloads it:
+    python -c "from sentence_transformers import SentenceTransformer as S; S('all-MiniLM-L6-v2')"
+
+    WHY allow_patterns: huggingface_hub 1.22+ rejects a cached snapshot that lacks any
+    repository file it expects. The repository also holds ONNX, TF and other copies of
+    the weights that a normal load never fetches; asking for one small file keeps a
+    usable cache usable.
+    """
     try:
+        from huggingface_hub import snapshot_download
+
+        local_dir = snapshot_download(
+            "sentence-transformers/all-MiniLM-L6-v2",
+            local_files_only=True,
+            cache_dir=os.environ.get("SENTENCE_TRANSFORMERS_HOME"),
+            allow_patterns=["modules.json"],
+        )
+        # Imported only now: it pulls in torch, which costs seconds inside a hook.
         from sentence_transformers import SentenceTransformer
 
-        return SentenceTransformer("all-MiniLM-L6-v2")
+        return SentenceTransformer(local_dir)
     except Exception:
         return None
 

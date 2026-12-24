@@ -1,10 +1,3 @@
-<!-- BSV — Brief Skill View | поиск: BSV
-Скил   : raw-to-wiki
-TL;DR  : Заметки из raw/ → структурированная wiki автоматически
-Вызов  : Автоматически при Stop; `raw note:`
-НЕ для : Уже структурированные документы
--->
-
 ---
 name: raw-to-wiki
 description: >
@@ -12,9 +5,15 @@ description: >
   ALWAYS drop .md files into ~/.claude/memory/raw/ — auto-converts to wiki entries.
   Triggers: raw note, capture, inbox, quick note, wiki, raw to wiki.
   [STATUS: review] [CONFIDENCE: high] [REVIEWED: 2026-04-09]
-effort: minimal
 tokens: ~200
 ---
+
+<!-- BSV — Brief Skill View | поиск: BSV
+Скил   : raw-to-wiki
+TL;DR  : Заметки из raw/ → структурированная wiki автоматически
+Вызов  : Автоматически при Stop; `raw note:`
+НЕ для : Уже структурированные документы
+-->
 
 # Raw → Wiki Pipeline
 
