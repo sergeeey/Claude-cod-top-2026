@@ -364,9 +364,6 @@ Modes are **additive** — `ralph security audit` = Persistent mode + security-a
 
 ## 8 Agents
 
-> A copy install (`install.sh` without `--link`) does not copy `agents/teams/`; to use the three
-> teams, copy the three files from `agents/teams/` into `~/.claude/agents/`.
-
 ```
 ╔══════════════════════════════════════════════════════════╗
 ║  STRATEGIC — Opus                                        ║
