@@ -84,7 +84,7 @@ If score >= 9 → acknowledge: "Claude got this right."
 
 - 53 Python hooks that intercept Claude Code events
 - 38 skills (slash commands)
-- 14 agents
+- 8 agents
 - Hooks use `utils.py` shared library
 - Critical anti-pattern: `async_wrapper` + `emit_hook_result` = silent failure
 - All hooks need `CLAUDE_INVOKED_BY` recursion guard

@@ -143,7 +143,7 @@ After an option is chosen:
 ## Workflow Integration
 
 - **Plan-First Protocol:** brainstorming = Design phase between Explore and Plan
-- **Scope Guard:** if brainstorming goes beyond MVP — call scope-guard
+- **Scope Guard:** if brainstorming goes beyond MVP — apply `/snr` Scope Gate
 - **Architect agent:** for complex architectural brainstorming — delegate to architect
 
 ## Gotchas

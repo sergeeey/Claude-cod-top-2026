@@ -11,7 +11,7 @@ Contains:
 - Workflow (80/20, Plan-First, Stuck Detection)
 - Self-Review (4-point checklist for plans and 1-2 file changes)
 - Integrity (confirmation required for irreversible operations)
-- Agents (13 active: 5 core + 8 extended, plus 3 teams)
+- Agents (8 active)
 - Evidence Policy (short version)
 - Pointers to the modular rules
 
@@ -41,7 +41,7 @@ Each skill has YAML frontmatter with lifecycle:
 ### Layer 4: Agents (Green Zone)
 **Cost**: agent names and descriptions are listed in the Agent tool's description on every message; an agent's full definition is read only when it is called.
 
-13 agents (+ 3 teams) cover: architecture, code, review, tests, search, security, learning, verification.
+8 agents cover: architecture, code, review, tests, search, security, learning, verification.
 
 ### Layer 5: Hooks (Free Zone)
 **Cost**: 0 tokens. Executed as OS processes, consume no context.

@@ -1051,13 +1051,21 @@ sync_global_skills() {
 
 # --- Layer 6: Agents ---
 install_agents() {
-    info "Installing: agents (13 agents)"
+    info "Installing: agents (8 agents)"
     if [ "$LINK_MODE" = true ]; then
         safe_link_dir "$SCRIPT_DIR/agents" "$CLAUDE_DIR/agents"
         return
     fi
     _run mkdir -p "$CLAUDE_DIR/agents"
     safe_copy_dir "$SCRIPT_DIR/agents" "$CLAUDE_DIR/agents" "*.md"
+    # Copying never removes: an upgraded install keeps agents this repo has retired.
+    local old
+    for old in explorer teacher scope-guard security-guard skill-suggester \
+        teams/build-squad teams/review-squad teams/research-squad; do
+        if [ -f "$CLAUDE_DIR/agents/$old.md" ]; then
+            info "Retired agent still installed (remove it if unmodified): $CLAUDE_DIR/agents/$old.md"
+        fi
+    done
 }
 
 # --- Layer 7: MCP Profiles ---

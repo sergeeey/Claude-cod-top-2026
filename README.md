@@ -11,7 +11,7 @@
   &nbsp;
   <img src="https://img.shields.io/badge/hooks-103_defined-00f5ff?style=flat-square" alt="Hooks"/>
   &nbsp;
-  <img src="https://img.shields.io/badge/agents-13_%2B_3_teams-ff2d78?style=flat-square" alt="Agents"/>
+  <img src="https://img.shields.io/badge/agents-8-ff2d78?style=flat-square" alt="Agents"/>
   &nbsp;
   <img src="https://img.shields.io/badge/Tests-5500%2B-00ff9f?style=flat-square" alt="Tests"/>
   &nbsp;
@@ -60,7 +60,7 @@
 </p>
 
 <p align="center">
-  <sub>Backed by 103 hooks · 13 agents + 3 teams · 5500+ tests · 88% coverage · MIT</sub>
+  <sub>Backed by 103 hooks · 8 agents · 5500+ tests · 88% coverage · MIT</sub>
 </p>
 
 <p align="center">
@@ -108,7 +108,7 @@ fits alongside tools like memory layers, skill catalogs, and multi-agent framewo
 | Path | What you get | Command |
 |------|-------------|---------|
 | **Evidence Only** | `[VERIFIED]` markers + anti-hallucination | `--profile=minimal` |
-| **Daily Driver** | + 103 hooks + 13 agents + all 158 skills (66 of the hooks are wired), all rules, PII redaction | `--profile=standard` |
+| **Daily Driver** | + 103 hooks + 8 agents + all 158 skills (66 of the hooks are wired), all rules, PII redaction | `--profile=standard` |
 | **Full Setup** | + MCP profiles + memory templates | `--profile=full` |
 
 **Minimal path (recommended to start):** installs just 3 files — `CLAUDE.md`, `integrity.md`, `security.md`. No hooks, no agents, no complexity. Add more when you need it.
@@ -150,9 +150,9 @@ git clone https://github.com/sergeeey/Claude-cod-top-2026.git && cd Claude-cod-t
 > `statusLine` settings of `hooks/settings.json`; `install.sh` does. The end-to-end check on Windows
 > ran `install.sh`, not the plugin: on Windows, prefer `install.sh` from Git Bash.
 >
-> **On Windows,** the plugin adds no `Bash(...)` deny rules, so the PowerShell tool can stay on, and
-> no plugin hook that checks shell commands matches it: commands run through PowerShell are not
-> checked, the commit guard included.
+> **On Windows,** the plugin adds no `Bash(...)` deny rules, so the PowerShell tool can stay on. Only
+> the permission policy checks what runs there (its hard denies and the ask before reading a secret
+> file); the other shell hooks, the commit guard included, do not.
 
 > **The plugin's hooks need** Python 3.11 or later on the `PATH` Claude Code starts with, and on
 > Windows also Git Bash. Without either, **no plugin hook runs, the protective ones included**;
@@ -249,9 +249,9 @@ How this differs from a setup that is one `CLAUDE.md` file:
 | **MCP failures** | session hangs | CircuitBreaker — blocks calls to a failing server, retries after 60s |
 | **Prompt injection** | no protection | InputGuard — 8 categories, scanning MCP tool inputs (built-in tools are trusted); 3 categories block on a single match, the other 5 block only once matches accumulate (details in the table below) |
 | **PII leakage** | hope for the best | 12 regex patterns + auto-redact |
-| **Code review** | optional | review-squad — parallel reviewer + sec-auditor |
+| **Code review** | optional | parallel reviewer + sec-auditor |
 | **Permissions** | ask for everything | `permission_policy` PreToolUse hook — denies listed dangerous Bash commands and asks on some direct reads of secret-looking files (`cat .env`, the Read and Grep tools; not `cd app && cat .env` or `grep KEY .env`); it never allows. The shipped `settings.json` allows `Bash(*)`, so other commands run without a prompt |
-| **Agent memory** | stateless | 7 agents with persistent memory across sessions |
+| **Agent memory** | stateless | 5 agents with persistent memory across sessions |
 | **Tests** | "I'll write them later" | 5500+ tests, TDD-first, Test Protection hard rule, security-critical slice reported separately via `scripts/reliability_vector.py` (never averaged into the general pass rate) |
 
 ---
@@ -262,7 +262,7 @@ How this differs from a setup that is one `CLAUDE.md` file:
 
 | | **This config** |
 |---|---|
-| **Surface** | 13 agents + 3 squads · 158 skills · 103 hooks |
+| **Surface** | 8 agents · 158 skills · 103 hooks |
 
 **Use this config if:**
 - **"Validation Theater" is a $$$ risk for you, not abstract** — the Evidence Policy and the Audit Verification Gate are rules the model reads. They shape its behaviour probabilistically and block nothing
@@ -360,24 +360,24 @@ Modes are **additive** — `ralph security audit` = Persistent mode + security-a
 
 ---
 
-## 13 Agents + 3 Teams
+## 8 Agents
 
 ```
 ╔══════════════════════════════════════════════════════════╗
 ║  STRATEGIC — Opus                                        ║
-║  boyko-agent(memory:user)  architect sec-auditor teacher  ║
+║  boyko-agent(memory:user)  architect  sec-auditor        ║
 ╠══════════════════════════════════════════════════════════╣
 ║  WORKHORSE — Sonnet                                      ║
-║  builder(worktree)  tester(worktree)  explorer  reviewer  ║
+║  builder(worktree)  tester  reviewer  verifier  fe-mentor║
 ╠══════════════════════════════════════════════════════════╣
-║  TEAMS — parallel execution                              ║
-║  review-squad  →  reviewer + sec-auditor (parallel)      ║
-║  build-squad   →  builder  + tester     (isolated wt)    ║
-║  research-squad →  explorer + verifier  (search+verify)  ║
+║  PAIRS — two Agent calls, not agent types                ║
+║  reviewer + sec-auditor   (parallel)                     ║
+║  builder  → tester        (implement, then test)         ║
+║  Explore  → verifier      (search, then verify)          ║
 ╚══════════════════════════════════════════════════════════╝
 ```
 
-7 agents with **persistent memory** (`security-guard`, not in the diagram, is one of them) · 2 agents with **worktree isolation** · Sonnet-first, Opus escalation only
+5 agents with **persistent memory** · 1 agent with **worktree isolation** · Sonnet-first, Opus escalation only
 
 ---
 
@@ -519,12 +519,11 @@ Claude-cod-top-2026/
 │   ├── statusline.py              Terminal status bar
 │   └── ...                        the other hooks
 │
-├── agents/                        13 active + 3 teams
+├── agents/                        8 active
 │   ├── navigator.md               boyko-agent — Strategic (Opus, memory:user)
 │   ├── builder.md                 Code (Sonnet, worktree)
 │   ├── reviewer.md                Review (Sonnet, memory:project)
 │   ├── sec-auditor.md             Security (Opus, memory:project)
-│   └── teams/                     review-squad · build-squad · research-squad
 │
 ├── skills/
 │   ├── core/                      12 universal skills

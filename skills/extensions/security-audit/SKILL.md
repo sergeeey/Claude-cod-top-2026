@@ -75,3 +75,19 @@ Adapt the checklists below to your region's regulations and PII formats.
 ## Gotchas
 - Run BEFORE commit, not after — post-commit security is post-mortem security
 - IIN/BIN patterns are KZ-specific — adapt regex for other jurisdictions
+
+## Release checks (moved from the security-guard agent)
+
+CRITICAL (block the commit):
+- [ ] National IDs or account numbers in logs (`grep -rE "national_id|account" --include="*.py"`)
+- [ ] SQL without parameterisation
+- [ ] Hardcoded credentials (`grep -rE "password|secret|token" --include="*.py"`)
+- [ ] Open endpoints without auth
+- [ ] `.env` files tracked in git (`git ls-files | grep "\.env"`)
+
+HIGH (fix before deploy):
+- [ ] Input validation via Pydantic
+- [ ] Rate limiting on public endpoints
+- [ ] Sensitive data in error messages
+
+Report: `CRITICAL [N]` list, `HIGH [N]` list, `OK` (what was checked and is clean), then the verdict line.
