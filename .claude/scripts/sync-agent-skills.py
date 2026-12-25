@@ -193,7 +193,8 @@ def sync_agent(
     if not skills:
         return []  # No skills to sync
 
-    agent_bundle_dir = agent_path.parent / agent_name / "bundled-skills"
+    # outside agents/: Claude Code registers every .md under it as an agent
+    agent_bundle_dir = agent_path.parent.parent / "agent-bundles" / agent_name
 
     results = []
     for skill_name in skills:

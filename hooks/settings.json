@@ -138,6 +138,17 @@
     ],
     "PreToolUse": [
       {
+        "matcher": "PowerShell|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "__PYTHON_CMD__ __CLAUDE_HOME__/hooks/permission_policy.py",
+            "timeout": 5,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
         "matcher": "Bash|Read|Grep|Glob",
         "hooks": [
           {
@@ -691,7 +702,7 @@
       "permission_policy PreToolUse hook auto-decides safe/dangerous Bash commands before the prompt",
       "security_verify auto-warns on .env/auth/payment file edits",
       "webhook_notify sends Slack/Telegram alerts on session events",
-      "Agent Teams: review-squad = reviewer + sec-auditor in parallel",
+      "reviewer + sec-auditor can run in parallel",
       "Persistent agent memory — reviewer remembers codebase patterns between sessions"
     ],
     "excludeDefault": false

@@ -13,7 +13,7 @@
 | **Agent** | [agents/example-agent.md](agents/example-agent.md) | Create custom agents (builder, reviewer, analyzer) |
 | **Hook** | [hooks/example-hook.py](hooks/example-hook.py) | Intercept events (validation, logging, routing) |
 | **Skill** | Skills are markdown files in `~/.claude/skills/` | Add reusable capabilities |
-| **Team** | [agents/teams/build-squad.md](agents/teams/build-squad.md) | Coordinate multiple agents |
+| **Pairs** | [skills/core/agent-teams/SKILL.md](../skills/core/agent-teams/SKILL.md) | Coordinate multiple agents |
 
 ---
 
@@ -137,7 +137,7 @@ Implement feature + tests in parallel (2x faster than sequential).
 
 1. **Copy template:**
    ```bash
-   cp agents/teams/build-squad.md agents/teams/my-squad.md
+   # add a row to the pairs table in skills/core/agent-teams/SKILL.md
    ```
 
 2. **Define members:**
@@ -186,16 +186,15 @@ Multiple agents need same skill (e.g., `security-audit`). Keep it DRY.
    # agents/sec-auditor.md
    skills: [security-audit]
    
-   # agents/security-guard.md
+   # agents/reviewer.md
    skills: [security-audit]
    ```
 
 3. **Sync skills to agents:**
    ```bash
    python scripts/sync-agent-skills.py
-   # Copies skill to agents/sec-auditor/bundled-skills/
-   #                  agents/security-guard/bundled-skills/
-   ```
+   # Copies skill to agent-bundles/sec-auditor/
+      ```
 
 4. **Detect drift:**
    ```bash
@@ -381,7 +380,7 @@ Have a useful pattern? Add it as an example:
 - **Agents:** See `agents/*.md` for production examples
 - **Hooks:** See `hooks/*.py` for production examples
 - **Skills:** See `~/.claude/skills/` for available skills
-- **Teams:** See `agents/teams/*.md` for coordination patterns
+- **Pairs:** See `skills/core/agent-teams/SKILL.md` for coordination patterns
 - **Scripts:** See `scripts/sync-agent-skills.py`, `scripts/validate-hooks.py`
 
 ---

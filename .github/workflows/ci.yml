@@ -571,10 +571,10 @@ jobs:
           check_pattern "hooks-defined"       "$ACTUAL_HOOKS" '.*badge/([0-9]+)_hooks-defined.*'
 
           # Agent TOTAL patterns (must == ACTUAL_AGENTS)
-          check_pattern "agents badge"        "$ACTUAL_AGENTS" '.*agents-([0-9]+)_%2B_3_teams.*'
+          check_pattern "agents badge"        "$ACTUAL_AGENTS" '.*badge/agents-([0-9]+)-.*'
           check_pattern "Backed-by agents"    "$ACTUAL_AGENTS" '.*Backed by [0-9]+ hooks · ([0-9]+) agents.*'
           check_pattern "profile-table agents" "$ACTUAL_AGENTS" '.*\+ ([0-9]+) agents \+.*'
-          check_pattern "compare-table agents" "$ACTUAL_AGENTS" '.*\| ([0-9]+) agents \+ 3 squads.*'
+          check_pattern "compare-table agents" "$ACTUAL_AGENTS" '.*\| ([0-9]+) agents · .*'
 
           # Skills TOTAL patterns (must == ACTUAL_SKILLS)
           # WHY (2026-07-17): these 2 lines drifted to "123 skills" while actual was
@@ -583,7 +583,7 @@ jobs:
           # such gate existed for these 2 mentions. Same "adjective/rephrase evades
           # the pattern" risk as the hooks/agents patterns above -- these are the
           # missing "Skills TOTAL" counterpart to those two sections.
-          check_pattern "compare-table skills" "$ACTUAL_SKILLS" '.*agents \+ 3 squads · ([0-9]+) skills.*'
+          check_pattern "compare-table skills" "$ACTUAL_SKILLS" '.*agents · ([0-9]+) skills.*'
           check_pattern "profile-table skills" "$ACTUAL_SKILLS" '.*all ([0-9]+) skills.*'
 
           # WHY (2026-06-12): README file-tree section (├── rules/ N ...) was ungated

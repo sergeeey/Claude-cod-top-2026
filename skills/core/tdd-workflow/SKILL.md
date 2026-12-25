@@ -127,3 +127,19 @@ This skill extends the base rules from `@~/.claude/rules/testing.md`:
 ## Gotchas
 - Write tests BEFORE implementation — tests after code test implementation, not requirements
 - Never weaken a test to make it pass — fix the code, not the test
+
+## Requirement checklist (FR/NFR, ARCHCODE taxonomy — Han et al. 2024)
+
+Map each test to exactly ONE requirement below, not a vague "extra coverage" test.
+
+| Category | Type | What to check |
+|---|---|---|
+| Input/Output Conditions | FR | Valid input → valid output, matches the declared contract |
+| Expected Behavior | FR | Core operation for typical inputs — the happy path |
+| Edge Cases | FR | Empty, None, 0, max size, boundary values |
+| Time Performance | NFR | Algorithmic complexity matches spec (or no regression vs baseline) |
+| Robustness | NFR | Invalid input rejected cleanly, no silent wrong result |
+| Maintainability | NFR | Flag if one function needs >5 branches to test |
+| Reliability | NFR | No unhandled exception for any tested input, valid or invalid |
+
+Skip categories that do not apply rather than inventing a test to fill the row.
