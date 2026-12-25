@@ -227,6 +227,8 @@ _ANCHORS: list[tuple[str, str, tuple[str | None, ...]]] = [
     # each is a registered hook definition in hooks/registry.yaml.
     ("README.md", r"(badge/)(\d+)(_hooks-defined)", (None, "hooks", None)),
     ("README.md", r'(alt=")(\d+)( hooks defined")', (None, "hooks", None)),
+    # "Start Here" table: said 88 wired while the breakdown below said 66.
+    ("README.md", r"(\()(\d+)( of the hooks are wired\))", (None, "hooks_wired", None)),
     # The BREAKDOWN of that total (see wiring_breakdown()): prose and badge title.
     (
         "README.md",

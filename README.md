@@ -108,7 +108,7 @@ fits alongside tools like memory layers, skill catalogs, and multi-agent framewo
 | Path | What you get | Command |
 |------|-------------|---------|
 | **Evidence Only** | `[VERIFIED]` markers + anti-hallucination | `--profile=minimal` |
-| **Daily Driver** | + 103 hooks + 8 agents + all 158 skills (88 of the hooks are wired), all rules, PII redaction | `--profile=standard` |
+| **Daily Driver** | + 103 hooks + 8 agents + all 158 skills (66 of the hooks are wired), all rules, PII redaction | `--profile=standard` |
 | **Full Setup** | + MCP profiles + memory templates | `--profile=full` |
 
 **Minimal path (recommended to start):** installs just 3 files — `CLAUDE.md`, `integrity.md`, `security.md`. No hooks, no agents, no complexity. Add more when you need it.
