@@ -9,6 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
@@ -372,3 +374,312 @@ def test_fallback_does_not_blow_up_on_blank_line_runs():
     for rx in brc._FALLBACK:
         rx.search(text)
     assert time.perf_counter() - t0 < 0.5
+
+
+# ---- identity: one row per DISTINCT study (repo + path); exact copies merged; renamed copies flagged
+_HASHABLE_PADDING = (
+    "Padding line so the decision text is long enough to be hashed for copy detection. " * 3
+)
+
+
+def _repo_named(tmp_path: Path, name: str, remote: str = "") -> Path:
+    repo = tmp_path / name
+    repo.mkdir(parents=True)
+    _git(repo, "init", "-q", "-b", "main")
+    if remote:
+        _git(repo, "remote", "add", "origin", remote)
+    (repo / "README.md").write_text(name, encoding="utf-8")
+    _git(repo, "add", "README.md")
+    _git(repo, "commit", "-qm", "init")
+    return repo
+
+
+def _commit_all(repo: Path) -> None:
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "exp")
+
+
+def _study(title: str, verdict: str = "PROMOTE") -> str:
+    return f"# {title}\n**Verdict: {verdict}**\n{_HASHABLE_PADDING}\n"
+
+
+def test_same_folder_name_in_two_repos_with_different_studies_keeps_both(tmp_path):
+    a = _repo_named(tmp_path, "a", "https://example.org/a.git")
+    b = _repo_named(tmp_path, "b", "https://example.org/b.git")
+    _exp(a, "20260101-same", _study("study in a"))
+    _exp(b, "20260101-same", _study("a different study in b", "REJECT"))
+    _commit_all(a)
+    _commit_all(b)
+    cat = brc.build([a, b])
+    ids = sorted(r["research_id"] for r in cat)
+    assert len(cat) == 2
+    assert ids[0] == "20260101-same" and ids[1].startswith("20260101-same~")
+    assert {r["verdict"] for r in cat} == {"PROMOTE", "REJECT"}
+    assert any(r.get("id_collision_of") == "20260101-same" for r in cat)
+
+
+def test_exact_copy_in_another_repo_is_merged_and_remembered(tmp_path):
+    a = _repo_named(tmp_path, "a", "https://example.org/a.git")
+    b = _repo_named(tmp_path, "b", "https://example.org/b.git")
+    body = _study("one study")
+    _exp(a, "20260102-copy", body)
+    _exp(b, "20260102-copy", body)
+    _commit_all(a)
+    _commit_all(b)
+    cat = brc.build([a, b])
+    assert len(cat) == 1
+    assert len(cat[0]["copy_uids"]) == 1
+    assert len(cat[0]["aliases"]) == 1
+
+
+def test_renamed_exact_copy_is_kept_and_flagged_not_dropped(tmp_path):
+    a = _repo_named(tmp_path, "a", "https://example.org/a.git")
+    body = _study("original")
+    _exp(a, "20260103-orig", body)
+    _exp(a, "20260104-renamed", body)
+    _commit_all(a)
+    cat = _by_id(brc.build([a]))
+    assert set(cat) == {"20260103-orig", "20260104-renamed"}
+    assert cat["20260104-renamed"]["duplicate_of"] == "20260103-orig"
+    assert "duplicate_of" not in cat["20260103-orig"]
+
+
+def test_tiny_identical_templates_are_not_called_duplicates(tmp_path):
+    a = _repo_named(tmp_path, "a", "https://example.org/a.git")
+    _exp(a, "20260105-t1")
+    _exp(a, "20260106-t2")
+    _commit_all(a)
+    cat = brc.build([a])
+    assert len(cat) == 2
+    assert not any(r.get("duplicate_of") for r in cat)
+
+
+def test_one_study_seen_in_a_worktree_is_one_row(tmp_path):
+    a = _repo_named(tmp_path, "a")
+    _exp(a, "20260107-wt", _study("seen twice"))
+    _commit_all(a)
+    wt = tmp_path / "a_wt"
+    _git(a, "worktree", "add", "-q", str(wt), "-b", "wtb")
+    cat = brc.build([a, wt])
+    assert len(cat) == 1
+    assert len(cat[0]["aliases"]) == 1
+    assert "id_collision_of" not in cat[0]
+
+
+def test_unique_names_keep_their_old_ids_and_gain_stable_identity_fields(tmp_path):
+    a = _repo_named(tmp_path, "a", "https://example.org/a.git")
+    _exp(a, "20260108-solo", _study("solo"))
+    _commit_all(a)
+    first = brc.build([a])
+    second = brc.build([a])
+    assert first[0]["research_id"] == "20260108-solo"
+    assert "id_collision_of" not in first[0]
+    assert first[0]["repo_key"] == "url:example.org/a"
+    assert first[0]["uid"] == second[0]["uid"] and len(first[0]["uid"]) == 12
+
+
+def test_branch_only_study_sharing_a_name_with_a_different_study_is_kept(tmp_path):
+    a = _repo_named(tmp_path, "a", "https://example.org/a.git")
+    b = _repo_named(tmp_path, "b", "https://example.org/b.git")
+    _exp(a, "20260109-clash", _study("on disk in a"))
+    _commit_all(a)
+    _git(b, "checkout", "-qb", "feat")
+    _exp(b, "20260109-clash", _study("only on a branch of b", "REJECT"))
+    _commit_all(b)
+    _git(b, "checkout", "-q", "main")
+    cat = brc.build([a, b])
+    assert len(cat) == 2
+    assert {r["verdict"] for r in cat} == {"PROMOTE", "REJECT"}
+
+
+def test_a_failed_write_leaves_the_previous_catalog_intact(tmp_path, monkeypatch):
+    a = _repo_named(tmp_path, "a", "https://example.org/a.git")
+    _exp(a, "20260110-w1", _study("w1"))
+    _exp(a, "20260111-w2", _study("w2"))
+    _commit_all(a)
+    cat = brc.build([a])
+    out = tmp_path / "out"
+    brc.write(cat, out)
+    before = (out / "RESEARCH_CATALOG.jsonl").read_bytes()
+    real_dumps, calls = brc.json.dumps, {"n": 0}
+
+    def flaky(*args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("simulated crash")
+        return real_dumps(*args, **kwargs)
+
+    monkeypatch.setattr(brc.json, "dumps", flaky)
+    try:
+        brc.write(cat, out)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("expected the simulated crash")
+    assert (out / "RESEARCH_CATALOG.jsonl").read_bytes() == before
+    assert not list(out.glob("*.tmp"))
+
+
+# --- outcome class (2026-11) --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # outcome words in free prose are not a verdict: a rule or a plan reads like a result
+        "# d\n**Status:** KILL (H1a)\n",
+        "# d\nSuccess criterion: PASS, requires AUC > 0.80\nObserved AUC 0.61\n",
+        "# d\nExpected result:\n**CONFIRMED**\n",
+    ],
+)
+def test_an_outcome_word_in_free_prose_is_not_a_verdict(text):
+    assert brc.parse_verdict(text) == "UNKNOWN"
+
+
+def test_outcome_class_maps_stems_and_leaves_free_form_unmapped():
+    assert brc.outcome_class("REJECTED") == "NEGATIVE"
+    assert brc.outcome_class("PARITY_HYPOTHESIS_FALSIFIED") == "NEGATIVE"
+    assert brc.outcome_class("DESCENT-CONFIRMED") == "POSITIVE"
+    assert brc.outcome_class("INCONCLUSIVE") == "INCONCLUSIVE"
+    assert brc.outcome_class("UNDERPOWERED") == "INCONCLUSIVE"
+    assert brc.outcome_class("NEEDS-HUMAN") == "NEEDS_HUMAN"
+    assert brc.outcome_class("ARCHIVE") == "ARCHIVE_PARK"
+    assert brc.outcome_class("BLOCKED_DATA") == "BLOCKED"
+    assert brc.outcome_class("REJECT_ONE_CONFIRM_OTHER") == "MIXED"
+    assert brc.outcome_class("CANONICAL_PROXY_ONLY") == "OTHER"
+    assert brc.outcome_class("UNKNOWN") == "UNKNOWN"
+
+
+def test_markdown_has_an_outcome_column_and_flags_unread_files(tmp_path):
+    repo = _repo(tmp_path)
+    _exp(repo, "20260301-neg", "# d\n- [x] REJECT\n")
+    _exp(repo, "20260302-unk", "# d\nNothing conclusive written.\n")
+    cat = brc.build([repo])
+    jl, md = brc.write(cat, tmp_path / "out")
+    text = md.read_text(encoding="utf-8")
+    assert "| verdict | outcome |" in text
+    assert "NEGATIVE" in text and "UNKNOWN (read the decision file)" in text
+    rows = {
+        json.loads(line)["research_id"]: json.loads(line)
+        for line in jl.read_text(encoding="utf-8").splitlines()
+    }
+    assert rows["20260301-neg"]["outcome"] == "NEGATIVE"
+
+
+@pytest.mark.parametrize(
+    "verdict",
+    [
+        "NOT_CONFIRMED",
+        "UNCONFIRMED",
+        "UNSUPPORTED",
+        "NOT_SUPPORTED",
+        "NOT_ROBUST",
+        "NO_BYPASS",
+        "NOT_FALSIFIED",
+        "NOT_YET_REJECTED",
+        "IMPASSE",
+        "ADOPT_AS_SKILL",
+    ],
+)
+def test_a_negated_or_embedded_stem_is_not_an_outcome(verdict):
+    assert brc.outcome_class(verdict) == "OTHER"
+
+
+@pytest.mark.parametrize(
+    ("verdict", "outcome"),
+    [
+        ("NOT_REPLICATED", "NEGATIVE"),
+        ("SURVIVED", "POSITIVE"),
+        ("PARTIALLY_CONFIRMED", "POSITIVE"),
+        ("ILL_POSED", "INCONCLUSIVE"),
+        ("WEAKENED", "INCONCLUSIVE"),
+        ("CONFIRMED_BUT_NOT_NOVEL", "POSITIVE"),
+    ],
+)
+def test_stems_at_the_start_of_a_word_still_count(verdict, outcome):
+    assert brc.outcome_class(verdict) == outcome
+
+
+def _committed_repo(tmp_path, files):
+    repo = tmp_path / "repo"
+    for rel, verdict in files.items():
+        (repo / rel).mkdir(parents=True)
+        (repo / rel / "decision.md").write_text(f"# d\n\n- [x] {verdict}\n", encoding="utf-8")
+
+    def git(*args):
+        subprocess.run(["git", "-C", str(repo), *args], capture_output=True, check=True)
+
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "t@example.com")
+    git("config", "user.name", "t")
+    git("add", ".")
+    git("commit", "-qm", "base")
+    return repo, git
+
+
+def test_a_copy_folder_on_a_branch_is_not_a_second_study(tmp_path):
+    repo, _git_cmd = _committed_repo(
+        tmp_path,
+        {"experiments/20260201-a": "PROMOTE", "snapshot/experiments/20260201-a": "REJECT"},
+    )
+    assert [r["verdict"] for r in brc.build([repo])] == ["PROMOTE"]
+
+
+def test_a_moved_study_is_not_revived_from_a_merged_branch(tmp_path):
+    repo, git = _committed_repo(tmp_path, {"experiments/20260202-m": "REPEAT"})
+    git("branch", "old")
+    (repo / "research").mkdir()
+    git("mv", "experiments", "research/experiments")
+    moved = repo / "research" / "experiments" / "20260202-m" / "decision.md"
+    moved.write_text("# d\n\n- [x] REJECT\n", encoding="utf-8")
+    git("commit", "-qam", "move and reject")
+    assert [r["verdict"] for r in brc.build([repo])] == ["REJECT"]
+
+
+_MARKER_NAMES = ["20260301-db-backup-restore", "20260302-snapshot-ensembles", "20260303-phase4-x"]
+
+
+@pytest.mark.parametrize("on_disk", [True, False])
+def test_a_study_whose_name_contains_a_copy_marker_is_kept(tmp_path, on_disk):
+    repo, git = _committed_repo(tmp_path, {"experiments/20260300-base": "PROMOTE"})
+    git("checkout", "-qb", "side")
+    for name in _MARKER_NAMES:
+        (repo / "experiments" / name).mkdir()
+        decision = repo / "experiments" / name / "decision.md"
+        decision.write_text(f"# {name}\n\n- [x] REPEAT\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-qm", "side studies")
+    if not on_disk:
+        git("checkout", "-q", "main")
+    found = {r["research_id"] for r in brc.build([repo])}
+    assert found == {"20260300-base", *_MARKER_NAMES}
+
+
+@pytest.mark.parametrize("verdict", ["NEVER_CONFIRMED", "NON_CONFIRMED", "NOT_YET_FULLY_CONFIRMED"])
+def test_more_negations(verdict):
+    assert brc.outcome_class(verdict) == "OTHER"
+
+
+def test_the_default_branch_is_scanned_before_an_old_one(tmp_path):
+    repo, git = _committed_repo(tmp_path, {"experiments/20260304-m": "REPEAT"})
+    git("branch", "a-old")
+    decision = repo / "experiments" / "20260304-m" / "decision.md"
+    decision.write_text("# d\n\n- [x] REJECT\n", encoding="utf-8")
+    git("commit", "-qam", "reject")
+    git("checkout", "-q", "--orphan", "wip")
+    git("rm", "-rqf", ".")
+    git("commit", "-qm", "empty", "--allow-empty")
+    assert [(r["research_id"], r["verdict"]) for r in brc.build([repo])] == [
+        ("20260304-m", "REJECT")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("verdict", "outcome"),
+    [
+        ("SIGNAL_NOT_NOISE__CHECK_CONFIRMED", "POSITIVE"),
+        ("EFFECT_NOT_LARGE__CLEAN_NULL", "NEGATIVE"),
+    ],
+)
+def test_a_negation_does_not_reach_into_the_next_clause(verdict, outcome):
+    assert brc.outcome_class(verdict) == outcome
