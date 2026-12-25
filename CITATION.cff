@@ -13,7 +13,7 @@ url: "https://github.com/sergeeey/Claude-cod-top-2026"
 abstract: >-
   A production Claude Code configuration that enforces an anti-hallucination
   methodology through deterministic Python hooks, evidence policy rules,
-  and specialized agents. Detects and blocks "Validation Theater" —
+  and specialized agents. Includes an opt-in hook that flags "Validation Theater" —
   the pattern where AI agents validate claims using synthetic data and
   report false success. Includes 103 hooks across 23 event types, 8 agents, 158 skills, 22 rule files,
   with a CI-gated test suite

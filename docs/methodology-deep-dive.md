@@ -25,7 +25,7 @@ Evidence-safe:   Trigger → Agent → Classify evidence → Audit gate → Act 
 | What loops need | This repo provides |
 |---|---|
 | Evidence classification | `[VERIFIED-REAL]` vs `[VERIFIED-SYNTHETIC]` — hard rule in `rules/integrity.md` |
-| Synthetic detection | `hooks/validation_theater_guard.py` catches inline mock data |
+| Synthetic detection | `hooks/validation_theater_guard.py` catches inline mock data (not wired by default) |
 | Skeptic auto-trigger | Fires on F1≥0.9, "all passed", round numbers |
 | Null result tracking | `null_results/INDEX.md` — dead paths are data, not noise |
 | Human escalation | Audit gate flags; human approves; loop continues clean |

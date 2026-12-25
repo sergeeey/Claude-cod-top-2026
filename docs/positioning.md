@@ -42,7 +42,8 @@ those, and adds a layer they don't provide on their own.
   no hook verifies that it was run.
 - **Validation-theater detection** — catches the specific failure mode of an agent
   writing a test, running it on data it just generated, and reporting a suspiciously
-  perfect score (`hooks/validation_theater_guard.py`, `rules/skeptic-triggers.md`).
+  perfect score (`hooks/validation_theater_guard.py`, not wired by default;
+  `rules/skeptic-triggers.md`).
 - **Stop conditions** — tournaments and revival experiments are specified to carry a
   pre-declared budget and kill criteria (`docs/stop-condition-gate.md`,
   `commands/revive-project.md`); a documented procedure, not code-enforced.
@@ -71,7 +72,8 @@ category solves, not which is "better."
 This repo is designed to be additive:
 - Rules-only install (`rules/integrity.md` alone, ~1.8k tokens: 7 KB, estimated as bytes/4) works standalone in any
   Claude Code config, regardless of what memory/skill/team setup you already run.
-- Full install adds hooks that gate on evidence markers and validation-theater signals
+- Full install adds hooks that check evidence markers; the validation-theater hook ships
+  but is not wired by default
   without assuming a specific upstream memory or agent framework.
 - If you already use a memory layer, a skill catalog, or a multi-agent framework, this
   repo does not ask you to replace any of them — it asks that whatever they produce
