@@ -51,7 +51,7 @@ isolation: worktree
 # OPTIONAL. Default: none
 # Options: worktree
 # Use worktree when: agent writes code, experiments, large changes
-# Skip worktree when: agent is read-only (reviewer, explorer)
+# Skip worktree when: agent is read-only (reviewer, verifier)
 
 effort: medium
 # OPTIONAL. Informational only.
@@ -273,7 +273,7 @@ Then run sync:
 python scripts/sync-agent-skills.py
 ```
 
-Skills copied to `agents/example-agent/bundled-skills/`.
+Skills copied to `agent-bundles/example-agent/`.
 
 ### Pattern 2: Doubt-Driven Development
 For architecture/hypothesis agents, invoke skeptic:
@@ -331,6 +331,6 @@ See `agents/builder.md` for production example:
 ## References
 - Agent tool documentation: see system instructions
 - Existing agents: `agents/builder.md`, `agents/tester.md`, `agents/skeptic.md`
-- Agent teams: `agents/teams/build-squad.md`, `agents/teams/review-squad.md`
+- Agent pairs: `skills/core/agent-teams/SKILL.md`
 - Skill propagation: `scripts/sync-agent-skills.py`
 - Validation: `scripts/validate-agents.py` (TODO)

@@ -2,8 +2,9 @@
 name: reviewer
 description: 3-pass code review (spec compliance, quality, adversarial challenge) with educational explanations. Use proactively after writing or modifying code and before committing.
 tools: Read, Grep, Bash, Glob
+disallowedTools: Write, Edit
 model: sonnet
-maxTurns: 12
+maxTurns: 20
 memory: project
 effort: high
 whenToUse: "After writing or modifying code and before committing — check correctness, style, and security."
@@ -45,7 +46,7 @@ When a check needs pytest, keep the run small enough to finish inside the Bash t
   suite: the author runs it before committing, and it takes longer than the
   two-minute default Bash timeout.
 - Do not use `-c` in any Bash command. The PreToolUse guard blocks inline code such
-  as `python -c`, and a blocked call uses up one of your 12 turns.
+  as `python -c`, and a blocked call uses up one of your 20 turns. Send the final report by turn 16 at the latest.
 
 Why: in the 19 recent LGTM runs with no pytest result, 6 calls timed out on the full
 suite and 5 were blocked by the guard.
@@ -60,7 +61,7 @@ Check conformance to the task:
 - [ ] No extra functionality (scope creep)?
 - [ ] API contracts are not broken (backward compatibility)?
 - [ ] PII is protected (not in logs, not in plain text)?
-- [ ] Do tests map to the FR/NFR checklist in `agents/tester.md` (Input/Output,
+- [ ] Do tests map to the FR/NFR checklist in `skills/tdd-workflow/SKILL.md` (Input/Output,
       Expected Behavior, Edge Cases, Time Performance, Robustness,
       Maintainability, Reliability) — not just happy-path coverage?
 
