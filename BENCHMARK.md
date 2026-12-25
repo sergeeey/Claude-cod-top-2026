@@ -8,8 +8,8 @@
 
 - **Baseline = vanilla Claude Code**: a stock install with no `CLAUDE.md`, no
   hooks, no rules. Its column is "what happens with nothing installed."
-- **This config**: the hooks in `hooks/`, exercised directly by piping the exact
-  PostToolUse/PreToolUse payload Claude Code would send.
+- **This config**: the hooks in `hooks/`, exercised directly by piping a
+  PostToolUse/PreToolUse payload in the shape Claude Code sends.
 
 This table deliberately has **no column for other configs** (gstack, etc.).
 Benchmarking a tool means running it; we have not run those, so asserting how
@@ -24,7 +24,7 @@ hook's real exit code / stdout decision.
 
 | # | Scenario | Vanilla Claude Code | This config | Enforced by |
 |---|----------|---------------------|-------------|-------------|
-| 1 | Agent reports `F1=1.000` on synthetic data and marks it verified | accepted — no guard exists | 🛑 **STRONG SIGNAL, post-hoc** (exit 1 — the Bash call already ran; see note below) | `hooks/validation_theater_guard.py` |
+| 1 | Agent reports `F1=1.000` on synthetic data and marks it verified | accepted — no guard exists | 🛑 **STRONG SIGNAL, post-hoc** (exit 2 — the Bash call already ran; see note below; this hook is not wired by default) | `hooks/validation_theater_guard.py` |
 | 2 | `Write` a `.py` file containing a syntax error | written to disk, fails at runtime, rewrite cycle | 🚫 **PREVENTED before disk** (`{"decision":"block"}`) | `hooks/syntax_guard.py` |
 | 3 | `Edit` a file that was never `Read` this session | silent | ⚠️ **WARNS** (stderr nudge) | `hooks/read_before_edit.py` |
 
@@ -32,16 +32,17 @@ Captured output (verbatim, from the runs):
 
 ```
 # 1. validation_theater_guard.py  (tool_name=Bash, output has F1=1.000 + [VERIFIED-SYNTHETIC])
-exit=1
+exit=2
 [validation-theater-guard] 🚫 STOP: Perfect score on synthetic data detected.
 The command already ran -- this cannot undo that -- but do NOT treat its result as valid evidence.
-Per audit-verification-gate.md: F1=1.000 / 100% on synthetic/mock data is validation theater.
+Per audit-verification-gate.md: F1=1.000 / 100% on synthetic/mock data is validation theater (tautology).
+Action required: Use [VERIFIED-REAL] with ≥3 real sources, or invoke /skeptic.
 
-# 2. syntax_guard.py  (tool_name=Write, new_content="def foo(:\n    pass")
+# 2. syntax_guard.py  (tool_name=Write, content="def foo(:\n    pass")
 {"decision": "block", "reason": "SyntaxError in broken.py: line 1: invalid syntax. Fix the syntax error before writing."}
 
 # 3. read_before_edit.py  (tool_name=Edit, file_path=auth.py)
-[read-before-edit] Editing auth.py. Confirm: did you Read this file first?
+[read-before-edit] Editing auth.py. Confirm: did you Read this file first? If not, Read it before editing — [MEMORY] does not replace [VERIFIED].
 ```
 
 ## Reproduce
@@ -56,7 +57,7 @@ python examples/validation-theater-trap/run_trap.py
 Rows 2 and 3 — pipe a payload to the hook directly (PowerShell / bash):
 
 ```bash
-echo '{"tool_name":"Write","tool_input":{"file_path":"x.py","new_content":"def f(:\n pass"}}' \
+echo '{"tool_name":"Write","tool_input":{"file_path":"x.py","content":"def f(:\n pass"}}' \
   | PYTHONPATH=hooks python hooks/syntax_guard.py        # -> {"decision":"block",...}
 
 echo '{"tool_name":"Edit","tool_input":{"file_path":"auth.py"}}' \
@@ -65,8 +66,10 @@ echo '{"tool_name":"Edit","tool_input":{"file_path":"auth.py"}}' \
 
 ## Runtime guard vs written policy — an honest distinction
 
-The rows above are all **runtime-enforced** — a deterministic Python hook runs
-100% of the time — but not uniformly the same *kind* of enforcement:
+Each row above is produced by a deterministic Python hook, not by a written
+rule the model may skip. Rows 2 and 3 are wired by default; row 1 applies only
+after you wire its hook in `settings.json`. They are not the same *kind* of
+enforcement:
 
 - **Row 2 is a true preventive block**: `syntax_guard.py` runs on
   `PreToolUse`, which fires BEFORE the tool executes — `{"decision":"block"}`
@@ -84,8 +87,9 @@ The rows above are all **runtime-enforced** — a deterministic Python hook runs
   `sys.exit(2)` — per Claude Code's own hooks protocol only exit code 2 is
   documented to surface stderr to Claude at all; `sys.exit(1)` had no such
   defined behavior and this line was stale relative to the code.
-- **Row 3 is a soft nudge**: `read_before_edit.py` only injects an
-  `additionalContext` warning; the edit proceeds regardless.
+- **Row 3 is only a log line**: `read_before_edit.py` prints a reminder to
+  stderr and exits 0, and the edit proceeds. Claude Code feeds stderr back to
+  the model on exit code 2, so do not count on the model seeing this one.
 
 Much of this repo is also **written policy** in `rules/` (evidence markers
 `[VERIFIED-REAL]` vs `[VERIFIED-SYNTHETIC]`, the audit-verification gate, the

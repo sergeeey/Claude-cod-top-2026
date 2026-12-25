@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Validation theater guard
+- `validation_theater_guard` now reads Bash `stdout` and `stderr`. It read `output` first, so it
+  stayed silent on real Bash results. Its message no longer offers a `[PILOT-ONLY]` bypass that
+  did not exist. The hook is still not wired by default.
+
 ### Eight agents, and hook gaps found by an audit
 - Removed the `explorer`, `teacher`, `scope-guard`, `security-guard` and `skill-suggester` agents and
   the three squad files. An upgraded install keeps its copies; the installers name them.
