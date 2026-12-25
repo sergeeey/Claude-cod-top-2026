@@ -19,7 +19,7 @@ description: >
   "гипотеза об архитектуре AI-систем", "context engineering vs модель",
   "capability audit", "architecture hypothesis falsification",
   "куда движется следующее поколение AI".
-allowed-tools: Read, Grep, Glob, Bash, WebSearch
+allowed-tools: Read, Grep, Glob, Bash(git log:*), WebSearch
 license: original, Claude-cod-top-2026 session 2026-09-19
 context: fork
 tokens: ~1250

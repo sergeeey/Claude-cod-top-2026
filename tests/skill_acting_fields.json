@@ -11,6 +11,15 @@
   "atomize": {
     "effort": "medium"
   },
+  "boyko-bridge-ladder": {
+    "allowed-tools": "Read, Grep, Glob"
+  },
+  "boyko-capability-audit": {
+    "allowed-tools": "Read, Grep, Glob, Bash(git log:*), WebSearch"
+  },
+  "boyko-conditional-futures": {
+    "allowed-tools": "Read, Grep, Glob, WebSearch"
+  },
   "boyko-epistemic-audit": {
     "allowed-tools": "Read, Grep, Glob"
   },
