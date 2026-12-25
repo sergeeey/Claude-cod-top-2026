@@ -109,7 +109,7 @@ Before building any recurring agent workflow, fill this spec:
 | Loop requirement | This repo's mechanism |
 |---|---|
 | Evidence classification | `rules/integrity.md` — evidence markers, `[VERIFIED-REAL]` hard rule |
-| Synthetic detection | `hooks/validation_theater_guard.py` — detects inline synthetic test data |
+| Synthetic detection | `hooks/validation_theater_guard.py` — detects inline synthetic test data (not wired by default) |
 | Skeptic auto-trigger | `hooks/skeptic_auto_trigger.py` — fires on F1≥0.9, round numbers, "all passed" |
 | Audit gates | `hooks/pre_commit_guard.py`, `hooks/promotion_gate_guard.py` |
 | Null result tracking | `null_results/INDEX.md` + `hooks/null_retroscan.py` |
