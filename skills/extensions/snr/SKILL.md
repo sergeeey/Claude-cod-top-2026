@@ -248,3 +248,12 @@ synthetic urgency от авто-приоритизации, summary distortion �
 - "Срочное" ≠ "важное". Срочность — свойство дедлайна. Сигнал — свойство причинного воздействия на результат.
 - Рутина ≠ шум. Правильная рутина снижает ошибки и future rework → это сигнал.
 - Не скорить всё подряд — только когда есть реальный выбор между задачами.
+
+## Scope Gate — is this feature needed now?
+
+From the former `scope-guard` agent. Trigger: a new feature outside the current stage.
+
+1. Read `.claude/memory/activeContext.md`: what the current MVP is.
+2. Does the feature block the current stage? If not, reject it and write no code for it.
+3. Answer with: one-sentence reason, current MVP, a `backlog.md` entry (title, date, reason) and the
+   next concrete step.
