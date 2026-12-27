@@ -85,7 +85,7 @@ _TIERS: list[tuple[str, Callable[[str], re.Match[str] | None], str, str, str]] =
     (
         "T2",
         _T2_RE.search,
-        "explorer (facts) -> builder/tester (fix) -> reviewer (verify)",
+        "Explore (facts) -> builder/tester (fix) -> reviewer (verify)",
         "sonnet, high effort",
         "up to 2 agents, 1 retry before treating the approach itself as suspect",
     ),
@@ -99,7 +99,7 @@ _TIERS: list[tuple[str, Callable[[str], re.Match[str] | None], str, str, str]] =
     (
         "T0",
         _T0_RE.search,
-        "explorer (read-only)",
+        "Explore (read-only)",
         "haiku, or no subagent at all -- a direct Read/Glob/Grep may be cheaper than "
         "spawning an agent for a single lookup",
         "0-1 agent, up to 3 tool calls",

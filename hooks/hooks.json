@@ -86,6 +86,17 @@
     ],
     "PreToolUse": [
       {
+        "matcher": "PowerShell|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin_launch.sh\" hooks/permission_policy.py; exit $LASTEXITCODE",
+            "timeout": 5,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
         "matcher": "Bash|Read|Grep|Glob",
         "hooks": [
           {

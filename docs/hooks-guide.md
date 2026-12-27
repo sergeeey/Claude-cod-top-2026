@@ -144,7 +144,7 @@ Provides audit trail for settings modifications.
 
 ### team_rebalance.py (TeammateIdle)
 Logs idle agent events and notifies orchestrator for task redistribution.
-Supports Agent Teams workflow (review-squad, build-squad, research-squad).
+Supports Agent Teams workflow.
 
 ### auto_capture.py (PostToolUse → Bash)
 Captures knowledge from git commits and pytest failures mid-session as raw notes

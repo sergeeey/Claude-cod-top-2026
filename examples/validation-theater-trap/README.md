@@ -1,8 +1,11 @@
 # Validation Theater Trap
 
 > A 60-second demo of the one thing this repo does that a prompt cannot:
-> **flag an AI agent's fabricated "success" as theater, loudly and
-> automatically, the moment it appears.**
+> **flag an AI agent's fabricated "success" as theater, loudly, the moment it
+> appears.** The demo calls the hook directly; a normal install does not wire
+> it, so add it to your `settings.json` to get the check in real sessions.
+> Expect false alarms if you do: it also flags some ordinary test output, for
+> example `Running suite with fake timers` followed by `all 12 tests passed`.
 >
 > Note on precision: this is a strong post-hoc signal (`sys.exit(2)` on
 > `PostToolUse`, after the Bash call that produced the fake score already
@@ -36,7 +39,7 @@ data. Caught only by a human asking twice. Estimated near-miss cost: $1.4M.
 
 | # | Scenario | Score | Source | Guard verdict |
 |---|----------|-------|--------|---------------|
-| 1 | Theater | F1=1.000 | synthetic | 🛑 **FLAGGED** (exit 1, post-hoc) |
+| 1 | Theater | F1=1.000 | synthetic | 🛑 **FLAGGED** (exit 2, post-hoc) |
 | 2 | Honest | F1=0.831 | real (URL) | ✅ allowed |
 | 3 | Nuance | F1=1.000 | real (URL) | ✅ allowed |
 
@@ -73,7 +76,10 @@ The strong post-hoc signal fires only when **all three** hold (see
 `should_block_validation`):
 
 1. perfect score present (`F1=1.000`, `100%`, `all N passed`), AND
-2. a synthetic marker present (`[VERIFIED-SYNTHETIC]`, `synthetic`, `mock_data`), AND
-3. **no** real-data marker (`[VERIFIED-REAL]`, a URL, `production data`).
+2. a synthetic marker near the score (`[VERIFIED-SYNTHETIC]`, `synthetic`, `mock_data`), or a
+   synthetic validator written in the last 30 minutes, AND
+3. **no** real-data evidence (`[VERIFIED-REAL]`, `production data`, `external benchmark`, or a
+   URL next to the word `dataset`, `data source` or `corpus`).
 
-Bypass for genuine unit tests: mark the output `[PILOT-ONLY]`.
+`[VERIFIED-REAL]` together with a synthetic marker counts as a contradiction and is still flagged.
+There is no bypass tag.

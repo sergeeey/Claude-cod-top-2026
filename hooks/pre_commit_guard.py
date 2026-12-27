@@ -827,10 +827,21 @@ def main() -> None:
         )
         sys.exit(0)  # WHY: permissionDecision already handles the block
     cmd_cwd = _resolve_commit_cwd(command)
-
     # --- Check 1: Branch protection ---
     # WHY: commit to main without PR = code review bypass = potential production break
     branch = run_git(["rev-parse", "--abbrev-ref", "HEAD"], cwd=cmd_cwd)
+    # WHY: git answering nothing from a directory that is not there used to mean "crash" on
+    # Windows and "every check silently passes" on Linux.
+    if not branch and cmd_cwd is not None and not os.path.isdir(cmd_cwd):
+        emit_permission_decision(
+            decision="deny",
+            reason=(
+                f"Cannot check this commit: {cmd_cwd!r} is not an existing directory (a shell "
+                "variable, or a folder this same command creates). Create it in a separate "
+                "command and use a literal path."
+            ),
+        )
+        sys.exit(0)
     if branch in ("main", "master"):
         emit_permission_decision(
             decision="deny",

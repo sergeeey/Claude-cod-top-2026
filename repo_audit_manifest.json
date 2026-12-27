@@ -57,14 +57,14 @@
 
   "honest_status": {
     "self_described_as": "not production-ready",
-    "evidence": "README line 80: 'Not a claim of production-ready yet'",
+    "evidence": "README, 'Status, honestly': not a claim of production-ready",
     "dogfood_runs": 2,
     "verified_real_runs": "growing"
   },
 
   "fast_verification_commands": {
-    "test_count": "pytest tests/ --collect-only -q 2>/dev/null | tail -1",
-    "hook_count": "ls hooks/*.py | wc -l",
+    "test_count": "pytest tests/ --collect-only -q | tail -1",
+    "hook_count": "python scripts/sync_doc_counts.py --check",
     "skill_count": "find skills/ -name 'SKILL.md' | wc -l",
     "open_prs": "gh pr list --state open",
     "ci_status": "gh run list --limit 3"

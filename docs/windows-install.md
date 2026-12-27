@@ -127,7 +127,8 @@ other entries stay.
 Claude Code on Windows also has a PowerShell tool. The shipped `Bash(...)` deny rules turn it off
 (seen on 2.1.330), so commands go through Git Bash. If you turn it back on, by setting
 `CLAUDE_CODE_USE_POWERSHELL_TOOL=1` or by adding a `PowerShell(...)` permission rule to a settings
-file, the shipped hooks and deny list do not check what runs there, the commit guard included.
+file, only the permission policy checks what runs there (its hard denies and the ask before reading
+a secret file). The deny list and the other shell hooks, the commit guard included, do not.
 
 ## Roll back
 

@@ -160,4 +160,4 @@ Conductor-артефакты устаревают. Проверяй раз в н
 
 - `navigator` — стратегическое планирование сессии (читает conductor/)
 - `architect` — архитектурные решения (пишет в decisions.md)
-- `scope-guard` — защита от выхода за bounds product.md
+- `snr` (Scope Gate) — защита от выхода за bounds product.md

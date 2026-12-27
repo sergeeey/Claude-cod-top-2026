@@ -27,11 +27,13 @@ Only list tools the agent actually needs.
 - Builder agents: `Read, Edit, Write, Bash, Glob`
 - Research agents: `Read, Glob, Grep, WebSearch, WebFetch`
 
-## Teams (in teams/)
-Teams run 2+ agents in parallel. Use for:
-- `review-squad` — reviewer + sec-auditor simultaneously
-- `build-squad` — builder + tester simultaneously
-- `research-squad` — explorer + verifier simultaneously
+## Pairs (not agent types: two Agent calls)
+- reviewer + sec-auditor — code and security review in parallel
+- builder + tester — implementation, then tests
+- Explore + verifier — search, then check
+
+Do not put skill copies under `agents/`: Claude Code scans it recursively and registers them as
+agents. Skills are preloaded with the `skills:` frontmatter field.
 
 ## Adding a New Agent
 1. Copy closest existing agent as template

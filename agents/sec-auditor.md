@@ -1,7 +1,8 @@
 ---
 name: sec-auditor
-description: Real-time PII protection and SQL/NoSQL injection blocking during data processing. Invoke when working with user data, logs, or databases.
+description: Security audit of code and data handling - PII exposure, SQL/NoSQL injection, secrets, auth and financial-code risks. Invoke before a commit or release that touches PII, auth, payments, SQL or secrets, and when working with user data or logs.
 tools: Read, Grep, Glob, Bash
+disallowedTools: Write, Edit
 model: opus
 maxTurns: 24
 memory: project
@@ -82,8 +83,8 @@ cursor.execute("SELECT * FROM users WHERE id = %s", (user_id,))
 
 **Status:** TASK BLOCKED until fixed
 
----
+## Verdict line (every report)
 
-# WHY: this agent complements security-guard (static code audit).
-# sec-auditor works in REAL TIME during data processing.
-# security-guard = audit before commit, sec-auditor = protection at runtime.
+Work through the checklist of the preloaded `security-audit` skill, including its release checks.
+End the report with exactly one of these lines, `Verdict: PASS` or `Verdict: BLOCK`, on its own
+line. Any CRITICAL finding means BLOCK. `hooks/verdict_logger.py` (SubagentStop) records it.

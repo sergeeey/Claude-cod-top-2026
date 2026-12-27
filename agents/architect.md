@@ -1,7 +1,7 @@
 ---
 name: architect
 description: Architecture design and technical decision-making. Invoke before writing a new module or when refactoring.
-tools: Read, Glob, Grep, Agent(builder)
+tools: Read, Glob, Grep
 model: opus
 maxTurns: 8
 effort: high

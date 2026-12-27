@@ -28,10 +28,10 @@ already use.
 2.  README.md                    — overview + honest limitations section
 3.  install.sh                   — what actually gets installed and where
 4.  hooks/settings.json          — which hooks fire on which events
-5.  hooks/permission_policy.py   — what is auto-allowed / auto-denied
+5.  hooks/permission_policy.py   — denies listed dangerous commands, asks on some secret-file reads
 6.  hooks/input_guard.py         — prompt injection protection
 7.  hooks/pre_commit_guard.py    — commit safety gate
-8.  hooks/validation_theater_guard.py — the core detection mechanism
+8.  hooks/validation_theater_guard.py — detection mechanism (dormant: not wired by default)
 9.  hooks/promotion_gate_guard.py    — Perelman 5-condition promotion gate
 10. scripts/redact.py            — PII redaction before external calls
 11. .github/workflows/ci.yml     — what CI actually runs and enforces
@@ -55,16 +55,16 @@ scripts/redact.py
 
 ## Ground truth (run these; this file keeps no dated numbers)
 
-Run these to get ground truth — do not take this file's numbers as proof:
+Install the dependencies first (`pip install -r requirements.txt`), then run these to get ground truth — do not take this file's numbers as proof:
 
 ```bash
-pytest tests/ --collect-only -q 2>/dev/null | tail -1   # test count
-ls hooks/*.py | wc -l                                     # hook count
+pytest tests/ --collect-only -q | tail -1               # test count
+python scripts/sync_doc_counts.py --check                 # hook count (matrix: docs/hook-control-matrix.md)
 find skills/ -name "SKILL.md" | wc -l                    # skill count
 gh pr list --state open                                   # open PRs
 ```
 
-## Known limitations (verbatim from README)
+## Known limitations
 
 - Does **not** replace human code review
 - Does **not** guarantee zero hallucinations (reduces frequency + adds detection)

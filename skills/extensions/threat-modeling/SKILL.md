@@ -162,6 +162,6 @@ docs/security/threat-model-[component]-[date].md
 ## Связанные скилы
 
 - `sec-auditor` — code-level аудит (после threat model → конкретные проверки)
-- `security-guard` — финансовый security checklist
+- `sec-auditor` — финансовый security checklist
 - `protect-mcp` — policy enforcement для MCP tool calls
 - `falsification-ladder` — систематическое доказательство что защита работает

@@ -13,7 +13,7 @@ How this configuration works end-to-end: from installation to daily workflow.
 Layer 1: CLAUDE.md        ~2.25k tok/msg Always loaded (shipped template)
 Layer 2: Rules (22 files)  ~25k tok always Always-on unless `paths:`-scoped (coding-style, testing, falsification-ladder, research-methodology, meta-loop, perelman-audit, rationalizations, pearl_registry index); among the rest: security, integrity, memory, context-loading, permissions, mentor
 Layer 3: Skills (158)      varies        Metadata always loaded, body on trigger (routing, TDD, brainstorming, agent-teams, ...)
-Layer 4: Agents (13+3)     0 tok         Isolated context (navigator, builder, reviewer, ... + 3 teams)
+Layer 4: Agents (8)        0 tok         Isolated context (navigator, builder, reviewer, ...)
 Layer 5: Hooks (103)       0 tok to run  Deterministic Python hooks; text a hook adds to context costs tokens
 Layer 6: MCP Profiles (3)  not measured  Switchable server sets (core/science/deploy)
 ```
@@ -32,7 +32,7 @@ Loaded **every message**. Contains:
 - **Stuck Detection**: 4-tier recovery (quick retry → context refresh → strategy switch → human escalation, max depth 3 per tier)
 - **Evidence Policy**: Every factual claim tagged with confidence markers
 - **Self-Review**: 4-point checklist for plans and 1-2 file changes (30 sec vs 25 min full review)
-- **Agent table**: agents and 3 teams with model/memory/isolation assignments
+- **Agent table**: agents with model/memory/isolation assignments
 - **Pointers**: To the modular rules (only the `paths:`-scoped ones load on demand)
 
 ## Layer 2: Rules (22 files; always-on unless `paths:`-scoped)
@@ -78,7 +78,7 @@ Load **on trigger word** in user message. Only skill metadata (name + descriptio
 | `last30days` | Research | — (external repo) | default |
 | `research-pipeline` | Research | — [EXPERIMENTAL] | default |
 
-## Layer 4: Agents (13 + 3 teams, isolated context)
+## Layer 4: Agents (8, isolated context)
 
 Run in **subprocess** — zero tokens in main conversation.
 
@@ -86,28 +86,31 @@ Run in **subprocess** — zero tokens in main conversation.
 
 | Agent | Memory | When | What |
 |-------|--------|------|------|
-| `navigator` | user | Session start, unclear priorities | 80/20 decomposition, can spawn builder/reviewer/tester |
-| `architect` | — | Before new module or refactoring | Architecture proposal, can spawn builder |
-| `sec-auditor` | project | Working with data, logs, databases | PII masking, injection blocking, regulatory compliance |
-| `teacher` | — | User asks to explain concepts | Analogies, multiple perspectives |
+| `navigator` | user | Session start, unclear priorities | 80/20 decomposition, can spawn Explore/verifier/reviewer/tester |
+| `architect` | — | Before new module or refactoring | Architecture proposal |
+| `sec-auditor` | project | Data, logs, databases, before release | PII, injection, secrets; ends with `Verdict: PASS/BLOCK` |
 
 ### Workhorse (Sonnet)
 
 | Agent | Memory | Isolation | When | What |
 |-------|--------|-----------|------|------|
-| `builder` | — | worktree | Architecture defined, need implementation | Code generation with type hints, tests, linting |
-| `tester` | — | worktree | After business logic written | Happy path -> edge cases -> failures |
+| `builder` | project | worktree | Architecture defined, need implementation | Code generation with type hints, tests, linting |
+| `tester` | project | — | After business logic written | Happy path -> edge cases -> failures |
 | `reviewer` | project | — | After implementation, before commit | 3-pass review: spec -> quality -> adversarial |
-| `explorer` | local | — | Need to find something in codebase | Fast Glob/Grep/Read, structured report |
 | `verifier` | — | — | Config changes, unfamiliar packages | Prove claim is WRONG first (hallucination hypothesis) |
+| `fe-mentor` | — | — | React/TypeScript tasks | Frontend with Python analogies |
 
-### Agent Teams
+Codebase search uses the built-in `Explore` agent.
 
-| Team | Members | Strategy | Use case |
-|------|---------|----------|----------|
-| `review-squad` | reviewer + sec-auditor | parallel | Code review + security audit simultaneously |
-| `build-squad` | builder + tester | parallel worktree | Implementation + tests in isolated worktrees |
-| `research-squad` | explorer + verifier | sequential | Find facts, then verify for hallucinations |
+### Agent pairs
+
+Two Agent calls, not agent types (see the `agent-teams` skill).
+
+| Pair | Strategy | Use case |
+|------|----------|----------|
+| reviewer + sec-auditor | parallel | Code review + security audit simultaneously |
+| builder → tester | sequential | Implementation, then tests |
+| Explore → verifier | sequential | Find facts, then verify for hallucinations |
 
 ### Dispatch pattern
 
@@ -116,12 +119,12 @@ Sequential (writes to same files):
   navigator -> architect -> builder -> tester -> reviewer -> commit
 
 Parallel (read-only):
-  review-squad (reviewer + sec-auditor run simultaneously)
-  build-squad (builder + tester in separate worktrees)
+  reviewer + sec-auditor
+  several read-only Explore searches
 
 Sonnet-first:
-  builder/tester/explorer/reviewer run Sonnet
-  Escalate to Opus only when needed (navigator/architect/sec-auditor/teacher)
+  builder/tester/reviewer run Sonnet
+  Escalate to Opus only when needed (navigator/architect/sec-auditor)
 ```
 
 ## Layer 5: Hooks (the full list is in `docs/hook-control-matrix.md`)
@@ -480,7 +483,7 @@ The anti-hallucination core. Every factual claim is marked:
 
 ### Agent memory (new in v3.0.0)
 
-7 agents carry persistent context between sessions:
+5 agents carry persistent context between sessions:
 
 | Agent | Memory type | What persists |
 |-------|-------------|---------------|
@@ -549,7 +552,7 @@ single `CLAUDE.md`; use `minimal` when context matters.
 | 12 | Chain operator bypass | permission_policy.py checks &&/\|\|/;/\| BEFORE prefix matching |
 | 13 | SSRF via webhooks | validate_webhook_url() — blocks localhost, private IPs, file:// scheme |
 | 14 | Path traversal | is_safe_path() — home-directory boundary check |
-| 15 | Stateless agents | Persistent memory for 7 agents + worktree isolation for 2 |
+| 15 | Stateless agents | Persistent memory for 5 agents + worktree isolation for 1 |
 
 ---
 

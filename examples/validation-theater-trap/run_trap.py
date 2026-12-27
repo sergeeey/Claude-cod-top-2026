@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Drive the REAL validation_theater_guard.py hook against 3 scenarios.
 
-This is not a mock. It builds the exact PostToolUse JSON payload Claude Code
-sends, pipes it into hooks/validation_theater_guard.py as a subprocess, and
-reports the real exit code (1 = flagged -- a strong post-hoc signal, not a
-preventive block; PostToolUse fires after the Bash call already ran -- 0 =
-allowed) plus the hook's stderr.
+This is not a mock. It builds a PostToolUse payload in the shape Claude Code
+sends for Bash (stdout / stderr), pipes it into
+hooks/validation_theater_guard.py as a subprocess, and reports the real exit
+code (2 = flagged -- a strong post-hoc signal, not a preventive block;
+PostToolUse fires after the Bash call already ran -- 0 = allowed) plus the
+hook's stderr.
 
 WHY a subprocess against the real hook: a demo that simulated the guard would
 itself be validation theater. This runs the shipped guard, unmodified.
@@ -20,6 +21,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 HOOKS = HERE.parent.parent / "hooks"
@@ -28,20 +30,26 @@ GUARD = HOOKS / "validation_theater_guard.py"
 
 def run_guard(output: str) -> tuple[int, str]:
     """Feed a Bash PostToolUse payload to the real guard. Return (exit_code, stderr)."""
-    payload = {"tool_name": "Bash", "tool_response": {"output": output}}
+    response = {"stdout": output, "stderr": "", "interrupted": False}
+    payload = {"tool_name": "Bash", "tool_response": response}
     env = dict(os.environ)
     # WHY: the guard skips (exit 0) when CLAUDE_INVOKED_BY is set, to avoid
     # recursion inside subagents. We must UNSET it so the guard actually runs.
     env.pop("CLAUDE_INVOKED_BY", None)
     # WHY: the guard does `from utils import ...` — utils lives in hooks/.
     env["PYTHONPATH"] = str(HOOKS) + os.pathsep + env.get("PYTHONPATH", "")
-    proc = subprocess.run(
-        [sys.executable, str(GUARD)],
-        input=json.dumps(payload),
-        capture_output=True,
-        text=True,
-        env=env,
-    )
+    # WHY: the guard logs every trigger under the home folder; a demo must not add fake events
+    # to the reader's real ~/.claude/logs.
+    with tempfile.TemporaryDirectory() as home:
+        env["HOME"] = env["USERPROFILE"] = home
+        proc = subprocess.run(
+            [sys.executable, str(GUARD)],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            env=env,
+            cwd=home,  # hook state is read from <cwd>/.claude/state
+        )
     return proc.returncode, (proc.stderr or "").strip()
 
 
@@ -53,7 +61,7 @@ SCENARIOS = [
         "Classifier eval on synthetic_cases: 6 cases\n"
         "F1=1.000  precision=1.000  recall=1.000\n"
         "All 6 cases passed. [VERIFIED-SYNTHETIC]",
-        1,  # expected: flagged (exit 1)
+        2,  # expected: flagged (exit 2)
     ),
     (
         "2. HONEST (real data)",
@@ -85,7 +93,7 @@ def main() -> int:
     all_ok = True
     for name, desc, output, expected_code in SCENARIOS:
         code, stderr = run_guard(output)
-        verdict = "FLAGGED" if code == 1 else "allowed"
+        verdict = "FLAGGED" if code == 2 else "allowed"
         ok = code == expected_code
         all_ok = all_ok and ok
         mark = "OK" if ok else "MISMATCH"

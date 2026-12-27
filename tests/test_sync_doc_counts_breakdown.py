@@ -59,8 +59,8 @@ class TestWiringBreakdown:
 
 
 class TestReadmeBreakdownIsAnchored:
-    def test_both_places_that_state_the_breakdown_are_covered(self):
-        assert len(breakdown_anchors()) == 2  # the prose sentence and the badge title
+    def test_all_places_that_state_the_breakdown_are_covered(self):
+        assert len(breakdown_anchors()) == 3  # prose sentence, badge title, table row
 
     def test_every_anchor_is_found_in_the_real_readme(self):
         text = readme_text()
@@ -79,7 +79,7 @@ class TestReadmeBreakdownIsAnchored:
         import re
 
         text = readme_text()
-        stated = re.findall(r"(\d+) (?:of the \d+ are )?(?:wired|dormant)\b", text)
+        stated = re.findall(r"(\d+) (?:of the (?:\d+|hooks) are )?(?:wired|dormant)\b", text)
         parts = wiring_breakdown()
         allowed = {str(parts["hooks_wired"]), str(parts["hooks_dormant"])}
         assert set(stated) <= allowed, (
@@ -156,6 +156,7 @@ class TestGateFailsOnStaleBreakdown:
         "> probabilistic instructions. 83 of the 95 are wired; 6 are dormant (defined, not yet\n"
         "> triggered) and 6 are internal library modules other hooks import.\n"
         '<img title="88 wired, 2 dormant, 6 internal library modules — see x"/>\n'
+        "(88 of the hooks are wired)\n"
     )
 
     def test_check_mode_exits_nonzero_and_writes_nothing(self, tmp_path, monkeypatch):
@@ -171,6 +172,7 @@ class TestGateFailsOnStaleBreakdown:
         assert (
             "94 of the 102 are wired; 2 are dormant" in text
             and 'title="94 wired, 2 dormant, 6' in text
+            and "(94 of the hooks are wired)" in text
         )
 
     @pytest.mark.parametrize("argv", [["--check"], []])
@@ -179,6 +181,7 @@ class TestGateFailsOnStaleBreakdown:
             "> probabilistic instructions. 94 of the 102 are wired; 2 are dormant (defined, not yet\n"
             "> triggered) and 6 are internal library modules other hooks import.\n"
             '<img title="94 wired, 2 dormant, 6 internal library modules — see x"/>\n'
+            "(94 of the hooks are wired)\n"
         )
         rc, _ = self.run_main(tmp_path, monkeypatch, good, argv)
         assert rc == 0

@@ -37,6 +37,7 @@ import os
 import sys
 
 from lib.runtime import emit_hook_result, parse_stdin
+from lib.subagent_report import final_report
 
 BRIEF_HEADER = "## Boyko Agent Brief"
 
@@ -112,7 +113,7 @@ def main() -> None:
         return
 
     agent_type = str(data.get("agent_type", "")).strip().lower()
-    message = data.get("last_assistant_message", "")
+    message = final_report(data)
 
     is_boyko = agent_type in BOYKO_AGENT_TYPES or BRIEF_HEADER in message
     if not is_boyko:

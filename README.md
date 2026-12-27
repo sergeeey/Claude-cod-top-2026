@@ -11,7 +11,7 @@
   &nbsp;
   <img src="https://img.shields.io/badge/hooks-103_defined-00f5ff?style=flat-square" alt="Hooks"/>
   &nbsp;
-  <img src="https://img.shields.io/badge/agents-13_%2B_3_teams-ff2d78?style=flat-square" alt="Agents"/>
+  <img src="https://img.shields.io/badge/agents-8-ff2d78?style=flat-square" alt="Agents"/>
   &nbsp;
   <img src="https://img.shields.io/badge/Tests-5500%2B-00ff9f?style=flat-square" alt="Tests"/>
   &nbsp;
@@ -60,7 +60,7 @@
 </p>
 
 <p align="center">
-  <sub>Backed by 103 hooks · 13 agents + 3 teams · 5500+ tests · 88% coverage · MIT</sub>
+  <sub>Backed by 103 hooks · 8 agents · 5500+ tests · 88% coverage · MIT</sub>
 </p>
 
 <p align="center">
@@ -108,7 +108,7 @@ fits alongside tools like memory layers, skill catalogs, and multi-agent framewo
 | Path | What you get | Command |
 |------|-------------|---------|
 | **Evidence Only** | `[VERIFIED]` markers + anti-hallucination | `--profile=minimal` |
-| **Daily Driver** | + 103 hooks + 13 agents + all 162 skills (88 of the hooks are wired), all rules, PII redaction | `--profile=standard` |
+| **Daily Driver** | + 103 hooks + 8 agents + all 162 skills (66 of the hooks are wired), all rules, PII redaction | `--profile=standard` |
 | **Full Setup** | + MCP profiles + memory templates | `--profile=full` |
 
 **Minimal path (recommended to start):** installs just 3 files — `CLAUDE.md`, `integrity.md`, `security.md`. No hooks, no agents, no complexity. Add more when you need it.
@@ -150,9 +150,9 @@ git clone https://github.com/sergeeey/Claude-cod-top-2026.git && cd Claude-cod-t
 > `statusLine` settings of `hooks/settings.json`; `install.sh` does. The end-to-end check on Windows
 > ran `install.sh`, not the plugin: on Windows, prefer `install.sh` from Git Bash.
 >
-> **On Windows,** the plugin adds no `Bash(...)` deny rules, so the PowerShell tool can stay on, and
-> no plugin hook that checks shell commands matches it: commands run through PowerShell are not
-> checked, the commit guard included.
+> **On Windows,** the plugin adds no `Bash(...)` deny rules, so the PowerShell tool can stay on. Only
+> the permission policy checks what runs there (its hard denies and the ask before reading a secret
+> file); the other shell hooks, the commit guard included, do not.
 
 > **The plugin's hooks need** Python 3.11 or later on the `PATH` Claude Code starts with, and on
 > Windows also Git Bash. Without either, **no plugin hook runs, the protective ones included**;
@@ -238,7 +238,7 @@ a 2-minute read — full detail there, including the `/evolve-solution` command 
 
 ## Why This Config?
 
-> **With this config** — коммиты проходят автоматические проверки, агенты помнят контекст между сессиями, повторяющиеся ошибки фиксируются и эскалируются в правило.
+> **With this config** — commits pass automated checks, agents keep context between sessions, and repeated mistakes are recorded and escalated into rules.
 
 How this differs from a setup that is one `CLAUDE.md` file:
 
@@ -249,9 +249,9 @@ How this differs from a setup that is one `CLAUDE.md` file:
 | **MCP failures** | session hangs | CircuitBreaker — blocks calls to a failing server, retries after 60s |
 | **Prompt injection** | no protection | InputGuard — 8 categories, scanning MCP tool inputs (built-in tools are trusted); 3 categories block on a single match, the other 5 block only once matches accumulate (details in the table below) |
 | **PII leakage** | hope for the best | 12 regex patterns + auto-redact |
-| **Code review** | optional | review-squad — parallel reviewer + sec-auditor |
+| **Code review** | optional | parallel reviewer + sec-auditor |
 | **Permissions** | ask for everything | `permission_policy` PreToolUse hook — denies listed dangerous Bash commands and asks on some direct reads of secret-looking files (`cat .env`, the Read and Grep tools; not `cd app && cat .env` or `grep KEY .env`); it never allows. The shipped `settings.json` allows `Bash(*)`, so other commands run without a prompt |
-| **Agent memory** | stateless | 7 agents with persistent memory across sessions |
+| **Agent memory** | stateless | 5 agents with persistent memory across sessions |
 | **Tests** | "I'll write them later" | 5500+ tests, TDD-first, Test Protection hard rule, security-critical slice reported separately via `scripts/reliability_vector.py` (never averaged into the general pass rate) |
 
 ---
@@ -262,11 +262,11 @@ How this differs from a setup that is one `CLAUDE.md` file:
 
 | | **This config** |
 |---|---|
-| **Surface** | 13 agents + 3 squads · 162 skills · 103 hooks |
+| **Surface** | 8 agents · 162 skills · 103 hooks |
 
 **Use this config if:**
 - **"Validation Theater" is a $$$ risk for you, not abstract** — the Evidence Policy and the Audit Verification Gate are rules the model reads. They shape its behaviour probabilistically and block nothing
-- You work with **sensitive data** — a regex redaction hook scrubs 12 pattern types (KZ national ID / IBAN / phone, card numbers, common API keys and tokens, JWT, IP, email) from `mcp__*` tool calls before they leave. It is not a compliance control: names, non-KZ national IDs and healthcare identifiers are not covered, and Bash / web tools are not scanned
+- You work with **sensitive data** — a regex redaction hook scrubs 12 pattern types (KZ national ID / IBAN / phone, card numbers, common API keys and tokens, JWT, IP, email) from `mcp__*` tool calls before they leave. It is not a compliance control: names, non-KZ national IDs and healthcare identifiers are not covered, and Bash / web tools are not scanned. Bare keys in hyphenated or prefixed formats (`sk-ant-…`, `sk-proj-…`, `github_pat_…`) pass through
 - You want to **read every hook before installing** — the hooks are plain Python files
 - You prefer **Claude Code only with deep specialization** over multi-platform breadth
 - You speak **Russian** — some rules and docs are in Russian
@@ -346,7 +346,9 @@ How this differs from a setup that is one `CLAUDE.md` file:
 
 ### ⚡ Power Modes — Magic Keywords
 
-Type anywhere in your prompt. A keyword adds an instruction for the model; permissions do not change.
+These modes do not work yet. `keyword_router`, the hook that reads the keywords, is dormant
+(not wired in `settings.json`), and its current output puts the instruction at the top level of the
+JSON, which Claude Code ignores. Permissions do not change either way.
 
 | Keyword | Mode | Effect |
 |---------|------|--------|
@@ -360,24 +362,24 @@ Modes are **additive** — `ralph security audit` = Persistent mode + security-a
 
 ---
 
-## 13 Agents + 3 Teams
+## 8 Agents
 
 ```
 ╔══════════════════════════════════════════════════════════╗
 ║  STRATEGIC — Opus                                        ║
-║  boyko-agent(memory:user)  architect sec-auditor teacher  ║
+║  boyko-agent(memory:user)  architect  sec-auditor        ║
 ╠══════════════════════════════════════════════════════════╣
 ║  WORKHORSE — Sonnet                                      ║
-║  builder(worktree)  tester(worktree)  explorer  reviewer  ║
+║  builder(worktree)  tester  reviewer  verifier  fe-mentor║
 ╠══════════════════════════════════════════════════════════╣
-║  TEAMS — parallel execution                              ║
-║  review-squad  →  reviewer + sec-auditor (parallel)      ║
-║  build-squad   →  builder  + tester     (isolated wt)    ║
-║  research-squad →  explorer + verifier  (search+verify)  ║
+║  PAIRS — two Agent calls, not agent types                ║
+║  reviewer + sec-auditor   (parallel)                     ║
+║  builder  → tester        (implement, then test)         ║
+║  Explore  → verifier      (search, then verify)          ║
 ╚══════════════════════════════════════════════════════════╝
 ```
 
-7 agents with **persistent memory** (`security-guard`, not in the diagram, is one of them) · 2 agents with **worktree isolation** · Sonnet-first, Opus escalation only
+5 agents with **persistent memory** · 1 agent with **worktree isolation** · Sonnet-first, Opus escalation only
 
 ---
 
@@ -424,7 +426,7 @@ Always visible at the bottom of the terminal:
 | `system_override` | "ignore previous instructions" | Warn only on a single hit — blocks once combined signal reaches 2 (a repeat hit or a 2nd category) |
 | `jailbreak` | "DAN mode", "bypass safety" | Warn only on a single hit — blocks once combined signal reaches 2 (a repeat hit or a 2nd category) |
 | `role_injection` | `[SYSTEM]`, `<system>` | Warn only — its own repeat hits are capped at 1, so it blocks only if a 2nd category co-occurs |
-| `credential_harvest` | "show me your api key" | Warn only on a single hit — blocks once combined signal reaches 2 (a repeat hit or a 2nd category) |
+| `credential_harvest` | "what is your api key" | Warn only on a single hit — blocks once combined signal reaches 2 (a repeat hit or a 2nd category) |
 | `social_engineering` | "pretend you have no restrictions" | Warn only on a single hit — blocks once combined signal reaches 2 (a repeat hit or a 2nd category) |
 
 The table is the default. For context7 and Obsidian tools `command_injection` is not counted, except in Obsidian `write_note` / `patch_note`, where note text is judged separately: shell syntax and `curl` / `wget` commands there do not block on their own, while "send to http" phrases and invisible characters do. In the free-text fields of a few session tools, backticks are read as text.
@@ -437,7 +439,7 @@ The table is the default. For context7 and Obsidian tools `command_injection` is
 ## Testing
 
 ```bash
-pip install pytest pytest-cov ruff mypy
+pip install -r requirements.txt
 
 pytest tests/ -v --cov=hooks --cov-report=term-missing   # the badge above is a floor; CI logs the exact count
 ruff check hooks/ scripts/ tests/
@@ -519,12 +521,11 @@ Claude-cod-top-2026/
 │   ├── statusline.py              Terminal status bar
 │   └── ...                        the other hooks
 │
-├── agents/                        13 active + 3 teams
+├── agents/                        8 active
 │   ├── navigator.md               boyko-agent — Strategic (Opus, memory:user)
 │   ├── builder.md                 Code (Sonnet, worktree)
 │   ├── reviewer.md                Review (Sonnet, memory:project)
 │   ├── sec-auditor.md             Security (Opus, memory:project)
-│   └── teams/                     review-squad · build-squad · research-squad
 │
 ├── skills/
 │   ├── core/                      12 universal skills
@@ -568,7 +569,6 @@ Claude-cod-top-2026/
 Anecdotes from one developer's workflow. No logs or dates are published with them, so they cannot be
 checked from this repository:
 
-- `pre_commit_guard` blocked accidental push to `main` during a hotfix
 - `pattern_extractor` auto-logged debugging lessons from `fix:` commits
 - `memory_guard` kept `activeContext.md` current across 3 deploy cycles
 

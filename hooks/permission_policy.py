@@ -742,6 +742,41 @@ def _is_transfer_of_secret(cmd_lower: str) -> bool:
     return False
 
 
+# Shell tools besides Bash. Only denies carry over to them: nothing is ever auto-allowed here.
+_OTHER_SHELL_TOOLS = ("PowerShell", "Monitor")
+# The PowerShell spelling of `rm -rf`: recursive AND forced delete in one statement, including
+# the built-in aliases and abbreviated parameters (`rm -r -fo`). `-f` alone is left out: it is
+# ambiguous with -Filter and PowerShell rejects it. Not covered: deletes through a pipeline, a
+# .NET call or a quoted alias, and -Recurse without -Force.
+_PS_RECURSIVE_DELETE_RE = re.compile(
+    r"(?:\bremove-item\b|(?:^|[;|&{(\n])\s*(?:rm|ri|del|erase|rd|rmdir)\b)"
+    r"(?=[^;|\n]*\s-r(?:e(?:c(?:u(?:r(?:se?)?)?)?)?)?\b)"
+    r"(?=[^;|\n]*\s-fo(?:r(?:ce?)?)?\b)",
+    re.IGNORECASE,
+)
+# PowerShell drops a backtick before an ordinary character (f`orce is force), joins lines on a
+# trailing one, and takes en/em dashes as parameter prefixes.
+_PS_LINE_CONTINUATION_RE = re.compile(r"`\r?\n")
+# Which letters are escapes differs between PowerShell 5.1 and 7, so strip them all: this view is
+# only checked, never run, and has to err toward deny.
+_PS_ESCAPE_RE = re.compile(r"`(?=\S)")
+_PS_DASHES = str.maketrans({"\u2013": "-", "\u2014": "-", "\u2015": "-"})
+# PowerShell's own readers, rewritten to `cat` so the secret-read rules see them. Only a reader
+# that starts the command, the same limit as for Bash (`x && cat .env` is not caught either).
+_PS_READER_RE = re.compile(
+    r"^\s*(?:get-content|gc|select-string|sls|copy-item|cpi)(?=\s)", re.IGNORECASE
+)
+
+
+def _shell_view(tool_name: str, command: str) -> str:
+    """The command as the Bash rules can read it. Only PowerShell needs rewriting."""
+    if tool_name != "PowerShell":
+        return command
+    command = _PS_LINE_CONTINUATION_RE.sub(" ", command)
+    command = _PS_ESCAPE_RE.sub("", command).translate(_PS_DASHES)
+    return _PS_READER_RE.sub("cat", command)
+
+
 def decide(tool_name: str, tool_input: dict) -> tuple[str, str]:
     """Return (behavior, message) tuple."""
     # WHY this check runs BEFORE the ALWAYS_SAFE_TOOLS early-return, the only
@@ -774,6 +809,15 @@ def decide(tool_name: str, tool_input: dict) -> tuple[str, str]:
     # WHY: read-only tools never modify state — safe to auto-approve
     if tool_name in ALWAYS_SAFE_TOOLS:
         return ("allow", "")
+
+    if tool_name in _OTHER_SHELL_TOOLS:
+        command = _shell_view(tool_name, str(tool_input.get("command", "")))
+        behavior, message = decide("Bash", {"command": command})
+        if behavior == "deny":
+            return (behavior, message)
+        if _PS_RECURSIVE_DELETE_RE.search(command):
+            return ("deny", "Blocked dangerous command: Remove-Item -Recurse -Force")
+        return ("ask", "")
 
     if tool_name == "Bash":
         command = tool_input.get("command", "")
@@ -977,8 +1021,10 @@ def main() -> None:
     elif behavior == "ask" and (
         (tool_name in ("Read", "Grep") and message == SENSITIVE_READ_ASK_MSG)
         or (
-            tool_name == "Bash"
-            and _names_a_sensitive_path(str(tool_input.get("command", "")).lower().strip())
+            tool_name in ("Bash", *_OTHER_SHELL_TOOLS)
+            and _names_a_sensitive_path(
+                _shell_view(tool_name, str(tool_input.get("command", ""))).lower().strip()
+            )
         )
     ):
         # Candidate (owner decision 2026-11-26): a direct content read asks, not silently dropped.

@@ -7,6 +7,7 @@ Perfect score + synthetic data simultaneously = highest risk case.
 
 import json
 import sys
+import time
 from io import StringIO
 from pathlib import Path
 
@@ -269,6 +270,56 @@ class TestBlockingIntegration:
             main()
 
         assert exc_info.value.code == 2, "Should exit with code 2 (strongest signal)"
+
+    @pytest.mark.parametrize("stream", ["stdout", "stderr"])
+    def test_hook_reads_the_real_bash_response_shape(self, monkeypatch, stream):
+        """Claude Code sends Bash results as stdout/stderr, not as "output"."""
+        response = {"stdout": "Collected 6 cases", "stderr": "", "interrupted": False}
+        response[stream] = "Validation complete: F1=1.000 on synthetic_cases"
+        stdin_data = {"tool_name": "Bash", "tool_response": response, "session_id": "test"}
+        monkeypatch.setattr("sys.stdin", StringIO(json.dumps(stdin_data)))
+
+        from validation_theater_guard import main
+
+        with pytest.raises(SystemExit) as exc_info:
+            main()
+
+        assert exc_info.value.code == 2
+
+    @pytest.mark.parametrize(
+        ("stdout", "stderr", "expected"),
+        [
+            # A real-data phrase in one stream does not excuse the other.
+            ("Loaded production data config", "F1=1.000 on synthetic_cases", 2),
+            # An unrelated warning is not "near" a score printed to the other stream.
+            ("accuracy: 100%", "DeprecationWarning: fake_useragent is deprecated", 0),
+        ],
+    )
+    def test_hook_judges_each_stream_on_its_own(self, monkeypatch, stdout, stderr, expected):
+        response = {"stdout": stdout, "stderr": stderr, "interrupted": False}
+        stdin_data = {"tool_name": "Bash", "tool_response": response, "session_id": "test"}
+        monkeypatch.setattr("sys.stdin", StringIO(json.dumps(stdin_data)))
+        monkeypatch.setattr(
+            "validation_theater_guard._recent_synthetic_write_exists", lambda: False
+        )
+
+        from validation_theater_guard import main
+
+        try:
+            main()
+            code = 0
+        except SystemExit as e:
+            code = e.code or 0
+
+        assert code == expected
+
+    def test_long_digit_output_is_checked_quickly(self):
+        """stdout is often long; a digits-only line must not stall the hook."""
+        started = time.perf_counter()
+
+        assert not should_block_validation("7" * 100_000)
+
+        assert time.perf_counter() - started < 5
 
     def test_hook_warns_non_critical_case(self, monkeypatch, capsys):
         """Hook should warn (not block) on perfect score alone."""
