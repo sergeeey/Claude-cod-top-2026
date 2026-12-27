@@ -5,6 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Session start context fits the hook output limit
+- Claude Code replaces a hook output over 10,000 characters with a 2,000-character preview, so the
+  session could start without the project state. `session_start` is now kept under that limit in
+  normal use (the total is not hard-capped): the learning-tip box is off unless
+  `CLAUDE_LEARNING_TIPS=1`, the `decisions.md` tail is 1,200 characters, a leading HTML comment in
+  `activeContext.md` is skipped and lessons print after project memory.
+
 ### Validation theater guard
 - `validation_theater_guard` now reads Bash `stdout` and `stderr`. It read `output` first, so it
   stayed silent on real Bash results. Its message no longer offers a `[PILOT-ONLY]` bypass that

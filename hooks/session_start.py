@@ -29,6 +29,13 @@ CONFIG_REPO_MARKER = ".claude-code-config-repo"
 # WHY 6000: the CURRENT STATE block of activeContext.md fits well inside this; the
 # history below it is what made the injection ~11 KB per session.
 ACTIVE_CONTEXT_MAX_CHARS = 6000
+# WHY: Claude Code replaces a hook output over 10,000 chars with a 2,000-char preview and
+# does not ask the model to read the rest. Every block below counts against that limit.
+DECISIONS_MAX_CHARS = 1200
+# The leading HTML comment of activeContext.md is a note for editors, not project state.
+# The newline after --> is optional so the first --> always ends the match: otherwise text
+# following it on the same line would be dropped up to a later comment.
+_LEADING_COMMENT_RE = re.compile(r"\A((?:#[^\n]*\n)?\s*)<!--.*?-->[ \t]*\n?", re.DOTALL)
 
 # WHY these paths specifically (HIGH, external security audit 2026-07-07,
 # user-confirmed decision): these are the files that actually GOVERN the
@@ -779,11 +786,9 @@ def main():
     # First-run welcome (fires once after install)
     check_first_run()
 
-    # Learning tip — yellow box, stands out from context
-    print_learning_tip()
-
-    # Read back accumulated lessons — closes the write→read learning loop
-    print_accumulated_lessons()
+    # Learning tip — opt-in: its box alone pushed the output over the 10,000-char limit
+    if os.environ.get("CLAUDE_LEARNING_TIPS") == "1":
+        print_learning_tip()
 
     # Auto-update config repo if installed with --link
     auto_update_config_repo()
@@ -803,6 +808,7 @@ def main():
             # point at the full file so nothing is silently lost.
             # errors="replace": a file saved in another encoding must not abort the hook.
             text = active.read_text(encoding="utf-8", errors="replace")
+            text = _LEADING_COMMENT_RE.sub(r"\1", text, count=1)
             if len(text) > ACTIVE_CONTEXT_MAX_CHARS:
                 cut = text[:ACTIVE_CONTEXT_MAX_CHARS].rsplit("\n", 1)[0]
                 text = (
@@ -819,8 +825,8 @@ def main():
         decisions = mem_dir / "decisions.md"
         if decisions.exists():
             content = decisions.read_text(encoding="utf-8", errors="replace")
-            if len(content) > 2000:
-                content = "...(truncated)...\n" + content[-2000:]
+            if len(content) > DECISIONS_MAX_CHARS:
+                content = "...(truncated)...\n" + content[-DECISIONS_MAX_CHARS:]
             print(f"=== PROJECT DECISIONS ({decisions}) ===")
             print(content)
             print("=== END DECISIONS ===\n")
@@ -830,6 +836,10 @@ def main():
         # WHY: suppress this message for new projects — check_new_project() already
         # printed a more actionable "setup required" message above.
         print("[SessionStart] No project .claude/memory/ found in path hierarchy.")
+
+    # Read back accumulated lessons — closes the write→read learning loop.
+    # After project memory, so a shortened preview still starts with the current state.
+    print_accumulated_lessons()
 
     # Scope Fence: always check, even without .claude/memory/
     if not is_new_project:

@@ -83,6 +83,8 @@ def test_mission_fits_the_preview_despite_large_project_memory(tmp_path):
     (memory / "decisions.md").write_text("# decisions\n" + "line\n" * 2000, "utf-8")
     result = _run(home, project)
     assert len(result.stdout) > PREVIEW_CHARS, "the case needs an output longer than the preview"
+    # Over 10,000 chars (CRLF counts twice) the harness keeps only the preview.
+    assert len(result.stdout) + result.stdout.count("\n") < 10_000
     _assert_restored(result)
 
 
