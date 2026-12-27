@@ -3,7 +3,7 @@
 
 WHY: a claim usually rests on several evidence paths. "What does it depend on?" (a
 dependency list) is not the same question as "what is the smallest combination of
-failures that destroys it?". `claim-decomposer` already declares `BLOCKING_ATOMS` -- a
+failures that destroys it?". `boyko-claim-decomposer` already declares `BLOCKING_ATOMS` -- a
 model-written claim that "failing this atom kills the claim" -- but nothing computes it.
 This script computes, from an explicit AND / OR support structure:
 
@@ -29,7 +29,7 @@ PRIOR ART -- not claimed as new:
 INPUTS:
   * `--logic "H = (A & B) | (C & D & E)"` : `&`/`AND`/`∧` and `|`/`OR`/`∨`, parentheses,
     no other syntax. Parsed by a small recursive-descent parser; nothing is ever eval'ed.
-  * `--decomposer FILE` : the text of a `claim-decomposer` run (`Ci: ...` lines, `Ci → Cj`
+  * `--decomposer FILE` : the text of a `boyko-claim-decomposer` run (`Ci: ...` lines, `Ci → Cj`
     edges meaning "Cj relies on Ci", `BLOCKING_ATOMS`, `LOAD_BEARING`, `INDEPENDENT`).
     With no OR structure the claim is AND over the blocking atoms and everything they
     transitively rely on. That alone yields a mechanical consistency check of the skill's own
@@ -452,7 +452,7 @@ def _print(result: dict[str, Any], as_json: bool) -> None:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     p.add_argument("--logic", help='support logic, e.g. "H = (A & B) | (C & D & E)" (or @file)')
-    p.add_argument("--decomposer", help="file with a claim-decomposer run")
+    p.add_argument("--decomposer", help="file with a boyko-claim-decomposer run")
     p.add_argument("--nodes", help="JSON or @file with node metadata")
     p.add_argument("--max-sets", type=int, default=DEFAULT_MAX_SETS)
     p.add_argument("--json", action="store_true")

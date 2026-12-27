@@ -3,7 +3,7 @@
 while "гипотеза" alone succeeded.
 
 2026-09-06 update: a second audit found the single canonical workflow always
-ran claim-decomposer (whose own SKILL.md says "НЕ для: целостный анализ
+ran boyko-claim-decomposer (whose own SKILL.md says "НЕ для: целостный анализ
 одной простой гипотезы") and sci-hypothesis (a GENERATOR, not a tester) for
 EVERY hypothesis, simple or competing. A default single-hypothesis mention
 now routes to the new, faster scientific-hypothesis-single workflow;
@@ -88,7 +88,7 @@ class TestMatchTaskTypeEnglishDefaultsToSingle:
 
 class TestMultiHypothesisRoutesToRicherWorkflow:
     # WHY this class exists: boyko-scientific-consortium/SKILL.md already
-    # documents "≥2 конкурирующих механизма -> hypothesis-arbiter" as the
+    # documents "≥2 конкурирующих механизма -> boyko-hypothesis-arbiter" as the
     # exception requiring an explicit signal -- these are that signal.
     def test_russian_competing_signal(self):
         assert (
@@ -239,10 +239,10 @@ class TestResolveIntegrationSingle:
         """The exact phrase from the 2026-09-05 audit that raised
         'no canonical workflow matches goal' before the stem fix, and that
         the 2026-09-06 audit found always over-routed through
-        claim-decomposer + sci-hypothesis before this workflow existed."""
+        boyko-claim-decomposer + sci-hypothesis before this workflow existed."""
         artifact = resolve("надо проверить научную гипотезу", None)
         assert artifact["task_type"] == "scientific-hypothesis-single"
-        assert "claim-decomposer:claim.atoms" not in artifact["selected_capabilities"]
+        assert "boyko-claim-decomposer:claim.atoms" not in artifact["selected_capabilities"]
         assert "sci-hypothesis:hypothesis.candidates" not in artifact["selected_capabilities"]
         # WHY this assertion (audit, 2026-09-06, live-verified): estimand-bridge's own SKILL.md
         # hard-STOPs when no experiments/<id>/estimand.md exists on disk yet -- exactly the case
@@ -258,8 +258,8 @@ class TestResolveIntegrationMulti:
     def test_resolve_competing_hypotheses_keeps_richer_workflow(self):
         artifact = resolve("сравни конкурирующие гипотезы", None)
         assert artifact["task_type"] == "scientific-hypothesis"
-        assert "claim-decomposer:claim.atoms" in artifact["selected_capabilities"]
-        assert "hypothesis-arbiter:ranked_hypotheses" in artifact["selected_capabilities"]
+        assert "boyko-claim-decomposer:claim.atoms" in artifact["selected_capabilities"]
+        assert "boyko-hypothesis-arbiter:ranked_hypotheses" in artifact["selected_capabilities"]
         assert artifact["required_verifier"] == "skeptic"
 
     def test_estimand_l0_gate_runs_before_estimand_bridge(self):
@@ -278,7 +278,7 @@ class TestResolveIntegrationMulti:
             "estimand-bridge:estimand.criteria"
         )
         assert caps.index("estimand-l0-gate:estimand.l0_materialized") < caps.index(
-            "claim-decomposer:claim.atoms"
+            "boyko-claim-decomposer:claim.atoms"
         )
 
 
@@ -295,7 +295,7 @@ class TestRealHistoricalPhrases:
         # experiments/20260728-hypothesis-arbiter-taxonomy-pilot/claim.md
         assert (
             _match_task_type(
-                "adding the 8-class generator taxonomy to hypothesis-arbiter's spawn "
+                "adding the 8-class generator taxonomy to boyko-hypothesis-arbiter's spawn "
                 "step causes the candidate hypothesis table to include an "
                 "artifact-class explanation",
                 WORKFLOWS,
@@ -320,7 +320,7 @@ class TestRealHistoricalPhrases:
         assert _match_task_type("сломай мою гипотезу", WORKFLOWS) == "scientific-hypothesis-single"
 
     def test_real_claim_decomposer_trigger_phrase_does_not_match(self):
-        # skills/core/claim-decomposer/SKILL.md's own trigger list -- a real trigger
+        # skills/core/boyko-claim-decomposer/SKILL.md's own trigger list -- a real trigger
         # for a DIFFERENT skill, correctly not swept into scientific-hypothesis.
         assert _match_task_type("разложи утверждение", WORKFLOWS) is None
 

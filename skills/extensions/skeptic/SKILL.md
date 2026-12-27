@@ -2,7 +2,7 @@
 name: skeptic
 description: "Skeptic Engine v2.1 — falsification-first анализ в 4 режимах. Триггеры: 'skeptic:', 'сломай идею', 'стоит ли делать', 'проверь идею', 'аудит архитектуры', 'проверь решение', 'red-team архитектуры', 'разбор эксперимента', 'проверь метрики', 'это работает?', 'проверь claim', 'дебаг', 'что пошло не так', 'разбери инцидент', 'почему сломалось'. НЕ использовать для: выполнения задач — только для анализа и falsification."
 allowed-tools: WebSearch, WebFetch, Read, Bash(git log:*), Bash(git diff:*), Bash(pytest:*)
-triggers: ["/skeptic", "skeptic:", "сломай идею", "стоит ли делать", "проверь идею", "аудит архитектуры"]
+triggers: [skeptic:, "сломай идею", "стоит ли делать", "проверь идею", "аудит архитектуры", "проверь решение", "red-team архитектуры", "разбор эксперимента", "проверь метрики", "это работает?", "проверь claim", дебаг]
 ---
 
 # Skeptic Engine v2.1 — 4 режима
@@ -157,6 +157,29 @@ triggers: ["/skeptic", "skeptic:", "сломай идею", "стоит ли д�
 
 ---
 
+## Заимствования по Парето (Skill Audit 2.1 №2, 2026-11-01)
+
+Исходники конкурентов прочитаны; заимствуется только то, что дёшево и даёт заметный прирост.
+
+| Заимствование | Источник | Что добавлено | Стоимость |
+|---|---|---|---|
+| Сильнейший выживший аргумент (steelman) и сильнейшее контрвозражение | LifeOS RedTeam | после атак — steelman выживших аргументов и контрвозражение; без них вердикт не финальный | текст |
+| Цепочка claim_id → evidence_id → finding_id | Kalaris ARA Rigor Reviewer | каждый finding ссылается на claim и на evidence | текст |
+| Исходы проверки, а не только «верно / неверно» | Nature Paper claim-source-verification | вердикты: FALSIFIED, WEAKENED, SUPPORTED_WITHIN_SCOPE, INCONCLUSIVE, BLOCKED | текст |
+
+**Правила:**
+
+1. **Steelman обязателен.** После атаки на выжившие аргументы записывается их сильнейшая
+   версия и сильнейшее контрвозражение (по 8 пунктов на каждое, как в RedTeam). Без них
+   вердикт не `FALSIFIED` и не `SUPPORTED_WITHIN_SCOPE`.
+2. **Связка доказательств.** Каждый finding несёт `claim_id`, `evidence_id` и `finding_id`.
+   Finding без привязанного evidence не выводится как дефект.
+3. **Исходы.** Набор вердиктов: `FALSIFIED` (контрпример против универсального утверждения),
+   `WEAKENED` (эффект меньше заявленного или условия уже), `SUPPORTED_WITHIN_SCOPE` (подтверждено
+   в заявленной области), `INCONCLUSIVE` (данных недостаточно), `BLOCKED` (ответ требует
+   данных или решения, которых нет). Для Nature Paper принцип тот же, но их метки другие
+   (CONFIRMED / PARTIAL / REJECTED / BLOCKED). Здесь набор предложен аудитом.
+
 ## Стоп-условия
 
 - Найден failure mode достаточный для вывода → останавливаемся
@@ -192,7 +215,7 @@ SubagentStop и в журнал не попадает.
 - `/hd-mavp-router` — вызывает как обязательный red-team шаг аудита
 - `/estimand-bridge` — вызывает для проверки estimand-критериев
 - `/boyko-method` — вызывает как фазу фальсификации полного цикла
-- `/hypothesis-arbiter` — вызывает для точечной атаки на каждую гипотезу
+- `/boyko-hypothesis-arbiter` — вызывает для точечной атаки на каждую гипотезу
 - `/cross-domain` — вызывает для проверки найденного междоменного моста
-- `/construct-measurement-gate` — вызывает как один из downstream adjudication layers для Step 10
-- `/negative-space-miner` — вызывает делегированно для Этапа 6 (Attack), context-asymmetric (только Repair Hypothesis + Duhem-Quine оговорка, без карты конфликтов)
+- `/boyko-construct-measurement-gate` — вызывает как один из downstream adjudication layers для Step 10
+- `/boyko-negative-space-miner` — вызывает делегированно для Этапа 6 (Attack), context-asymmetric (только Repair Hypothesis + Duhem-Quine оговорка, без карты конфликтов)

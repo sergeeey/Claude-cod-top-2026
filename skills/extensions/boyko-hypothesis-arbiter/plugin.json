@@ -1,0 +1,19 @@
+{
+  "name": "boyko-hypothesis-arbiter",
+  "description": "Конкурирующие гипотезы: 4–6 объяснений, kill-тесты и вердикт (Chamberlin + Platt).",
+  "version": "1.0.0",
+  "author": {
+    "name": "sergeeey"
+  },
+  "license": "MIT",
+  "keywords": [
+    "hypothesis",
+    "debugging",
+    "root-cause",
+    "arbiter"
+  ],
+  "category": "productivity",
+  "skills": [
+    "./"
+  ]
+}

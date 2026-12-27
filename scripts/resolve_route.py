@@ -85,12 +85,12 @@ _WEAK_HYPOTHESIS_SIGNALS = (
 )
 
 # WHY a separate, checked-first signal set (audit, 2026-09-05/06): the single
-# scientific-hypothesis.yaml route always ran claim-decomposer (whose own
+# scientific-hypothesis.yaml route always ran boyko-claim-decomposer (whose own
 # SKILL.md says "НЕ для: целостный анализ одной простой гипотезы") and
 # sci-hypothesis (a GENERATOR, not a tester) for every hypothesis, simple or
 # not. boyko-scientific-consortium/SKILL.md already had the correct branch
 # rule at the prose level -- "один механизм -> sci-evidence" vs "≥2
-# конкурирующих механизма -> hypothesis-arbiter" -- just never wired into
+# конкурирующих механизма -> boyko-hypothesis-arbiter" -- just never wired into
 # this resolver. These are the explicit-plurality/competition signals that
 # route to the richer (generate + arbitrate) workflow; their absence is what
 # makes a plain "проверь гипотезу" fall through to the new, faster

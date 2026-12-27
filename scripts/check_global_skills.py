@@ -6,7 +6,7 @@ projects -- Claude Code discovers global skills flat under
 ~/.claude/skills/<name>/, not nested under core/extensions/ the way this
 repo organizes them. install.sh's own sync_global_skills() targets the wrong
 (nested) path -- verified 2026-07-17 against a known-working skill
-(boyko-knowledge-audit exists only flat, never under extensions/). This
+(boyko-epistemic-audit exists only flat, never under extensions/). This
 script is the manual (non-CI; CI runners don't have the user's personal
 ~/.claude/) equivalent of tests/test_structure.py's registry<->disk gates,
 but for the repo<->global boundary specifically.

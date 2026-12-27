@@ -1,16 +1,16 @@
 {
-  "name": "claude-pareto-leverage-scan",
-  "description": "USE when you need to find WHERE in a system most of the impact, problems or value is concentrated, before choosing what to fix or build first. Separates two questions that are often confused: conce...",
-  "version": "1.0.0",
+  "name": "pareto-leverage-scan",
+  "description": "Находит, где в системе сосредоточено большинство эффекта, проблем или ценности, до выбора, что чинить или строить первым. Разделяет концентрацию (где лежит ущерб) и leverage (где вмешательство даёт больше всего на единицу стоимости). Требует аддитивности метрики: p95 не суммируется в доли общего ущерба.",
+  "version": "1.1.0",
   "author": {
     "name": "sergeeey"
   },
   "license": "MIT",
-  "keywords": [
-    "pareto-leverage-scan"
-  ],
-  "category": "productivity",
+  "category": "analysis",
   "skills": [
     "./"
+  ],
+  "keywords": [
+    "pareto-leverage-scan"
   ]
 }

@@ -26,7 +26,7 @@ _ANCHORS so this specific gap class cannot silently recur.
 Deliberately NOT a blanket "replace any number before the word hooks/agents/
 skills" regex: README.md alone has 4 numbers that use those words but are NOT
 a total ci.yml gates (e.g. "7 agents with persistent memory" -- was "4" until
-a boyko-knowledge-audit dogfood run (2026-07-27) found the real number and
+a boyko-epistemic-audit dogfood run (2026-07-27) found the real number and
 fixed README.md; this comment's job is only to illustrate the exclusion
 pattern, not to track that number, so it wasn't part of the fix, "39 more hooks",
 architecture.md's unrelated "8 skills" token-cost example). Each anchor below

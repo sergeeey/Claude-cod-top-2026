@@ -1,6 +1,6 @@
 ---
 name: estimand-l0-gate
-description: "Лёгкий шаг перед estimand-bridge: классифицирует вопрос (Descriptive/Predictive/Causal) и материализует минимальный estimand.md ПРЯМО ИЗ claim'а, когда готового файла ещё нет. Не дублирует estimand-bridge — тот проверяет ПО estimand.md и генерит вопросы Skeptic'у; этот шаг ЗАПОЛНЯЕТ estimand.md, если он ещё не существует. Используется как шаг workflow scientific-hypothesis.yaml перед claim-decomposer/estimand-bridge, не как самостоятельный вызов пользователем. НЕ для: анализа уже существующего estimand.md (это estimand-bridge), полного Full-tier канваса с DAG (это остаётся за claim-decomposer + estimand-bridge для causal-случая)."
+description: "Лёгкий шаг перед estimand-bridge: классифицирует вопрос (Descriptive/Predictive/Causal) и материализует минимальный estimand.md ПРЯМО ИЗ claim'а, когда готового файла ещё нет. Не дублирует estimand-bridge — тот проверяет ПО estimand.md и генерит вопросы Skeptic'у; этот шаг ЗАПОЛНЯЕТ estimand.md, если он ещё не существует. Используется как шаг workflow scientific-hypothesis.yaml перед boyko-claim-decomposer/estimand-bridge, не как самостоятельный вызов пользователем. НЕ для: анализа уже существующего estimand.md (это estimand-bridge), полного Full-tier канваса с DAG (это остаётся за boyko-claim-decomposer + estimand-bridge для causal-случая)."
 triggers: ["estimand-l0-gate"]
 allowed-tools: Read, Write, Glob
 tokens: ~700
@@ -44,34 +44,57 @@ OR estimand fields are derivable from the claim") — но раньше НИЧТ
 |---|---|---|
 | Descriptive | "что есть X в популяции P" | без каузальной интерпретации |
 | Predictive | "каким будет X для нового случая" | без каузальной интерпретации |
-| Causal | "что изменится, если сделать A" | нужен DAG + 4 проверки идентификации — это делает `claim-decomposer`/`estimand-bridge` следующим шагом, не этот |
+| Causal | "что изменится, если сделать A" | нужен DAG + 4 проверки идентификации — это делает `boyko-claim-decomposer`/`estimand-bridge` следующим шагом, не этот |
 
-## Шаг 2 — Минимальные L1-поля (не полный Full-канвас, только то, что нужно мосту)
+## Смешанные claim-ы (проверить до Шага 2)
 
-Заполни, опираясь ТОЛЬКО на текст claim'а — без придуманных чисел, без фальшивой точности:
+Если claim содержит несколько утверждений разного типа (например, «модель лучше по точности, потому что B, и эффект больше при C»), один общий estimand скрывает разные вопросы. Сначала декомпозиция (`boyko-claim-decomposer`), затем L0 отдельно для каждого атома, на который опирается вывод.
 
-| Поле | Как заполнить для лёгкого шага |
-|---|---|
-| Population | кого/что охватывает claim — явно, даже если widely-scoped |
-| Intervention / Comparator | что с чем сравнивается по тексту claim'а |
-| Endpoint | что именно измеряется (если claim сам не называет — это находка Zero-Signal Gate, не выдумывай) |
-| Summary measure | risk difference / rate difference — предпочтительно abs, не HR/OR в гетерогенной популяции |
-| **MCID** | минимальный порог важности — если claim не даёт числа, зафиксируй словами ("качественный сдвиг Х" вместо числа), но НЕ placeholder-строка вроде "TBD" |
-| **ICE + strategy** | если для этого claim'а нет постбейзлайн-событий — так и запиши явно: "ICE не применимо к этому claim, потому что ..." — это НЕ placeholder, это обоснованный вывод |
+## Шаг 2 — Минимальный контракт по типу вопроса
 
-**Жёсткое правило:** "TBD", "N/A" без обоснования, пустая строка — это placeholder,
-`estimand-bridge` на них всё равно остановится. "ICE не применимо, потому что вопрос не
-имеет постбейзлайн-фазы" — это не placeholder, это заполненное поле с обоснованием.
+Заполняй контракт, соответствующий типу из Шага 1. Опирайся ТОЛЬКО на текст claim'а, без придуманных чисел.
+
+**Descriptive** (что есть X в популяции P):
+population · quantity · time_window · measurement_definition · summary_measure · precision_target · scope_limits
+
+**Predictive** (каким будет X для нового случая):
+target_population · prediction_time · prediction_horizon · outcome · information_available_at_prediction · target_quantity · performance_target · deployment_context
+
+**Causal** (что изменится, если сделать A):
+population · intervention · comparator · outcome · time_horizon · summary_measure · intercurrent_events (ICE + strategy) · causal_contrast
+
+Поля других типов не требуются: для descriptive и predictive ICE и intervention/comparator не заполняются.
+
+### Порог, значимый для решения (вместо универсального MCID)
+
+У descriptive и predictive вопросов может не быть MCID: для них значимы calibration error, Brier score, precision width и т.п. Поэтому поле называется `decision_threshold` и имеет статус:
+
+| Статус | Что значит | Что может делать estimand-bridge |
+|---|---|---|
+| `QUANTIFIED` | порог задан числом | механически проверяет результат ≥ порог |
+| `QUALITATIVELY_DEFINED` | порог описан словами | не проверяет механически; вывод НЕ получает PASS по этому пункту |
+| `NOT_APPLICABLE` | порога нет по природе вопроса | требует обоснования в одну строку |
+| `UNRESOLVED` | порог не определён | estimand-bridge останавливается |
+
+**Запрещено:** записывать словесный порог («качественный сдвиг X») и считать поле заполненным. Такой текст выглядит полным, но downstream-правило «результат ≥ порог» применить нельзя: это ложная полнота.
+
+**ICE:** только для causal. Для остальных типов поле не заполняется, и это не placeholder.
+
+**Жёсткое правило:** «TBD», «N/A» без обоснования и пустая строка — это placeholder, и estimand-bridge остановится. «ICE не применимо, потому что вопрос не имеет постбейзлайн-фазы» — заполненное поле с обоснованием.
+
+Scope: этот шаг не выбирает estimator и не проверяет гипотезу. Он делает вопрос достаточно определённым для следующего шага.
 
 ## Шаг 3 — Natural Language Statement + "что это НЕ значит"
 
 Одно предложение-эстиманд (как в `estimand-ops.md`) + минимум 2 пункта "что результат НЕ будет означать" — пишутся ДО результатов, не после.
 
+**Статус файла:** `draft_l0` до прохождения проверки структуры по типу вопроса. estimand-bridge принимает только материализованный файл, а не `draft_l0`.
+
 ## Шаг 4 — Записать estimand.md
 
 Определи `<id>` (дата + короткий слаг из claim'а, тот же формат что `experiments/<id>/`).
 Создай `experiments/<id>/estimand.md` с полями из Шагов 1-3. Если папка `experiments/<id>/`
-уже существует (например, claim-decomposer уже начал работу и создал её) — писать туда же,
+уже существует (например, boyko-claim-decomposer уже начал работу и создал её) — писать туда же,
 не создавать вторую.
 
 ## Чем НЕ является
@@ -86,4 +109,4 @@ OR estimand fields are derivable from the claim") — но раньше НИЧТ
 
 - `rules/estimand-ops.md` — полный протокол, откуда эти поля
 - `estimand-bridge` — следующий шаг, читает то, что этот скилл написал
-- `claim-decomposer` — для causal claims сам ожидает "DAG + estimand до шага 1" (см. его Шаг 0)
+- `boyko-claim-decomposer` — для causal claims сам ожидает "DAG + estimand до шага 1" (см. его Шаг 0)

@@ -1,17 +1,16 @@
 ---
 name: pareto-leverage-scan
-description: >-
+description: >
   [STATUS: review] [CONFIDENCE: medium] [REVIEWED: 2026-11-01]
-  USE when you need to find WHERE in a system most of the impact, problems or value is
-  concentrated, before choosing what to fix or build first. Separates two questions that
-  are often confused: concentration (where the raw impact sits) and leverage (where a
-  controllable intervention buys the most impact per unit of cost). Makes the decision
-  falsifiable: ranking must survive a reversal check, and overlap, double counting and
-  long tails are checked before any "80/20" claim. Triggers: /pareto-leverage-scan,
-  /pareto, "где 80% эффекта", "где концентрация багов", "что оптимизировать первым",
-  "топ причин падений", "leverage scan", "impact concentration", "найди узкое место в
-  системе", "where should I focus", "найди рычаг". НЕ для: выбора одного варианта из N
-  (→ /decision-gate), фильтрации задач дня (→ /snr), security/compliance/safety как
+  Используй, когда нужно найти, ГДЕ в системе сосредоточена большая часть эффекта, проблем или
+  ценности, до того как решить, что чинить или строить первым. Разделяет два вопроса: концентрацию
+  (где лежит сырой эффект) и рычаг (где управляемое вмешательство даёт больше эффекта на единицу
+  стоимости). Делает решение проверяемым: ранжирование должно выдерживать проверку на обращение,
+  а до утверждения «80/20» проверяются перекрытия, двойной счёт и длинный хвост. Триггеры:
+  /pareto-leverage-scan, /pareto, «где 80% эффекта», «где концентрация багов», «что оптимизировать
+  первым», «топ причин падений», «leverage scan», «impact concentration», «найди узкое место в
+  системе», «where should I focus», «найди рычаг». НЕ для: выбора одного варианта из N
+  (→ /decision-gate), фильтрации задач дня (→ /snr), безопасности, compliance и safety как
   единственного фильтра (там нужен полный охват).
 effort: low
 triggers: [/pareto-leverage-scan, /pareto, "где 80% эффекта", "где концентрация багов", "что оптимизировать первым", "топ причин падений", "leverage scan", "impact concentration", "найди узкое место в системе", "where should I focus", "найди рычаг"]
@@ -61,11 +60,21 @@ triggers: [/pareto-leverage-scan, /pareto, "где 80% эффекта", "где 
    отметь как ограничение.
 3. **Измерь raw impact** на каждом предмете. Сумма должна соответствовать total unique
    impact. Если сумма больше, есть double counting; если меньше, есть непокрытый хвост.
+   **Gate аддитивности (v1.1, по аудиту Skill Audit 2.1 №1):** перцентили (p95, p99),
+   медианы и средние не суммируются и не превращаются в доли общего ущерба. Доля из суммы
+   p95 по сервисам не считается: нужны трассы пользовательских запросов или сырые данные
+   по запросам. Аддитивные счётчики (ошибки, события, выручка без двойного счёта) — можно.
 4. **Concentration.** Ранжируй по raw impact. Найди минимальный набор, который даёт
    примерно 70–80% total unique impact. Если такого набора нет (эффект равномерный или
    хвост тяжёлый), так и напиши: паттерна концентрации нет.
-5. **Leverage** — только для приоритетных предметов из шага 4. Оцени addressable impact и
-   intervention cost. Если величины несопоставимы (например, часы и число пользователей),
+   **Мера концентрации (v1.1):** укажи долю предметов, нужную для 80% эффекта, и сравни её
+   с равномерным распределением. Порог 70–80% сам по себе не доказывает концентрацию:
+   при неотрицательных аддитивных значениях полный список всегда набирает 80%.
+5. **Leverage — для ВСЕХ допустимых вариантов, не только для приоритетных из шага 4 (v1.1).**
+   Большой ущерб не означает большой отдачи: дешёвое вмешательство на малом источнике может
+   быть лучшим. Строй две независимые сортировки: по concentration (шаг 4) и по leverage.
+   Объединяй их только после проверки стоимости, взаимодействий и ограничений. Оцени
+   addressable impact и intervention cost. Если величины несопоставимы (например, часы и число пользователей),
    не делай численного отношения: используй ordinal HIGH / MEDIUM / LOW и объясни,
    почему число было бы ложной точностью.
 6. **Interaction.** Если вмешательства на двух предметах влияют друг на друга, отметь
@@ -140,3 +149,45 @@ triggers: [/pareto-leverage-scan, /pareto, "где 80% эффекта", "где 
 72% падений при HIGH evidence, reversal check: изменение cost в 2 раза не меняет порядок,
 статус ACT, первое действие — тест на таймаут платежа, проверка — число падений за 30
 дней после фикса».
+
+## Примеры по контекстам
+
+**Код — баги (N=5 модулей):**
+```
+impact_metric: failed integration tests / 30 дней
+payment_module: 62% / cost: medium → leverage HIGH → ACT
+auth_module: 18% / cost: low → leverage HIGH → ACT
+Итого: 2 модуля = 80%. First action: failing test для payment timeout.
+```
+
+**Наука — GPU budget (N=6 экспериментов):**
+```
+impact_metric: expected info gain per GPU-hour
+Первые 2 эксперимента = 75% ожидаемой информации → запустить их первыми.
+```
+
+**Бизнес — фичи (N=10):**
+```
+impact_metric: revenue signal / 30 дней
+2 фичи = 80% потенциала → остальное → /snr для депrioritization.
+```
+
+---
+
+## Связанные скиллы
+
+```
+/pareto-leverage-scan  ← "где концентрация эффекта?" (этот скилл)
+/snr                   ← "что важно делать сегодня?" (task filter)
+/decision-gate         ← "какой из N вариантов выбрать?" (G7: voi_gate если HOLD)
+/boyko-hypothesis-arbiter    ← глубокий анализ выбранного направления после scan
+/pre-mortem            ← атаковать high-leverage решение до реализации
+```
+
+**Типичная цепочка:**
+```
+/pareto-leverage-scan → найти рычаг
+/decision-gate        → выбрать лучший вариант в зоне рычага
+/pre-mortem           → атаковать выбранное решение
+builder               → реализовать
+```

@@ -12,6 +12,7 @@ those two files.
 """
 
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -257,3 +258,16 @@ class TestIsLikelyQuotedOccurrence:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    ["«" * 80_000, "эксперимент " * 7_000],
+    ids=["unclosed-quotes", "many-weak-words"],
+)
+def test_research_matcher_stays_linear_on_long_hostile_prompts(prompt: str) -> None:
+    # The hook has a 5 s budget and prints only at the end, so a slow RESEARCH
+    # matcher would also drop the SECURITY and DESTRUCTIVE reminders.
+    started = time.perf_counter()
+    match_research_signal(prompt)
+    assert time.perf_counter() - started < 1.0

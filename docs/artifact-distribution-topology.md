@@ -291,7 +291,7 @@ actually is:
 58 files differ by <= 3 lines
 41 by 4-20 lines
  5 by 21-100 lines
- 1 by >100 (novelty-assessment, 169)
+ 1 by >100 (boyko-novelty-assessment, 169)
 ```
 
 Small, wide, and real: an accumulated un-run redeploy, which is the exact

@@ -1,15 +1,18 @@
 {
-  "name": "claude-sci-code-audit",
-  "description": "10-layer audit of scientific/research code — answers \"can we trust the code that produced these results?\" Companion to a research-methodology audit and code-materiality (bug triage). Covers: silent...",
+  "name": "sci-code-audit",
+  "description": "Аудит научного кода в 10 слоях: можно ли доверять коду, который породил результаты.",
   "version": "1.0.0",
   "author": {
     "name": "sergeeey"
   },
   "license": "MIT",
   "keywords": [
-    "sci-code-audit"
+    "research",
+    "code-audit",
+    "reproducibility",
+    "scientific-computing"
   ],
-  "category": "productivity",
+  "category": "analysis",
   "skills": [
     "./"
   ]
